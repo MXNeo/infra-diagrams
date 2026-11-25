@@ -3,7 +3,7 @@
   "kind": "badge",
   "version": 1,
   "approved": "2026-10-29",
-  "note": "Flacher Kreis, weißer Ring, Schatten am Boden",
+  "note": "Flat disc, white ring, shadow on the floor",
   "params": {
     "style": "flat",
     "r": 0.65,

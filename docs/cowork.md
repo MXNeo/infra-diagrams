@@ -1,358 +1,362 @@
 # Microsoft 365 Copilot Cowork: Custom Skill
 
-Diese Bibliothek läuft als Custom Skill in Copilot Cowork (und genauso in anderen Agenten mit Node.js): die Skill
-bekommt eine Szene, rendert sie in ihrer Sandbox und legt das Bild in SharePoint/OneDrive ab. Gerätefronten kommen
-bei Bedarf aus den Visio-Stencils ([stencils.md](stencils.md)).
+This library runs as a Custom Skill in Copilot Cowork (and just the same in other agents with Node.js): the skill
+receives a scene, renders it in its sandbox and stores the image in SharePoint/OneDrive. Device fronts come from
+the Visio stencils when needed ([stencils.md](stencils.md)).
 
-> **Stand der Kenntnis:** Custom Skills mit `SKILL.md`, Zusatzdateien und ausführbaren Skripten sind bestätigt,
-> ebenso eine isolierte Cloud-Umgebung mit Arbeitsordner. Ob Cowork genau die dokumentierte JavaScript-Laufzeit
-> (ES-Module) mit Node ≥ 18 mitbringt, ist offen; das klärt die Diagnose-Skill (unten). Nichts hier setzt eine
-> Python-Portierung oder neue Infrastruktur voraus.
+> **State of knowledge:** Custom Skills with `SKILL.md`, extra files and executable scripts are confirmed, as is
+> an isolated cloud environment with a working folder. Whether Cowork provides exactly the documented JavaScript
+> runtime (ES modules) with Node ≥ 18 is still open; the diagnosis skill (below) settles this. Nothing here
+> requires a Python port or new infrastructure.
 
-## Grenzen und wie die Skill hineinpasst
+## Limits and how the skill fits
 
-| Grenze (Cowork) | Wert | infra-diagrams |
+| Limit (Cowork) | Value | infra-diagrams |
 |---|---|---|
-| Zusatzdateien je Skill | 20 | 13 (mit `LICENSE` und `NOTICE` aus dem öffentlichen Repository) |
-| Größe je Datei | 5 MB | größte: `infra-diagrams-data.json` ≈ 460 KB |
-| Zusatzdateien gesamt | 10 MB | ≈ 970 KB |
+| Extra files per skill | 20 | 13 (including `LICENSE` and `NOTICE` from the public repository) |
+| Size per file | 5 MB | largest: `infra-diagrams-data.json` ≈ 460 KB |
+| Extra files in total | 10 MB | ≈ 970 KB |
 | `SKILL.md` | 1 MB | ≈ 8 KB |
-| persönliche Skills | 50 | 2 (infra-diagrams, cowork-diagnose) |
-| Anhang allgemein | 200 MB | ein großer Hersteller-Stencil ≈ 40 MB (nicht Teil der Skill) |
+| Personal skills | 50 | 2 (infra-diagrams, cowork-diagnose) |
+| Attachment in general | 200 MB | a large vendor stencil ≈ 40 MB (not part of the skill) |
 
-Gebaut wird mit `node tools/build-skill.mjs` nach `dist/skill/` (ignoriert); `--verify` prüft das Ergebnis.
-Persönliche Skills liegen in OneDrive unter `/Documents/Cowork/skills/<name>/`: den Inhalt von `dist/skill/` nach
-`/Documents/Cowork/skills/infra-diagrams/` kopieren.
+Build with `node tools/build-skill.mjs` into `dist/skill/` (ignored); `--verify` checks the result.
+Personal skills live in OneDrive under `/Documents/Cowork/skills/<name>/`: copy the contents of `dist/skill/` to
+`/Documents/Cowork/skills/infra-diagrams/`.
 
-## Paket (`tools/build-skill.mjs`)
+## Package (`tools/build-skill.mjs`)
 
-| Datei | Inhalt |
+| File | Contents |
 |---|---|
-| `SKILL.md` | Ablauf für den Agenten (Quelle: `skills/infra-diagrams/SKILL.md`) |
-| `infra-diagrams.mjs` | Engine und Laufzeit-Werkzeuge als **ein** ES-Modul, CLI `init`, `status`, `render`, `stencil`, `check`; zugleich importierbar (`build`, `theme`, …) |
-| `infra-diagrams-data.json` | `components/*.json`, `designs/*.json`, `tokens.json`, `brands.json`, die referenzierten Markenbilder (Base64) |
-| `README.md`, `katalog.md`, `beispiele.md`, `LESSONS.md`, `designs.md`, `stencils.md`, `logo-nutzung.md`, `komponenten-bauen.md`, `cowork.md` | Referenz für das Schreiben von Szenen; `beispiele.md` wird aus `examples/*/prompt.md` + Szenen erzeugt; Links auf Dateien außerhalb des Pakets werden zu Text |
-| `LICENSE`, `NOTICE` | Lizenz und Hinweise, sofern in der Projektwurzel vorhanden (öffentliches Repository) |
+| `SKILL.md` | Workflow for the agent (source: `skills/infra-diagrams/SKILL.md`) |
+| `infra-diagrams.mjs` | Engine and runtime tools as **one** ES module, CLI `init`, `status`, `render`, `stencil`, `check`; also importable (`build`, `theme`, …) |
+| `infra-diagrams-data.json` | `components/*.json`, `designs/*.json`, `tokens.json`, `brands.json`, the referenced brand images (Base64) |
+| `README.md`, `catalog.md`, `examples.md`, `LESSONS.md`, `designs.md`, `stencils.md`, `logo-usage.md`, `building-components.md`, `cowork.md` | Reference for writing scenes; `examples.md` is generated from `examples/*/prompt.md` + scenes; links to files outside the package become plain text |
+| `LICENSE`, `NOTICE` | Licence and notices, if present in the project root (public repository) |
 
-**Warum so:** Die Quellmodule bleiben unverändert. Der Bundler (ohne Abhängigkeiten, im Skript selbst) ersetzt nur
-die `import`/`export`-Zeilen: jedes Modul wird ein eigener Block, seine Exporte äußere Variablen, die erst nach dem
-Laden aller Module benutzt werden. Dadurch funktionieren auch die zyklischen Importe (`scene` ↔ `flat`/`rack`) wie
-in ES-Modulen. Die Projektwurzel (`ROOT`) ist der Skill-Ordner; Lesezugriffe auf `components/`, `designs/`,
-`tokens.json`, `brands.json` und `assets/` beantwortet eine kleine schreibgeschützte `fs`-Schicht aus
-`infra-diagrams-data.json`, alles andere (Szenen, Library, Ausgabe) geht an das echte Dateisystem. So entstehen exakt
-dieselben Bytes; die Prüfung vergleicht das.
+**Why it is built this way:** the source modules stay unchanged. The bundler (no dependencies, inside the script
+itself) only replaces the `import`/`export` lines: every module becomes its own block, its exports outer variables
+that are used only after all modules have loaded. This keeps the circular imports (`scene` ↔ `flat`/`rack`)
+working as in ES modules. The project root (`ROOT`) is the skill folder; reads of `components/`, `designs/`,
+`tokens.json`, `brands.json` and `assets/` are answered by a small read-only `fs` layer from
+`infra-diagrams-data.json`, everything else (scenes, library, output) goes to the real file system. This produces
+exactly the same bytes; the verification compares them.
 
-Die Daten liegen in einer eigenen JSON-Datei statt im Modul, damit das Modul lesbar bleibt und Daten und Code
-getrennt aktualisiert werden können; beide zusammen bleiben weit unter 5 MB. Nicht enthalten: Review, Promote,
-Galerie, Katalog-Generator, Staging, Archive, Beispiel-Renders, Python-Werkzeuge, Komponenten-Demos.
+The data lives in its own JSON file instead of inside the module, so the module stays readable and data and code
+can be updated separately; together they stay well below 5 MB. Not included: review, promote, gallery, catalogue
+generator, staging, archives, example renders, Python tools, component demos.
 
-Eine Hausfreigabe (`brands.local.json`) liegt im Workspace (Ordner B, mit `--workspace` automatisch), kann als
-zusätzliche Datei neben `infra-diagrams.mjs` liegen (wird dann automatisch gelesen) oder pro Aufruf mit
-`--brands-local <datei>` kommen.
+A company clearance file (`brands.local.json`) lives in the workspace (folder B, picked up automatically with
+`--workspace`), can sit as an extra file next to `infra-diagrams.mjs` (then read automatically) or can be passed
+per call with `--brands-local <file>`.
 
-Der Bundler versteht auch `export { name }` (Weitergabe eines importierten Namens, z. B. `STATUS` in
-`engine/iso.mjs`); vorher brach der Build daran ab.
+The bundler also understands `export { name }` (passing on an imported name, e.g. `STATUS` in `engine/iso.mjs`);
+the build used to fail on it.
 
-**Prüfung** (`node tools/build-skill.mjs --verify [--lib <library>] [--stencils <stencil>]`): kopiert das Paket in
-einen Temp-Ordner außerhalb des Projekts und vergleicht
+**Verification** (`node tools/build-skill.mjs --verify [--lib <library>] [--stencils <stencil>]`): copies the
+package to a temp folder outside the project and compares
 
-1. die Engine-API: alle Szenen und Komponenten-Demos, intern und extern, wie `tools/snapshot.mjs` (82 SVGs),
-2. die CLI: jede Szene aus `scenes/` und `examples/` mit `engine/render.mjs` gegen `infra-diagrams.mjs render`
-   (mit `--lib` auch die Szenen mit `lib:`-Bildern; 42 SVGs),
-3. mit `--stencils`: `stencil search` (Ausgabe) und `stencil extract` (SVG, Sidecar, `index.json`),
-4. den Workspace: `init` legt 5 Dateien an, ein zweiter `init` hat nichts hochzuladen, `status` sieht ihn als
-   eingerichtet, `render --workspace` ergibt dasselbe SVG wie `render --out` und legt die Szene nach `scenes/`.
+1. the engine API: all scenes and component demos, intern and extern, like `tools/snapshot.mjs` (82 SVGs),
+2. the CLI: every scene from `scenes/` and `examples/` with `engine/render.mjs` against `infra-diagrams.mjs render`
+   (with `--lib` also the scenes using `lib:` images; 42 SVGs),
+3. with `--stencils`: `stencil search` (output) and `stencil extract` (SVG, sidecar, `index.json`),
+4. the workspace: `init` creates 5 files, a second `init` has nothing to upload, `status` sees it as set up,
+   `render --workspace` gives the same SVG as `render --out` and stores the scene in `scenes/`.
 
-Alle Vergleiche sind byte-identisch.
+All comparisons are byte-identical.
 
-## Null-Einrichtung: zwei Ordner, den Rest macht die Skill
+## Zero setup: two folders, the skill does the rest
 
-Nach dem Installieren der Skill gibt der Nutzer nur zwei SharePoint-Ordner an:
+After installing the skill, the user only names two SharePoint folders:
 
-- **Ordner A – Stencils, nur lesen:** die Original-Visio-Stencils der Hersteller, so wie sie geliefert werden.
-- **Ordner B – Arbeitsbereich, lesen und schreiben:** alles, was die Skill erzeugt und sich merkt.
+- **Folder A – stencils (read-only):** the vendors' original Visio stencils, as delivered.
+- **Folder B – workspace (read and write):** everything the skill creates and remembers.
 
-Beim ersten Aufruf legt die Skill in B Ordner, Indizes und Einstellungen selbst an (`init`); bei jedem weiteren
-Aufruf nutzt sie sie, ergänzt sie bei Bedarf und überschreibt nichts. Persistenz der Sandbox wird nicht
-vorausgesetzt: alles, was bleiben soll, liegt in B.
+On the first call the skill creates the folders, indexes and settings in B itself (`init`); on every later call it
+uses them, adds to them when needed and overwrites nothing. Sandbox persistence is not assumed: everything that
+should be kept lives in B.
 
-### Was bisher von Hand nötig war (Review)
+### What used to be manual (review)
 
-| Bisher | Jetzt |
+| Before | Now |
 |---|---|
-| Asset-Library-Ordner anlegen, leere `index.json` | `init` legt `library/` mit `index.json` an |
-| Stencil-Katalog am Rechner mit synchronisiertem Ordner bauen (`stencil index`), jeder Stencil einmal ganz gelesen | Katalog in B wächst bei Bedarf: Liste von A (nur Metadaten) → `pending`, gelesen wird nur, was gebraucht wird |
-| Katalog musste im Stencil-Ordner liegen (Schreibrecht in A) | Katalog liegt in B, A bleibt unberührt |
-| `brands.local.json` aus der Vorlage kopieren | `init` legt sie ohne Freigaben an (extern bleibt Text, bis das Haus etwas einträgt) |
-| je Aufruf `--lib`, `--out`, `--brands-local`, Design, Farben angeben | ein Schalter `--workspace <B>`; Standardwerte in `infra-diagrams.json` |
-| Szenen gingen nach dem Rendern verloren | `render --workspace` legt die Szene nach `scenes/` (später ändern und neu rendern) |
-| `--no-source` musste man kennen (40 MB Upload je Stencil) | im Workspace Standard (`keepSources: false`) |
-| Ort der Stencils jedes Mal nennen | steht nach dem ersten Aufruf in `infra-diagrams.json` (`folders`) |
+| Create an asset library folder, empty `index.json` | `init` creates `library/` with `index.json` |
+| Build the stencil catalogue on a computer with a synced folder (`stencil index`), every stencil read in full once | The catalogue in B grows on demand: listing of A (metadata only) → `pending`, only what is needed is read |
+| The catalogue had to live in the stencil folder (write access to A) | The catalogue lives in B, A stays untouched |
+| Copy `brands.local.json` from the template | `init` creates it without clearances (extern stays text until the company adds something) |
+| Pass `--lib`, `--out`, `--brands-local`, design, colours on every call | One switch `--workspace <B>`; defaults in `infra-diagrams.json` |
+| Scenes were lost after rendering | `render --workspace` stores the scene in `scenes/` (change and re-render later) |
+| You had to know about `--no-source` (40 MB upload per stencil) | Default in the workspace (`keepSources: false`) |
+| Name the stencil location every time | Stored in `infra-diagrams.json` (`folders`) after the first call |
 
-### Aufbau von Ordner B
+### Layout of folder B
 
 ```
-<Ordner B>/
-  infra-diagrams.json           Einstellungen (Format, Schema, Versionen, Orte, Standardwerte)
-  README.md                     kurze Erklärung für Menschen
-  brands.local.json             Logo-Freigaben des Hauses (angelegt ohne Freigabe)
+<folder B>/
+  infra-diagrams.json           settings (format, schema, versions, locations, defaults)
+  README.md                     short explanation for humans
+  brands.local.json             the company's logo clearances (created without clearances)
   library/
-    index.json                  Library-Index (aus den Sidecars wiederherstellbar)
-    <hersteller>/<slug>.svg     Gerätefront aus einem Stencil
-    <hersteller>/<slug>.json    Sidecar: Eintrag zum SVG
-    sources/<hersteller>/…      nur mit keepSources: true (Kopie des Stencils)
+    index.json                  library index (can be rebuilt from the sidecars)
+    <vendor>/<slug>.svg         device front from a stencil
+    <vendor>/<slug>.json        sidecar: entry for the SVG
+    sources/<vendor>/…          only with keepSources: true (copy of the stencil)
   stencils/
-    stencil-index.json          Katalog von Ordner A: Dateien, Stand, Master-Namen
-    indexed/<datei-slug>.json   Sidecar je gelesenem Stencil (stellt den Katalog wieder her)
-  scenes/<name>.json            Szene je Diagramm
-  out/<name>-<audience>.svg|png Bilder
+    stencil-index.json          catalogue of folder A: files, state, master names
+    indexed/<file-slug>.json    sidecar per stencil read (restores the catalogue)
+  scenes/<name>.json            one scene per diagram
+  out/<name>-<audience>.svg|png images
 ```
 
-`infra-diagrams.json` (angelegt von `init`, danach nur ergänzt):
+`infra-diagrams.json` (created by `init`, afterwards only extended):
 
 ```json
 {
  "format": "infra-diagrams/workspace@1", "schema": 1, "note": "…",
  "skill": "1.1.0", "created": "2026-11-25", "updated": "2026-11-25",
- "folders": { "stencils": "<Ort von A>", "workspace": "<Ort von B>" },
+ "folders": { "stencils": "<location of A>", "workspace": "<location of B>" },
  "paths": { "library": "library", "stencilIndex": "stencils/stencil-index.json", "brandsLocal": "brands.local.json", "scenes": "scenes", "out": "out" },
  "defaults": { "audience": "extern", "design": null, "colors": null, "links": null, "legend": null, "background": null, "png": "auto", "keepSources": false }
 }
 ```
 
-- `defaults`: gelten für jede Szene, die den Schlüssel nicht selbst setzt (`design`, `colors`, `links`, `legend`,
-  `audience`, `background`; `null` = kein Standard). Auf oberster Ebene: hat die Szene `"colors"`, gilt ihre Palette
-  ganz, nicht gemischt. `png` ist der Standard für `render --png`, `keepSources` für `extract`.
-- `paths`: Orte innerhalb von B (dürfen geändert werden, nie aus B hinaus).
-- `created`/`updated`: die einzigen Zeitstempel; `updated` und `skill` ändern sich nur, wenn `init` wirklich etwas
-  ergänzt. `schema` steuert Migrationen (`engine/workspace.mjs`, `MIGRATIONS`): ältere Fassungen werden beim
-  nächsten `init` hochgezogen, neuere lehnt die Skill ab („Skill aktualisieren“).
+- `defaults`: apply to every scene that does not set the key itself (`design`, `colors`, `links`, `legend`,
+  `audience`, `background`; `null` = no default). At the top level: if the scene has `"colors"`, its palette
+  applies in full, not mixed. `png` is the default for `render --png`, `keepSources` for `extract`.
+- `paths`: locations inside B (may be changed, never pointing out of B).
+- `created`/`updated`: the only timestamps; `updated` and `skill` change only when `init` really adds something.
+  `schema` drives migrations (`engine/workspace.mjs`, `MIGRATIONS`): older versions are upgraded on the next
+  `init`, newer ones are rejected by the skill ("update the skill").
 
-### Erster Aufruf
+### First call
 
 ```
-1. infra-diagrams.json aus B holen                  → fehlt
-2. B auflisten (Namen)        → work/listing-B.json  (leer bei neuem Ordner)
-   A auflisten (Pfad, Größe, Änderungsdatum; nichts herunterladen) → work/listing-A.json
+1. fetch infra-diagrams.json from B                → missing
+2. list B (names)             → work/listing-B.json  (empty for a new folder)
+   list A (path, size, modification date; download nothing) → work/listing-A.json
 3. node infra-diagrams.mjs init --workspace work/B --stencils work/listing-A.json --listing work/listing-B.json \
-     --stencil-folder "<Ort von A>" --workspace-folder "<Ort von B>" --json
-4. Ordner aus "folders" in B anlegen, Dateien aus "upload" nach "to" hochladen (nicht ersetzen)
+     --stencil-folder "<location of A>" --workspace-folder "<location of B>" --json
+4. create the folders from "folders" in B, upload the files from "upload" to "to" (do not replace)
 ```
 
-`init` legt nur an, was fehlt: vorhandene Dateien bleiben unberührt, `infra-diagrams.json` bekommt fehlende Schlüssel
-(vorhandene Werte bleiben, auch `null`). Eine Datei, die lokal fehlt, wird nur angelegt, wenn B neu ist (die
-Einstellungen entstehen im selben Lauf) oder die Liste von B (`--listing`) sie nicht enthält; sonst steht sie unter
-`"fetch"` (in B vorhanden: holen) bzw. `"unknown"` (keine Liste: holen oder mit `--listing` prüfen). So ersetzt ein
-Agent, der nur `infra-diagrams.json` geholt hat, nie eine bestehende `brands.local.json` oder `library/index.json`.
-Ein zweiter Lauf meldet alles `unchanged` und `"upload": []`.
+`init` creates only what is missing: existing files stay untouched, `infra-diagrams.json` gets the missing keys
+(existing values stay, `null` included). A file that is missing locally is created only if B is new (the settings
+are created in the same run) or the listing of B (`--listing`) does not contain it; otherwise it is listed under
+`"fetch"` (present in B: fetch it) or `"unknown"` (no listing: fetch it or check with `--listing`). This way an
+agent that fetched only `infra-diagrams.json` never replaces an existing `brands.local.json` or
+`library/index.json`. A second run reports everything as `unchanged` and `"upload": []`.
 
-Arbeitsbereiche aus der Zeit vor der Umbenennung haben statt `infra-diagrams.json` noch `iso-visual.json` (Format
-`iso-visual/workspace@1`). `status` erkennt sie (`legacy`, `next`: `init`), `render` und `stencil` lesen sie weiter;
-`init` schreibt dieselben Einstellungen als `infra-diagrams.json` (Format `infra-diagrams/workspace@1`, steht unter
-`upload`, im Bericht `legacy`) und lässt `iso-visual.json` unverändert: gelöscht wird nichts, die alte Datei kann
-von Hand entfernt werden. Ein Stencil-Katalog im Format `iso-visual/stencil-index@1` wird ebenso gelesen.
+Workspaces from before the rename still have `iso-visual.json` instead of `infra-diagrams.json` (format
+`iso-visual/workspace@1`). `status` recognises them (`legacy`, `next`: `init`), `render` and `stencil` keep reading
+them; `init` writes the same settings as `infra-diagrams.json` (format `infra-diagrams/workspace@1`, listed under
+`upload`, `legacy` in the report) and leaves `iso-visual.json` unchanged: nothing is deleted, the old file can be
+removed by hand. A stencil catalogue in the format `iso-visual/stencil-index@1` is read as well.
 
-Ausgabe (`--json`): `created`, `updated`, `unchanged`, `fetch`, `unknown`, `folders` (in B anzulegen), `catalogue`
-(mit `--stencils`), `files` (je Datei `status`, `bytes`, `sha256`, `to` = Pfad in B) und `upload`.
+Output (`--json`): `created`, `updated`, `unchanged`, `fetch`, `unknown`, `folders` (to create in B), `catalogue`
+(with `--stencils`), `files` (per file `status`, `bytes`, `sha256`, `to` = path in B) and `upload`.
 
-`status --workspace work/B [--listing work/listing-B.json] --json` reicht nach dem Holen von `infra-diagrams.json`:
-`initialised`, `needsInit` (Schema alt, Schlüssel fehlen oder eine Datei fehlt nachweislich), `present`, `missing`,
-`fetch`, Versionen (`skill` der Laufzeit, `config.skill` des Workspace), Zähler für Library, Katalog, Freigaben,
-Szenen, Bilder und `next` (nächster Schritt).
+`status --workspace work/B [--listing work/listing-B.json] --json` is enough after fetching `infra-diagrams.json`:
+`initialised`, `needsInit` (old schema, missing keys or a file demonstrably missing), `present`, `missing`,
+`fetch`, versions (`skill` of the runtime, `config.skill` of the workspace), counts for library, catalogue,
+clearances, scenes, images and `next` (the next step).
 
-Listen-Formate für `--stencils`, `--listing` und `stencil catalog`: ein Ordner (lokale Kopie, nur Name/Größe/mtime
-gelesen), JSON (Array, `{ "value": [...] }` der Graph-API mit `name`, `size`, `lastModifiedDateTime`,
-`parentReference.path`; optional `"root"` für den Pfad von A, sonst der gemeinsame Ordner aller Einträge;
-`{ "files": [...] }`, Schlüssel `path`/`file`/`name`, `size`/`bytes`, `modified`/`lastModified…`) oder Text, je
-Zeile `pfad | bytes | datum` (Tab, `|` oder `;`, Reihenfolge egal, `#` Kommentar). In A zählen nur Dateien mit
-Stencil-/ZIP-Endung; umbenannte Stencils dort als `.vssx` ablegen.
+Listing formats for `--stencils`, `--listing` and `stencil catalog`: a folder (local copy, only name/size/mtime are
+read), JSON (an array, `{ "value": [...] }` from the Graph API with `name`, `size`, `lastModifiedDateTime`,
+`parentReference.path`; optional `"root"` for the path of A, otherwise the common folder of all entries;
+`{ "files": [...] }`, keys `path`/`file`/`name`, `size`/`bytes`, `modified`/`lastModified…`) or text, one line per
+file `path | bytes | date` (tab, `|` or `;`, any order, `#` comment). In A only files with a stencil/ZIP extension
+count; store renamed stencils there as `.vssx`.
 
-### Jeder weitere Aufruf
+### Every later call
 
 ```
-SharePoint B                                  Sandbox work/                                         SharePoint B
- infra-diagrams.json, brands.local.json ─holen─▶ work/B/…    status --workspace work/B
- library/index.json, stencils/stencil-index.json ─holen─▶     stencil lib | search "<suche>" --workspace work/B
- library/<file> (verwendete Fronten) ─holen─▶ work/B/library/…
+SharePoint B                                  sandbox work/                                         SharePoint B
+ infra-diagrams.json, brands.local.json ─fetch─▶ work/B/…    status --workspace work/B
+ library/index.json, stencils/stencil-index.json ─fetch─▶     stencil lib | search "<query>" --workspace work/B
+ library/<file> (fronts in use) ─fetch─▶ work/B/library/…
 SharePoint A
- <eine Datei aus "download"> ─holen──▶ work/A/<pfad>          stencil extract "<master>" --stencils work/A --workspace work/B
+ <one file from "download"> ─fetch──▶ work/A/<path>           stencil extract "<master>" --stencils work/A --workspace work/B
                                         work/B/scenes/<n>.json render … --workspace work/B --json
-                                                                   "upload" ──hochladen nach "to"──▶ out/, scenes/, library/, stencils/
+                                                                   "upload" ──upload to "to"──▶ out/, scenes/, library/, stencils/
 ```
 
-1. **Holen** (Agent, M365-Dateifunktionen): nur Text-Dateien vorab; einen Stencil nur, wenn ein Gerät fehlt, und
-   nur die eine Datei, die `search --json` unter `download` nennt, nach `work/A/<download>`.
-2. **Lokal verarbeiten** (Skripte): lesen nur, was als Argument kommt; schreiben nur in den Workspace (bzw. nach
-   `--out`/`--lib`) und Temp-Dateien im System-Temp (PNG, werden gelöscht). Ohne `--out` und `--workspace` schreibt
-   `infra-diagrams.mjs render` nach `./out` im aktuellen Ordner, nie in den Skill-Ordner.
-3. **Zurückschreiben** (Agent): genau die Pfade aus `"upload"`, nach `"to"`. Jede Datei hat `status`
-   `created | updated | unchanged`, `bytes` und `sha256`; unveränderte Dateien werden nicht neu geschrieben und
-   nicht hochgeladen. Die gemeinsamen Indizes zuletzt (siehe „Cache und gleichzeitige Agenten“).
+1. **Fetch** (agent, M365 file functions): only text files up front; a stencil only when a device is missing, and
+   only the one file that `search --json` names under `download`, to `work/A/<download>`.
+2. **Process locally** (scripts): read only what is passed as an argument; write only into the workspace (or to
+   `--out`/`--lib`) and temp files in the system temp folder (PNG, deleted afterwards). Without `--out` and
+   `--workspace`, `infra-diagrams.mjs render` writes to `./out` in the current folder, never into the skill folder.
+3. **Write back** (agent): exactly the paths from `"upload"`, to `"to"`. Every file has a `status`
+   `created | updated | unchanged`, `bytes` and `sha256`; unchanged files are neither rewritten nor uploaded. The
+   shared indexes go last (see "Cache and concurrent agents").
 
-Schalter:
+Switches:
 
-| Werkzeug | Schalter |
+| Tool | Switches |
 |---|---|
-| `init` | `--workspace <B>`, `--stencils <liste\|ordner von A>`, `--listing <liste von B>`, `--stencil-folder`, `--workspace-folder`, `--json` |
-| `status` | `--workspace <B>`, `--listing <liste von B>`, `--json` |
-| `render` | `--workspace <B>` (Library, Freigaben, `out/`, PNG-Modus, Standardwerte; Szene nach `scenes/`, `--no-save` nicht), `--out <dir>`, `--lib <library>` (vor Workspace und `"library"` der Szene), `--brands-local <datei\|off>`, `--png auto\|on\|off`, `--name <basis>`, `--json` |
-| `stencil search` | `--workspace <B>`: Quelle ist der Katalog in B (`search "<suche>"`), `--stencils <A-kopie>` für `local`, `--max <n>` Datei-Vorschläge (5) |
-| `stencil extract` | `--workspace <B>`, `--stencils <A-kopie>` (dann ohne Quelle: `extract "<master>"`), `--source` (Kopie nach `sources/` trotz Workspace), `--no-source`, `--json` mit `files`/`upload` |
-| `stencil catalog` | Liste von A in den Katalog in B eintragen bzw. ohne Liste nur die Sidecars einmischen; `--partial` (Teilliste: nichts als `removed` markieren), `--catalog <datei>` statt Workspace |
-| `stencil index` | ohne Workspace: Katalog eines Ordners bauen; mit `--workspace`/`--catalog`: geholte Dateien in den Katalog von B einlesen (`--stencils <A-kopie>` für die Pfade) |
-| `stencil reindex` | `index.json` aus den Sidecars neu zusammenführen (`--rebuild`; `--prune` nicht im Workspace), `--json` |
-| `check` | Version, Node-Version, Datenpaket, PNG-Renderer |
+| `init` | `--workspace <B>`, `--stencils <listing\|folder of A>`, `--listing <listing of B>`, `--stencil-folder`, `--workspace-folder`, `--json` |
+| `status` | `--workspace <B>`, `--listing <listing of B>`, `--json` |
+| `render` | `--workspace <B>` (library, clearances, `out/`, PNG mode, defaults; scene stored in `scenes/` unless `--no-save`), `--out <dir>`, `--lib <library>` (takes precedence over the workspace and the scene's `"library"`), `--brands-local <file\|off>`, `--png auto\|on\|off`, `--name <base>`, `--json` |
+| `stencil search` | `--workspace <B>`: the source is the catalogue in B (`search "<query>"`), `--stencils <copy of A>` for `local`, `--max <n>` file suggestions (5) |
+| `stencil extract` | `--workspace <B>`, `--stencils <copy of A>` (then without a source: `extract "<master>"`), `--source` (copy to `sources/` despite the workspace), `--no-source`, `--json` with `files`/`upload` |
+| `stencil catalog` | add a listing of A to the catalogue in B, or without a listing just merge in the sidecars; `--partial` (partial listing: mark nothing as `removed`), `--catalog <file>` instead of a workspace |
+| `stencil index` | without a workspace: build the catalogue of a folder; with `--workspace`/`--catalog`: read fetched files into the catalogue of B (`--stencils <copy of A>` for the paths) |
+| `stencil reindex` | merge `index.json` again from the sidecars (`--rebuild`; `--prune` not in a workspace), `--json` |
+| `check` | version, Node version, data bundle, PNG renderer |
 
-## Stencil-Katalog (`stencil-index.json`)
+## Stencil catalogue (`stencil-index.json`)
 
-**Im Workspace (inkrementell):** Um Master-Namen zu lesen, muss ein Stencil heruntergeladen werden; das geschieht
-nur bei Bedarf. Jeder Eintrag hat `file` (Pfad in A), `bytes`, `modified` (aus der Liste von A) und einen Zustand:
+**In the workspace (incremental):** to read master names, a stencil has to be downloaded; this happens only when
+needed. Every entry has `file` (path in A), `bytes`, `modified` (from the listing of A) and a state:
 
-| Zustand | Bedeutung | entsteht durch |
+| State | Meaning | Created by |
 |---|---|---|
-| `pending` | Datei bekannt, Master noch nicht gelesen | Liste von A (`init --stencils`, `stencil catalog`) |
-| (kein `status`) | indiziert: `sha256` und je Stencil die Master-Namen | `stencil index`/`extract` mit `--workspace` |
-| `stale` | Größe oder Datum in A geändert; alte Master bleiben suchbar, Treffer tragen `"status": "stale"` | neue Liste von A |
-| `removed` | nicht mehr in einer vollständigen Liste von A; bleibt stehen, wird nicht gesucht | neue Liste ohne `--partial` |
+| `pending` | file known, masters not read yet | listing of A (`init --stencils`, `stencil catalog`) |
+| (no `status`) | indexed: `sha256` and the master names per stencil | `stencil index`/`extract` with `--workspace` |
+| `stale` | size or date changed in A; the old masters stay searchable, hits carry `"status": "stale"` | new listing of A |
+| `removed` | no longer in a complete listing of A; stays in place, is not searched | new listing without `--partial` |
 
-`search` sucht zuerst in den gelesenen Master-Namen; danach schlägt es Dateien vor, die noch nicht gelesen sind
-(`"master": null`, `status`, `download`, `bytes`), wenn ein Wort der Suche im Pfad vorkommt (Hersteller,
-Produktfamilie: „beispiel server s2 front“ findet `Beispiel/Beispiel-Server.zip`). Der Agent holt diese eine
-Datei, liest sie mit `stencil index … --workspace` oder gleich mit `extract` ein (das trägt die Master-Liste
-nebenbei ein) und sucht erneut. So wächst der Katalog mit der Nutzung. Ein Eintrag aus dem Lesen einer Datei
-übernimmt das Datum der Liste nur bei gleicher Größe (die lokale mtime ist nur die Downloadzeit und bleibt draußen,
-deshalb sind die Einträge zweier Agenten byte-gleich). Jede gelesene Datei bekommt ein Sidecar
-`stencils/indexed/<slug>.json`; `stencil catalog --workspace` ohne Liste mischt sie in einen frisch geholten
-Katalog (wie `reindex` für die Library).
+`search` first searches the master names already read; then it suggests files that have not been read yet
+(`"master": null`, `status`, `download`, `bytes`) if a word of the query appears in the path (vendor, product
+family: "example server s2 front" finds `Example/Example-Server.zip`). The agent fetches that one file, reads it
+with `stencil index … --workspace` or directly with `extract` (which records the master list along the way) and
+searches again. This way the catalogue grows with use. An entry from reading a file takes over the date from the
+listing only if the size is the same (the local mtime is just the download time and is left out, so the entries
+of two agents are byte-identical). Every file read gets a sidecar `stencils/indexed/<slug>.json`;
+`stencil catalog --workspace` without a listing merges them into a freshly fetched catalogue (like `reindex` for
+the library).
 
-**Ohne Workspace (wie bisher):** `node tools/stencil.mjs index <stencil-ordner>` liest jeden Stencil einmal und
-schreibt in den Ordner einen Katalog: Datei (relativ), Größe, mtime, SHA-256 und je enthaltenem Stencil die
-Master-Namen. Für zwei große Server-Stencils (44 MB) sind das 13 KB. Erneut ausgeführt, übernimmt er unveränderte
-Dateien (Größe + mtime, nach einer Kopie Größe + SHA-256) und ist ohne Änderung byte-identisch. `search` nimmt den
-Katalog von selbst, wenn er im Ordner liegt, oder direkt als Datei. Treffer aus Dateien, die nicht lokal sind,
-zeigen `"local": false`, `download` und `bytes`; `extract` meldet dann, welche Datei zu holen ist.
+**Without a workspace (as before):** `node tools/stencil.mjs index <stencil-folder>` reads each stencil once and
+writes a catalogue into the folder: file (relative), size, mtime, SHA-256 and the master names of each stencil it
+contains. For two large server stencils (44 MB) that is 13 KB. Run again, it takes over unchanged files (size +
+mtime, after a copy size + SHA-256) and is byte-identical when nothing changed. `search` picks up the catalogue
+automatically if it is in the folder, or takes it directly as a file. Hits from files that are not local show
+`"local": false`, `download` and `bytes`; `extract` then reports which file to fetch.
 
-## Formate
+## Formats
 
-Ein Stencil wird am Inhalt erkannt (`visio/masters/masters.xml`), nicht an der Endung: `.vssx`, ein in `.zip`
-(oder `.bin`, `.download` …) umbenannter Stencil, ZIPs mit Stencils darin und verschachtelte ZIPs (bis Tiefe 4)
-funktionieren in `search`, `extract` und `index`. In Ordnern werden Dateien mit Stencil-/ZIP-Endung gelesen, andere
-nur, wenn sie mit der ZIP-Signatur beginnen; Office-Dokumente, JSON, Bilder werden übersprungen, alte binäre
-`.vss` gemeldet. Tipp für SharePoint: Stencils einzeln als `.vssx` ablegen statt als Hersteller-ZIP, dann lädt der
-Agent nur den Stencil, den er braucht.
+A stencil is recognised by its content (`visio/masters/masters.xml`), not by its extension: `.vssx`, a stencil
+renamed to `.zip` (or `.bin`, `.download` …), ZIPs containing stencils and nested ZIPs (up to depth 4) work in
+`search`, `extract` and `index`. In folders, files with a stencil/ZIP extension are read, others only if they start
+with the ZIP signature; Office documents, JSON and images are skipped, old binary `.vss` files are reported. Tip for
+SharePoint: store stencils individually as `.vssx` instead of as a vendor ZIP, then the agent downloads only the
+stencil it needs.
 
-## Cache und gleichzeitige Agenten
+## Cache and concurrent agents
 
-- **Idempotent:** gleiche Eingabe → gleiche Bytes (EMF-Wandler und Einträge sind deterministisch, keine
-  Zeitstempel). Unveränderte Dateien werden nicht angefasst, `--json` meldet `unchanged`.
-- **Sidecar pro Asset:** neben `<hersteller>/<slug>.svg` liegt `<slug>.json` mit dem Eintrag (inkl. `sha256` des
-  SVG und des Stencils). `index.json` ist daraus jederzeit neu aufbaubar (`stencil reindex`). Die Engine findet
-  einen Eintrag auch über das Sidecar, wenn `index.json` ihn verloren hat.
-- **Lokal parallel:** `extract` sperrt `index.json` kurz (Ordner `.index.lock`, verfällt nach 60 s), liest sie
-  frisch, mischt den eigenen Eintrag ein und schreibt über Temp-Datei + Umbenennen. Geprüft mit 5 gleichzeitigen
-  `extract`: alle Einträge vorhanden.
-- **Über SharePoint (zwei Agenten):** SharePoint ersetzt beim Hochladen die ganze Datei, der letzte gewinnt.
-  - SVG und Sidecar: pro Gerät eigene Dateien; laden zwei Agenten dasselbe Gerät, sind die Dateien identisch,
-    der Konflikt ist harmlos.
-  - `index.json`: unmittelbar vor dem Hochladen die aktuelle Fassung erneut holen, `stencil reindex` ausführen
-    (mischt die eigenen Sidecars hinein, löscht nichts) und dann hochladen. Das Fenster für Verluste sind Sekunden;
-    geht trotzdem ein Eintrag verloren, findet die Engine ihn über das Sidecar, und ein späteres `reindex` mit allen
-    Sidecars stellt den Index wieder her.
-  - `stencils/stencil-index.json` genauso: vor dem Hochladen neu holen, `stencil catalog --workspace work/B`
-    (mischt die eigenen Sidecars aus `stencils/indexed/` hinein) und ggf. die eigene Liste von A erneut
-    (`stencil catalog work/listing-A.json --workspace work/B`), dann hochladen. Ging ein Eintrag verloren (ein Agent
-    hat ohne erneutes Holen hochgeladen), holt ein späterer Agent `stencils/indexed/*.json` dazu und führt
-    `stencil catalog --workspace` aus: die gelesenen Stencils sind wieder indiziert (lokal so geprüft).
-  - `infra-diagrams.json`, `brands.local.json`, `README.md`: schreibt nur `init`, und nur wenn sie fehlen bzw. Schlüssel
-    fehlen; zwei gleichzeitige `init` auf einem leeren B erzeugen bis auf `created` dieselben Dateien.
-  - `.index.lock` und `*.tmp` nie hochladen (sie stehen nie in `"upload"`). In Ordner B wird nichts gelöscht
-    (`reindex --prune` ist mit `--workspace` gesperrt), in Ordner A nie geschrieben.
+- **Idempotent:** same input → same bytes (the EMF converter and the entries are deterministic, no timestamps).
+  Unchanged files are not touched, `--json` reports `unchanged`.
+- **Sidecar per asset:** next to `<vendor>/<slug>.svg` lies `<slug>.json` with the entry (including the `sha256`
+  of the SVG and of the stencil). `index.json` can be rebuilt from them at any time (`stencil reindex`). The engine
+  also finds an entry through its sidecar if `index.json` has lost it.
+- **Locally in parallel:** `extract` briefly locks `index.json` (folder `.index.lock`, expires after 60 s), reads
+  it fresh, merges in its own entry and writes via a temp file + rename. Tested with 5 concurrent `extract` runs:
+  all entries present.
+- **Via SharePoint (two agents):** SharePoint replaces the whole file on upload, the last one wins.
+  - SVG and sidecar: separate files per device; if two agents fetch the same device, the files are identical and
+    the conflict is harmless.
+  - `index.json`: right before uploading, fetch the current version again, run `stencil reindex` (merges in your
+    own sidecars, deletes nothing) and then upload. The window for losses is seconds; if an entry is lost anyway,
+    the engine finds it through its sidecar, and a later `reindex` with all sidecars restores the index.
+  - `stencils/stencil-index.json` likewise: fetch again before uploading, run `stencil catalog --workspace work/B`
+    (merges in your own sidecars from `stencils/indexed/`) and, if needed, your own listing of A again
+    (`stencil catalog work/listing-A.json --workspace work/B`), then upload. If an entry was lost (an agent
+    uploaded without fetching again), a later agent fetches `stencils/indexed/*.json` as well and runs
+    `stencil catalog --workspace`: the stencils read are indexed again (tested locally).
+  - `infra-diagrams.json`, `brands.local.json`, `README.md`: only `init` writes them, and only when they or some of
+    their keys are missing; two concurrent `init` runs on an empty B create the same files apart from `created`.
+  - Never upload `.index.lock` and `*.tmp` (they never appear in `"upload"`). Nothing is deleted in folder B
+    (`reindex --prune` is blocked with `--workspace`), nothing is ever written to folder A.
 
-## PNG ohne Chrome
+## PNG without Chrome
 
-Das SVG entsteht immer. Für PNG sucht `engine/shot.mjs` der Reihe nach (oder fest mit `INFRA_DIAGRAMS_PNG=chrome|rsvg|cairosvg|off`):
+The SVG is always produced. For PNG, `engine/shot.mjs` tries these in order (or a fixed one with
+`INFRA_DIAGRAMS_PNG=chrome|rsvg|cairosvg|off`):
 
-| Weg | Ergebnis | Bewertung |
+| Route | Result | Assessment |
 |---|---|---|
-| Chrome/Edge/Chromium, auch Playwright/Puppeteer-Download, `CHROME=<pfad>` | identisch zum Referenzbild | Standard; unter Linux als root mit `--no-sandbox`, immer `--disable-dev-shm-usage` |
-| `rsvg-convert` (librsvg) | sehr nah, Schriften können abweichen | gut, falls installiert |
-| Python mit `cairosvg` | ohne Filter: Glows hart statt weich | Notlösung, `note` im Ergebnis |
-| keiner | nur SVG, Meldung mit Grund | Word, PowerPoint, Teams, Browser zeigen SVG direkt; PNG bei Bedarf in PowerPoint über „Als Grafik speichern“ |
+| Chrome/Edge/Chromium, also a Playwright/Puppeteer download, `CHROME=<path>` | identical to the reference image | default; on Linux as root with `--no-sandbox`, always `--disable-dev-shm-usage` |
+| `rsvg-convert` (librsvg) | very close, fonts may differ | good, if installed |
+| Python with `cairosvg` | no filters: glows hard instead of soft | fallback, `note` in the result |
+| none | SVG only, message with the reason | Word, PowerPoint, Teams and browsers show SVG directly; if needed, PNG via "Save as Picture" in PowerPoint |
 
-Verworfen: ein eigener Rasterisierer in JavaScript (Filter, Verläufe, Clipping, Text und Schriften wären eine
-eigene Grafik-Engine) und Pillow allein (kann kein SVG). `render --png auto` (Standard) liefert ohne Renderer das
-SVG und meldet `png.skipped`; `--png on` macht es zum Fehler.
+Rejected: our own rasteriser in JavaScript (filters, gradients, clipping, text and fonts would amount to a graphics
+engine of its own) and Pillow alone (cannot read SVG). `render --png auto` (default) delivers the SVG without a
+renderer and reports `png.skipped`; `--png on` turns that into an error.
 
-## Laufzeit-Abhängigkeiten (Audit)
+## Runtime dependencies (audit)
 
-**erforderlich** = für SVG und Stencils nötig · **optional** = nur PNG · **dev** = nur in der Entwicklung
+**required** = needed for SVG and stencils · **optional** = PNG only · **dev** = development only
 
-| Abhängigkeit | Wo | Einstufung | Anmerkung |
+| Dependency | Where | Rating | Remark |
 |---|---|---|---|
-| Node.js ≥ 18, ES-Module | alles | erforderlich | genutzt: `?.`, `??=`, `Array.at` (16.6), Top-Level-`await` in `stencil.mjs`; entwickelt mit Node 22 |
-| `fs.readdirSync({ recursive })` (Node 18.17/20.1) | `tools/vssx.mjs` (Ordner-Suche) | war erforderlich | **ersetzt** durch eigenen `walk`, läuft ab Node 18.0 |
-| dasselbe | `tools/snapshot.mjs` | dev | bleibt |
-| `node:fs`, `node:path` | Engine, Werkzeuge | erforderlich | |
-| `node:url` (`fileURLToPath`) | `scene.mjs`, `library.mjs` (Projektwurzel) | erforderlich | im Paket: Skill-Ordner |
-| `node:zlib` (`inflateRawSync`, `deflateSync`) | `tools/zip.mjs`, `engine/emf.mjs` | erforderlich (Stencils) | Rendern ohne Stencils braucht es nicht |
-| `node:crypto` (SHA-256) | `engine/files.mjs`, `tools/stencil.mjs` | erforderlich | Manifest, Katalog, Sidecars |
-| `node:os` (`tmpdir`, `homedir`) | `engine/shot.mjs` | optional | Temp-Seite für den Browser |
-| `node:child_process` | `engine/shot.mjs` (Browser, rsvg, Python) | optional | Fehler beim Start → nur SVG, kein Abbruch |
-| dasselbe | `tools/examples.mjs`, `tools/build-skill.mjs --verify` | dev | startet `node` |
-| `Atomics.wait` | `tools/stencil.mjs` (Warten auf Sperre) | erforderlich (extract) | Standard in Node |
-| Chrome/Edge-Pfade (Windows, macOS, Linux, PATH, Playwright) | `engine/shot.mjs` | optional | `CHROME`, `PUPPETEER_EXECUTABLE_PATH`, `PLAYWRIGHT_BROWSERS_PATH`, `LOCALAPPDATA` |
+| Node.js ≥ 18, ES modules | everything | required | uses `?.`, `??=`, `Array.at` (16.6), top-level `await` in `stencil.mjs`; developed with Node 22 |
+| `fs.readdirSync({ recursive })` (Node 18.17/20.1) | `tools/vssx.mjs` (folder search) | was required | **replaced** by our own `walk`, runs from Node 18.0 |
+| the same | `tools/snapshot.mjs` | dev | stays |
+| `node:fs`, `node:path` | engine, tools | required | |
+| `node:url` (`fileURLToPath`) | `scene.mjs`, `library.mjs` (project root) | required | in the package: the skill folder |
+| `node:zlib` (`inflateRawSync`, `deflateSync`) | `tools/zip.mjs`, `engine/emf.mjs` | required (stencils) | not needed for rendering without stencils |
+| `node:crypto` (SHA-256) | `engine/files.mjs`, `tools/stencil.mjs` | required | manifest, catalogue, sidecars |
+| `node:os` (`tmpdir`, `homedir`) | `engine/shot.mjs` | optional | temp page for the browser |
+| `node:child_process` | `engine/shot.mjs` (browser, rsvg, Python) | optional | failure to start → SVG only, no abort |
+| the same | `tools/examples.mjs`, `tools/build-skill.mjs --verify` | dev | starts `node` |
+| `Atomics.wait` | `tools/stencil.mjs` (waiting for the lock) | required (extract) | standard in Node |
+| Chrome/Edge paths (Windows, macOS, Linux, PATH, Playwright) | `engine/shot.mjs` | optional | `CHROME`, `PUPPETEER_EXECUTABLE_PATH`, `PLAYWRIGHT_BROWSERS_PATH`, `LOCALAPPDATA` |
 | `rsvg-convert`, Python + `cairosvg` | `engine/shot.mjs` | optional | `RSVG_CONVERT`, `PYTHON` |
-| Umgebungsvariablen `INFRA_DIAGRAMS_ASSET_LIBRARY`, `BRANDS_LOCAL`, `INFRA_DIAGRAMS_PNG`, `INFRA_DIAGRAMS_CHROME_NO_SANDBOX` (frühere Namen `ISO_ASSET_LIBRARY`, `ISO_PNG`, `ISO_CHROME_NO_SANDBOX` gelten weiter) | Engine | erforderlich nur wenn gesetzt | statt Variablen besser die Schalter `--lib`, `--brands-local`, `--png` |
-| Projektwurzel aus der Modul-Lage, Ausgabe `<projekt>/out` | `render.mjs` | erforderlich | im Paket `./out` im Arbeitsordner, sonst `--out` |
-| `"library"` relativ zur Projektwurzel | `library.mjs` | erforderlich | in Cowork `--lib` verwenden |
-| Netzwerk | – | – | die Laufzeit nutzt kein Netzwerk |
-| Windows-Pfade | `stencil.mjs`, `snapshot.mjs` | – | Backslashes werden zu `/` normalisiert, ZIP-Pfade über `path.posix` |
-| Python 3 + Pillow + NumPy | `tools/asset.py`, `tools/gen/*.py` | dev | neue Markenbilder zuschneiden |
-| Python + Pillow unter Windows | `tools/stencil_import.py` | dev/optional | Stapel-Import als PNG; erkennt umbenannte Stencils nicht, `stencil.mjs` ist der Weg |
-| Review, Promote, Galerie, Board, Audience, Katalog | `tools/*.mjs` | dev | brauchen Chrome für PNG |
+| Environment variables `INFRA_DIAGRAMS_ASSET_LIBRARY`, `BRANDS_LOCAL`, `INFRA_DIAGRAMS_PNG`, `INFRA_DIAGRAMS_CHROME_NO_SANDBOX` (the former names `ISO_ASSET_LIBRARY`, `ISO_PNG`, `ISO_CHROME_NO_SANDBOX` still work) | engine | required only when set | prefer the switches `--lib`, `--brands-local`, `--png` over variables |
+| Project root from the module location, output `<project>/out` | `render.mjs` | required | in the package `./out` in the working folder, otherwise `--out` |
+| `"library"` relative to the project root | `library.mjs` | required | use `--lib` in Cowork |
+| Network | – | – | the runtime uses no network |
+| Windows paths | `stencil.mjs`, `snapshot.mjs` | – | backslashes are normalised to `/`, ZIP paths via `path.posix` |
+| Python 3 + Pillow + NumPy | `tools/asset.py`, `tools/gen/*.py` | dev | cropping new brand images |
+| Python + Pillow on Windows | `tools/stencil_import.py` | dev/optional | batch import as PNG; does not recognise renamed stencils, `stencil.mjs` is the way to go |
+| Review, promote, gallery, board, audience, catalogue | `tools/*.mjs` | dev | need Chrome for PNG |
 
-Kleine Portabilitätskorrekturen ohne Einfluss auf das SVG: eigener Ordner-`walk`, mehr Browser-Fundorte,
-Linux-Container-Schalter, Zeitlimit für den Browser, Aufräumen des Temp-Ordners auch bei Fehlern, `render`
-bricht ohne Browser nicht mehr ab. `node tools/snapshot.mjs` vorher/nachher: `diff -rq` leer.
+Small portability fixes with no effect on the SVG: our own folder `walk`, more browser locations, Linux container
+switches, a time limit for the browser, cleaning up the temp folder on errors too, and `render` no longer aborts
+without a browser. `node tools/snapshot.mjs` before/after: `diff -rq` empty.
 
-## Offene Fragen und die Diagnose-Skill
+## Open questions and the diagnosis skill
 
-`skills/cowork-diagnose/` (`SKILL.md` + `diagnose.mjs`, 2 Dateien, ≈ 26 KB) als zweite persönliche Skill nach
-`/Documents/Cowork/skills/cowork-diagnose/` kopieren. In Cowork: einen Stencil (`.vssx` oder `.zip`) anhängen und
-„Cowork-Diagnose ausführen“ sagen. Den JSON-Block der Antwort zurück ins Repository/Ticket kopieren.
+Copy `skills/cowork-diagnose/` (`SKILL.md` + `diagnose.mjs`, 2 files, ≈ 26 KB) as a second personal skill to
+`/Documents/Cowork/skills/cowork-diagnose/`. In Cowork: attach a stencil (`.vssx` or `.zip`) and say "run the
+Cowork diagnosis". Copy the JSON block of the answer back into the repository/ticket.
 
-| Offene Frage | Antwort im Bericht |
+| Open question | Answer in the report |
 |---|---|
-| Node-Version ≥ 18? ES-Module? | `checks.runtime.node`, `nodeOk` |
-| `fs`, `path`, `zlib`, `child_process`, `os`, `url`, `crypto`, `worker_threads` | `checks.modules.available`, Funktionstests in `tests` (zlib-Roundtrip, Unterprozess, Worker) |
-| Binärzugriff auf `.vssx` aus SharePoint | `checks.binaryRead`: Größe, SHA-256, ZIP-Einträge, Visio-Master, verschachtelte Stencils (Datei vorher anhängen/holen) |
-| Schreiben im Arbeitsordner, Temp, Skill-Ordner | `checks.filesystem.*.writable`, freier Platz |
-| größte schreibbare Datei | `checks.maxWrite` (`--max-mb`) |
-| Chromium/Playwright oder anderer SVG→PNG-Weg | `checks.renderers` mit echtem Screenshot-Test, `pngBackend` |
-| Laufzeit, RAM, Temp-Platz | `checks.performance` (RAM, Heap, cgroup), `--hold 120` für die Laufzeitgrenze |
-| bleibt die Sandbox erhalten? | `checks.persistence.previousRun` beim zweiten Lauf |
-| Netzwerk | `checks.network` (ein HEAD auf `www.microsoft.com`) |
-| Dateien zurück nach SharePoint schreiben | nicht per Skript prüfbar (M365-Funktion des Agenten): den Agenten bitten, `cowork-diagnose.json` in einen SharePoint-Ordner hochzuladen |
+| Node version ≥ 18? ES modules? | `checks.runtime.node`, `nodeOk` |
+| `fs`, `path`, `zlib`, `child_process`, `os`, `url`, `crypto`, `worker_threads` | `checks.modules.available`, functional tests in `tests` (zlib round trip, child process, worker) |
+| Binary access to a `.vssx` from SharePoint | `checks.binaryRead`: size, SHA-256, ZIP entries, Visio masters, nested stencils (attach/fetch the file first) |
+| Writing in the working folder, temp, skill folder | `checks.filesystem.*.writable`, free space |
+| Largest writable file | `checks.maxWrite` (`--max-mb`) |
+| Chromium/Playwright or another SVG→PNG route | `checks.renderers` with a real screenshot test, `pngBackend` |
+| Run time, RAM, temp space | `checks.performance` (RAM, heap, cgroup), `--hold 120` for the run-time limit |
+| Is the sandbox kept? | `checks.persistence.previousRun` on the second run |
+| Network | `checks.network` (one HEAD request to `www.microsoft.com`) |
+| Writing files back to SharePoint | cannot be checked by a script (an M365 function of the agent): ask the agent to upload `cowork-diagnose.json` to a SharePoint folder |
 
-**Plan B, falls Cowork keine Binärdateien in die Sandbox holt:** Stencils werden dann außerhalb umgewandelt (am
-Rechner mit synchronisiertem SharePoint: `node tools/stencil.mjs extract …`), die Skill nutzt nur die Library. Die
-ist reiner Text (SVG, JSON) und braucht keinen Binärzugriff.
+**Plan B if Cowork cannot fetch binary files into the sandbox:** stencils are then converted outside (on a
+computer with a synced SharePoint folder: `node tools/stencil.mjs extract …`), and the skill uses only the
+library. The library is plain text (SVG, JSON) and needs no binary access.
 
-## Nächste Schritte
+## Next steps
 
-1. `cowork-diagnose` in Cowork ausführen, einmal mit angehängtem Stencil (eigener oder lizenzierter, dessen Lizenz das erlaubt), einmal mit `--hold 120`, nach einer
-   Stunde erneut (Persistenz). Bericht hier unter „Messwerte“ ergänzen.
-2. Je nach Ergebnis: Node < 18 → Werte melden, Ziel-Version prüfen (Engine nutzt nichts über Node 16.6 hinaus außer
-   `stencil.mjs`-Top-Level-`await`); kein Binärzugriff → Plan B; kein Browser → SVG liefern.
-3. Zwei SharePoint-Ordner anlegen: A mit den Stencils (am besten einzeln als `.vssx`), B leer mit Schreibrecht.
-   Einen Katalog vorab zu bauen ist nicht mehr nötig; der erste Aufruf richtet B ein (`init`).
-4. `node tools/build-skill.mjs --verify` und `dist/skill/` nach `/Documents/Cowork/skills/infra-diagrams/` kopieren;
-   einen Prompt aus `examples/` als Probe.
-5. Zwei Agenten gleichzeitig ein neues Gerät holen lassen und `index.json` danach prüfen (`reindex` zeigt `ergänzt`).
-6. In Cowork prüfen, in welcher Form der Agent eine Ordnerliste von SharePoint bekommt (Graph-`value`, Text) und ob
-   er beim Hochladen „nicht ersetzen“ wählen kann; ggf. das Listen-Format in `tools/stencil-index.mjs` ergänzen.
+1. Run `cowork-diagnose` in Cowork, once with an attached stencil (your own or a licensed one whose licence
+   allows this), once with `--hold 120`, and again after an hour (persistence). Add the report here under
+   "Measurements".
+2. Depending on the result: Node < 18 → report the values, check the target version (the engine uses nothing
+   beyond Node 16.6 except the top-level `await` in `stencil.mjs`); no binary access → plan B; no browser →
+   deliver SVG.
+3. Create two SharePoint folders: A with the stencils (ideally individually as `.vssx`), B empty with write
+   access. Building a catalogue in advance is no longer necessary; the first call sets up B (`init`).
+4. `node tools/build-skill.mjs --verify` and copy `dist/skill/` to `/Documents/Cowork/skills/infra-diagrams/`;
+   use a prompt from `examples/` as a test.
+5. Let two agents fetch a new device at the same time and check `index.json` afterwards (`reindex` reports added
+   entries).
+6. Check in Cowork in which form the agent receives a folder listing from SharePoint (Graph `value`, text) and
+   whether it can choose "do not replace" when uploading; if needed, extend the listing formats in
+   `tools/stencil-index.mjs`.
 
-## Messwerte
+## Measurements
 
-Noch keine Messung aus Cowork. Lokal geprüft: Windows 11, Node 22 (Paket, Diagnose, Chrome-PNG). Nicht geprüft:
-Linux-Sandbox, Node 18/20, rsvg-convert und cairosvg (keiner installiert).
+No measurement from Cowork yet. Tested locally: Windows 11, Node 22 (package, diagnosis, Chrome PNG). Not tested:
+Linux sandbox, Node 18/20, rsvg-convert and cairosvg (none installed).

@@ -1,35 +1,38 @@
-# Designs, Farbschema und Verbindungstypen
+# Designs, colour schemes and link types
 
-Jede Szene (Iso, 2D, Rack) wird in einem **Design** gezeichnet. Ein Design legt Schrift, Farben, Verbindungstypen und die
-Optik der Komponenten fest. Darüber kann eine Szene ein eigenes **Farbschema** (`colors`), eigene **Verbindungstypen**
-(`links`) und eigene **Komponenten-Werte** (`components`) setzen.
+Every scene (iso, 2D, rack) is drawn in a **design**. A design defines the font, colours, link types and the look of
+the components. On top of that, a scene can set its own **colour scheme** (`colors`), its own **link types**
+(`links`) and its own **component values** (`components`).
 
-Reihenfolge (das Spätere gewinnt): `tokens.json` → Design → Szene.
+Order of precedence (later wins): `tokens.json` → design → scene.
 
-## Design wählen
+## Choosing a design
 
 ```json
 { "design": "klassisch", "view": "2d", "nodes": [ ... ] }
 ```
 
-| Design | Datei | Wirkung |
+| Design | File | Effect |
 |---|---|---|
-| `hypermodern` (Standard) | `designs/hypermodern.json` | dunkler Hintergrund, Glows, Verläufe, Bahnschrift schmal. Das ist der bisherige Stil: Szenen ohne `"design"` sehen exakt so aus wie vorher. |
-| `klassisch` | `designs/klassisch.json` (nach Freigabe) | Visio-Stil wie Rechenzentrums-Pläne: weißer Hintergrund, flache Flächen, dünne dunkle Konturen, keine Glows, Pastell-Gruppen und -Zonen, dunkle Schrift. Gilt für 2D, Iso und Rack. |
+| `hypermodern` (default) | `designs/hypermodern.json` | dark background, glows, gradients, Bahnschrift condensed. This is the original style: scenes without `"design"` look exactly as before. |
+| classic (`klassisch`) | `designs/klassisch.json` | Visio style like data-centre plans: white background, flat surfaces, thin dark outlines, no glows, pastel groups and zones, dark text. Applies to 2D, iso and rack. |
 
-`klassisch` ist noch im Review (`staging/klassisch/A.json` und `B.json`). Bis zur Freigabe lässt sich ein Kandidat direkt
-ansprechen: `"design": "staging:klassisch/A"`. Nach `node tools/promote.mjs klassisch A` heißt er `"design": "klassisch"`.
+The classic design went through the review with two candidates (A and B); variant B was approved and is used with
+`"design": "klassisch"` (the identifier stays German for compatibility). While a design is still in review, a
+candidate can be addressed directly, e.g. `"design": "staging:klassisch/A"`; after
+`node tools/promote.mjs <name> <A|B>` it is called by its name.
 
-Marken verhalten sich in jedem Design gleich: Geräte sind herstellerneutral, eine Marke setzt nur die Szene; selbst
-hinterlegte Logos und Frontbilder (`brands.local.json` + `assets/local/`) erscheinen intern, extern der Name als Text. Explizite Farben an einem Knoten
-(z. B. `"stroke": "#ffffff"` an einer Zone) bleiben immer stehen; ein Design ändert nur, was der Knoten nicht selbst setzt.
+Brands behave the same in every design: devices are vendor-neutral and only the scene sets a brand; logos and front
+images you supply yourself (`brands.local.json` + `assets/local/`) appear for the internal audience, the external
+audience sees the name as text. Explicit colours on a node (e.g. `"stroke": "#ffffff"` on a zone) always stay; a
+design only changes what the node does not set itself.
 
-## Farbrollen
+## Colour roles
 
-Farbrollen sind Tokens in `tokens.json` (`color`). Engines und Komponenten benutzen sie statt fester Werte, deshalb
-reicht es, eine Rolle zu ändern. Die alten Namen (`$cyan`, `$navy`, `$proxmoxOrange` …) gelten weiter.
+Colour roles are tokens in `tokens.json` (`color`). Engines and components use them instead of fixed values, so
+changing one role is enough. The old names (`$cyan`, `$navy`, `$proxmoxOrange` …) still work.
 
-| Rolle | hypermodern | klassisch A | klassisch B |
+| Role | hypermodern | classic A | classic B |
 |---|---|---|---|
 | `bg` | `#0B1016` | `#FFFFFF` | `#FFFFFF` |
 | `surface` | `#121A23` | `#FFFFFF` | `#FFFFFF` |
@@ -45,91 +48,96 @@ reicht es, eine Rolle zu ändern. Die alten Namen (`$cyan`, `$navy`, `$proxmoxOr
 | `warn` | `#F2A33A` | `#E08A1E` | `#D98E04` |
 | `error` | `#F04A4A` | `#C0392B` | `#B42318` |
 | `neutral` | `#8A94A3` | `#8C96A0` | `#8A939C` |
-| `accentDeep` | `#0E5C80` | wie hypermodern | wie hypermodern |
-| `accentBright` | `#22C4EE` | wie hypermodern | wie hypermodern |
-| `accentVivid` | `#00C2EA` | wie hypermodern | wie hypermodern |
-| `accentMuted` | `#AFC0D6` | wie hypermodern | wie hypermodern |
-| `accentDim` | `#9AAEC8` | wie hypermodern | wie hypermodern |
-| `accentPale` | `#EAF1FA` | wie hypermodern | wie hypermodern |
+| `accentDeep` | `#0E5C80` | as hypermodern | as hypermodern |
+| `accentBright` | `#22C4EE` | as hypermodern | as hypermodern |
+| `accentVivid` | `#00C2EA` | as hypermodern | as hypermodern |
+| `accentMuted` | `#AFC0D6` | as hypermodern | as hypermodern |
+| `accentDim` | `#9AAEC8` | as hypermodern | as hypermodern |
+| `accentPale` | `#EAF1FA` | as hypermodern | as hypermodern |
 
-Wofür die Rollen stehen:
+What the roles stand for:
 
-- `bg`: Hintergrund des Bildes
-- `surface`: Karten und Gruppen (2D), `surfaceAlt`: Legende, Beschriftungs-Pillen, Ring-Knoten
-- `edge`: Konturen (Kartenrand, Kanten von Boxen im Strich-Stil)
-- `text`: Titel und Hauptschrift, `textSoft`: Geräte- und Legendentext, `textMuted`: Untertitel, Zweitzeilen
-- `accent`: Hauptfarbe (Standard-Farbe von LAN, Knoten, Gruppen, Wolken, Schildern, Legendenrand),
-  `accentStrong`: dunkle Variante (Anfang der Strahl-Verläufe), `accentSoft`: helle Variante (z. B. Beschriftungskästen in klassisch A)
-- `ok` / `warn` / `error` / `neutral`: Status aktiv / Warnung / Störung / Standby (Schilder, Legende, Rack-LEDs)
-- Akzent-Töne einzelner Komponenten (abgeleitet, siehe unten): `accentDeep` / `accentBright` Verlauf der Badges,
-  `accentVivid` Chevrons, `accentMuted` / `accentPale` / `accentDim` Linie, Fläche und Schrift der Iso-Zone (Graublau)
+- `bg`: background of the picture
+- `surface`: cards and groups (2D), `surfaceAlt`: legend, label pills, ring nodes
+- `edge`: outlines (card border, box edges in line-drawing style)
+- `text`: titles and main text, `textSoft`: device and legend text, `textMuted`: subtitles, second lines
+- `accent`: main colour (default colour of LAN, nodes, groups, clouds, tags, legend border),
+  `accentStrong`: dark variant (start of the beam gradients), `accentSoft`: light variant (e.g. label boxes in classic A)
+- `ok` / `warn` / `error` / `neutral`: status active / warning / fault / standby (tags, legend, rack LEDs)
+- Accent shades of individual components (derived, see below): `accentDeep` / `accentBright` badge gradient,
+  `accentVivid` chevrons, `accentMuted` / `accentPale` / `accentDim` line, fill and text of the iso zone (grey-blue)
 
-`$text` ist außerdem die Standard-Schriftfarbe jedes Textes ohne eigene Farbe. `$edge` sind die Kanten aller Boxen
-(Server, Firewall, VM, Plattform, Ebenen-Decke), `$textMuted` die Plattform-Titel und `line-muted`.
+`$text` is also the default colour of every text without its own colour. `$edge` are the edges of all boxes
+(server, firewall, VM, platform, level ceiling), `$textMuted` the platform titles and `line-muted`.
 
-### Abgeleitete Farben
+### Derived colours
 
-Eine Firmenpalette braucht nur die drei Akzent-Rollen. Alles andere, was die Hausfarbe trägt, ist in `tokens.json`
-unter `"derive"` an eine Rolle gebunden und folgt ihr, sobald die Szene diese Rolle in `"colors"` setzt (und das
-abgeleitete Token nicht selbst):
+A company palette needs only the three accent roles. Everything else that carries the house colour is bound to a role
+in `tokens.json` under `"derive"` and follows it as soon as the scene sets that role in `"colors"` (and does not set
+the derived token itself):
 
-| Token | folgt | Verwendung |
+| Token | follows | Used for |
 |---|---|---|
-| `cyan`, `cyanBright` | `accent` | alte Namen, Standardfarben der Grundformen (Strahl, Tunnel, Bündel, Doppelpfeil, Steigtrasse, Rack-Anzeigen) |
-| `cyanLight` | `accentSoft` | alter Name |
-| `navy`, `navyDark` | `accentStrong` | alte Namen, Anfang der Strahl-Verläufe |
-| `navyDeep` | `accentStrong`, 40 % dunkler | Tunnel- und Trassen-Glas |
-| `accentDeep` / `accentBright` | `accentStrong` / `accent` | Badges |
-| `accentVivid` | `accent` | Chevrons |
-| `accentMuted` / `accentDim` | `accent`, mit Grau gemischt | Zonen-Linie / Zonen-Schrift |
-| `accentPale` | `accent`, 90 % Weiß | Zonen-Fläche |
+| `cyan`, `cyanBright` | `accent` | old names, default colours of the primitives (beam, tunnel, bundle, double arrow, riser, rack indicators) |
+| `cyanLight` | `accentSoft` | old name |
+| `navy`, `navyDark` | `accentStrong` | old names, start of the beam gradients |
+| `navyDeep` | `accentStrong`, 40 % darker | tunnel and riser glass |
+| `accentDeep` / `accentBright` | `accentStrong` / `accent` | badges |
+| `accentVivid` | `accent` | chevrons |
+| `accentMuted` / `accentDim` | `accent`, mixed with grey | zone line / zone text |
+| `accentPale` | `accent`, 90 % white | zone fill |
 
-Ohne `"colors"` gelten die festen Werte, Designs lösen keine Ableitung aus: hypermodern und klassisch sehen deshalb
-genau so aus wie vorher. Wer ein abgeleitetes Token selbst setzt (`"cyan": "#00A0E0"`), behält es. Eine Ableitung ist
-ein Rollenname (`"cyan": "accent"`) oder eine Mischung `{ "mix": ["accent", "#FFFFFF", 0.9] }` (Rolle, zweite Farbe,
-Anteil der zweiten Farbe).
+Without `"colors"` the fixed values apply; designs do not trigger derivation, so hypermodern and classic look exactly
+as before. If you set a derived token yourself (`"cyan": "#00A0E0"`), it is kept. A derivation is a role name
+(`"cyan": "accent"`) or a mix `{ "mix": ["accent", "#FFFFFF", 0.9] }` (role, second colour, share of the second
+colour).
 
-Nicht an die Palette gebunden sind Gerätefarben (Metall, Graphit, LEDs), Glows (nur auf Wunsch, Ton wählt die Szene:
-`"glow": "gold"` am Objekt; der Ton `accent` folgt der Palette, ein Design ändert Töne über `"tokens": { "glow": { "gold": "#…" } }`), die dunklen Flächen (`tag`, `cloud`, Ebenen-Schild) und die Verbindungstypen (eigene Farben über
-`"links"`). Graublaue Schrift (`textMuted`) und dunkle Flächen (`bg`, `surface`) sind in hypermodern leicht blau; für
-eine ganz neutrale Fassung diese Rollen mit in `"colors"` setzen.
+Not bound to the palette are device colours (metal, graphite, LEDs), glows (only on request, the scene picks the tone:
+`"glow": "gold"` on the object; the tone `accent` follows the palette, a design changes tones via
+`"tokens": { "glow": { "gold": "#…" } }`), the dark surfaces (`tag`, `cloud`, level sign) and the link types (own
+colours via `"links"`). Grey-blue text (`textMuted`) and dark surfaces (`bg`, `surface`) are slightly blue in
+hypermodern; for a fully neutral version, set these roles in `"colors"` as well.
 
-## Verbindungstypen
+## Link types
 
-Jede Verbindung kann einen Typ tragen: `"type": "lan"`. Farbe, Strichelung, Breite und Legendentext kommen dann aus der
-Link-Tabelle des Designs. Das gilt überall:
+Every connection can carry a type: `"type": "lan"`. Colour, dash pattern, width and legend text then come from the
+design's link table. This applies everywhere:
 
-- 2D-Verbindungen (`{ "from": ..., "to": ..., "type": "san" }`, ohne Angabe `lan`)
-- Iso `line` (Farbe, Strichelung, Breite), `beam` (Verlauf von dunkler zu heller Linkfarbe, in klassisch flach),
-  `span`, `tunnel` und die Adern eines `bundle`: `"lanes": ["lan", { "type": "san" }, "#F29A3A"]`
+- 2D connections (`{ "from": ..., "to": ..., "type": "san" }`, `lan` if not given)
+- iso `line` (colour, dash pattern, width), `beam` (gradient from dark to light link colour, flat in classic),
+  `span`, `tunnel` and the lanes of a `bundle`: `"lanes": ["lan", { "type": "san" }, "#F29A3A"]`
 
-Eigene Farben am Knoten (`"color"`, `"colors"`, `"stroke"`) gewinnen immer. Die Legende listet jeden benutzten Typ einmal
-mit seinem `legend`-Text (`"legend": false` am Typ blendet ihn aus).
+Own colours on the node (`"color"`, `"colors"`, `"stroke"`) always win. The legend lists every type used once, with
+its `legend` text (`"legend": false` on the type hides it).
 
-| Typ | Legende | hypermodern | klassisch A | klassisch B |
+| Type | Legend | hypermodern | classic A | classic B |
 |---|---|---|---|---|
 | `lan` | LAN | `$accent` | `#2F75B5`, 1.4 px | `#1F4E79`, 1.6 px |
 | `wan` | WAN / Internet | `#F29A3A` | `#E07B00`, 1.4 px | `#D9822B`, 1.6 px |
 | `san` | SAN / Storage | `#3CC98A` | `#4E9A3A`, 1.4 px | `#2E8540`, 1.6 px |
-| `vpn` | VPN | `#F06BA8` gestrichelt [8,5] | `#C2185B` gestrichelt [6,4], 1.4 px | `#8E24AA` gestrichelt [7,4], 1.6 px |
-| `oob` | Out-of-Band-Management | `#8A94A3` gestrichelt [6,5] | `#8C96A0` gestrichelt [5,4], 1.2 px | `#8A939C` gestrichelt [4,3], 1.3 px |
-| `backup` | Backup | `#8E6CF0` gestrichelt [10,6] | `#7A4FC9` gestrichelt [8,5], 1.4 px | `#6D4C9F` gestrichelt [9,5], 1.6 px |
-| `replication` | Replikation | `#F04A4A` gestrichelt [3,4] | `#C0392B` gestrichelt [3,3], 1.4 px | `#B42318` gestrichelt [3,3], 1.6 px |
-| `log` | Log / SIEM | `#A47CF8` gestrichelt [2,4] | `#8E44AD` gestrichelt [2,3], 1.2 px | `#7B5EA7` gestrichelt [2,3], 1.3 px |
+| `vpn` | VPN | `#F06BA8` dashed [8,5] | `#C2185B` dashed [6,4], 1.4 px | `#8E24AA` dashed [7,4], 1.6 px |
+| `oob` | Out-of-Band-Management | `#8A94A3` dashed [6,5] | `#8C96A0` dashed [5,4], 1.2 px | `#8A939C` dashed [4,3], 1.3 px |
+| `backup` | Backup | `#8E6CF0` dashed [10,6] | `#7A4FC9` dashed [8,5], 1.4 px | `#6D4C9F` dashed [9,5], 1.6 px |
+| `replication` | Replikation | `#F04A4A` dashed [3,4] | `#C0392B` dashed [3,3], 1.4 px | `#B42318` dashed [3,3], 1.6 px |
+| `log` | Log / SIEM | `#A47CF8` dashed [2,4] | `#8E44AD` dashed [2,3], 1.2 px | `#7B5EA7` dashed [2,3], 1.3 px |
 | `rj45` | RJ45 (Kupfer) | `#4F8EF7` | `#5B9BD5`, 1.4 px | `#3A7CC3`, 1.6 px |
 | `fiber` | LWL (Glasfaser) | `#F2C94C` | `#ED9B00`, 1.4 px | `#E0A100`, 1.6 px |
 
-Ohne Breite gilt die Standardbreite der Ansicht (2D 2.4 px, Iso `line` 3.5 px). Ein Typ, der in keiner Tabelle steht,
-zeichnet in `$accent` und heißt in der Legende wie der Typ. Felder je Typ: `color`, `dash` (`[Strich, Lücke]` in px),
-`width` (px), `legend` (Text oder `false`), optional `colors` (Verlauf für Iso-Strahlen).
+The legend column shows the texts exactly as the designs ship them (some are German: `Replikation` = replication,
+`Kupfer` = copper, `LWL (Glasfaser)` = fibre). For English legends, override them in the scene, e.g.
+`"links": { "replication": { "legend": "Replication" }, "fiber": { "legend": "Fibre" } }`.
 
-## Überschreiben in der Szene
+Without a width, the view's default width applies (2D 2.4 px, iso `line` 3.5 px). A type that is in no table is drawn
+in `$accent` and named like the type in the legend. Fields per type: `color`, `dash` (`[dash, gap]` in px),
+`width` (px), `legend` (text or `false`), optionally `colors` (gradient for iso beams).
 
-Alle drei Schlüssel sind optional und wirken in Iso, 2D und Rack.
+## Overriding in the scene
 
-### `colors`: Farbschema
+All three keys are optional and work in iso, 2D and rack.
 
-Setzt Farb-Tokens zuletzt, also über dem Design. Werte sind Hex oder ein anderes Token (`"accent": "$navy"`).
+### `colors`: colour scheme
+
+Sets colour tokens last, i.e. on top of the design. Values are hex or another token (`"accent": "$navy"`).
 
 ```json
 { "design": "hypermodern",
@@ -137,22 +145,23 @@ Setzt Farb-Tokens zuletzt, also über dem Design. Werte sind Hex oder ein andere
               "bg": "#141517", "surface": "#1F2124", "surfaceAlt": "#191A1D", "textMuted": "#A9ADB3" } }
 ```
 
-### `links`: Verbindungstypen ändern oder ergänzen
+### `links`: change or add link types
 
 ```json
 { "links": {
     "rj45": { "color": "#E03C31" },
     "vpn": { "color": "#2E9E4F", "dash": [8, 5] },
-    "dmz": { "color": "#F2C94C", "dash": [4, 3], "legend": "DMZ-Uplink" } } }
+    "dmz": { "color": "#F2C94C", "dash": [4, 3], "legend": "DMZ uplink" } } }
 ```
 
-Felder werden einzeln übernommen (nur `color` ändern lässt `dash` und `legend` stehen). Neue Namen sind neue Typen.
+Fields are taken over one by one (changing only `color` leaves `dash` and `legend` as they are). New names are new
+types.
 
-### `components`: Komponenten-Werte für diese Szene
+### `components`: component values for this scene
 
-Schlüssel ist ein Komponentenname (`"tag"`, `"server-2u"`, `"legend"`, `"diagram-2d"`, `"rack"` …) oder eine Grundform
-(`"box"`, `"beam"`, `"zone"` …, wirkt auf alle Knoten dieser Art in Iso-Szenen). Die Werte werden tief in die Parameter
-gemischt; Werte am Knoten selbst gewinnen. Reihenfolge je Knoten: Komponente < Grundform < Komponentenname < Knoten.
+The key is a component name (`"tag"`, `"server-2u"`, `"legend"`, `"diagram-2d"`, `"rack"` …) or a primitive
+(`"box"`, `"beam"`, `"zone"` …, applies to all nodes of that kind in iso scenes). The values are deep-merged into the
+parameters; values on the node itself win. Order per node: component < primitive < component name < node.
 
 ```json
 { "components": {
@@ -163,7 +172,7 @@ gemischt; Werte am Knoten selbst gewinnen. Reihenfolge je Knoten: Komponente < G
     "glow": { "off": true } } }
 ```
 
-Marke für alle Geräte eines Typs in dieser Szene (die Komponenten selbst tragen keine Marke):
+A brand for all devices of one type in this scene (the components themselves carry no brand):
 
 ```json
 { "components": {
@@ -171,55 +180,56 @@ Marke für alle Geräte eines Typs in dieser Szene (die Komponenten selbst trage
     "firewall": { "faces": { "top": { "brand": { "id": "fortinet" } }, "front": { "brand": { "id": "fortinet" } } } } } }
 ```
 
-Nützliche Schalter:
+Useful switches:
 
-- `"glow": { "off": true }` zeichnet keine Glows, auch keine verlangten (klassisch setzt das). Von sich aus leuchtet
-  ohnehin nichts: Glows kommen nur aus der Szene (`"glow": "gold"` am Objekt, in jedem Design gleich)
-- Box-Kanten `"edges": { "outline": "all" }`: Umriss plus innere Kanten (Strichzeichnung)
-- `diagram-2d`: `group.style` `card` | `glass` | `classic` (Pastellkasten, `titleAt`: `top`/`bottom`), `group.titleOver`
-  (Titel über den Leitungen mit Hof), `device.style` `box` (Beschriftungskasten unter dem Gerät, `boxFill`),
-  `hub.style` `solid` | `ring` | `switch` (flacher Switch, Name im Kasten darüber), `zone` (siehe unten), `link.pill`
-  `box` (eckige Beschriftung), `link.bondGap`, `link.bondWidth`, `link.spread` / `link.port` (siehe
-  [Ports](#mehrere-leitungen-pro-gerät-ports))
-- `rack.palette`: Farben von Schrank und Chassis (`frame`, `cap`, `interior`, `rail`, `body`, `blank`, `ink`, `muted`,
-  `callout` … siehe `engine/rack.mjs`); Paare sind Verläufe, gleiche Werte = flach
+- `"glow": { "off": true }` draws no glows, not even requested ones (classic sets this). Nothing glows by itself
+  anyway: glows come only from the scene (`"glow": "gold"` on the object, the same in every design)
+- Box edges `"edges": { "outline": "all" }`: outline plus inner edges (line drawing)
+- `diagram-2d`: `group.style` `card` | `glass` | `classic` (pastel box, `titleAt`: `top`/`bottom`), `group.titleOver`
+  (title above the lines, with a halo), `device.style` `box` (label box below the device, `boxFill`),
+  `hub.style` `solid` | `ring` | `switch` (flat switch, name in the box above), `zone` (see below), `link.pill`
+  `box` (square label), `link.bondGap`, `link.bondWidth`, `link.spread` / `link.port` (see
+  [Ports](#multiple-connections-per-device-ports))
+- `rack.palette`: colours of cabinet and chassis (`frame`, `cap`, `interior`, `rail`, `body`, `blank`, `ink`, `muted`,
+  `callout` … see `engine/rack.mjs`); pairs are gradients, equal values = flat
 
-## 2D-Zonen und Gruppen in einer Reihe
+## 2D zones and groups in a row
 
 ```json
 { "kind": "zone", "at": [1, 3], "size": [51, 24], "title": "RZ1" }
 { "kind": "group", "id": "pve", "at": [3, 15.5], "size": [46], "layout": "row", "title": "Cluster", "devices": [ ... ] }
 ```
 
-- `zone`: gestrichelter Bereich (Raum, Standort, Brandabschnitt), liegt unter allem. In klassisch A grün mit
-  lachsfarbenem Schild unten links, in B grau mit Schild oben links, in hypermodern Akzentfarbe mit Text.
+- `zone`: dashed area (room, site, fire compartment), lies below everything. In classic A green with a salmon label
+  bottom left, in B grey with the label top left, in hypermodern the accent colour with text.
   `"labelAt"`: `top-left` | `top-right` | `bottom-left` | `bottom-right`
-- `"layout": "row"` legt die Geräte einer Gruppe nebeneinander (`"gap"` in Rastereinheiten)
+- `"layout": "row"` places the devices of a group side by side (`"gap"` in grid units)
 
-## Bonds (mehrere parallele Kabel)
+## Bonds (several parallel cables)
 
-Eine Verbindung als N parallele Kabel zeichnen, z. B. LACP mit zwei Ports pro Server:
+Draw one connection as N parallel cables, e.g. LACP with two ports per server:
 
 ```json
 { "from": "sw1:bottom:0.2", "to": "esx1:top:0.3", "type": "lan", "bond": 2, "via": [["esx1", 12.2]] }
 { "from": "sw1:right", "to": "sw2:left", "type": "lan", "bond": 2, "bondLabel": "LACP" }
 ```
 
-- `"bond": 2` (3, 4 …) in 2D-Verbindungen und an Iso `line` / `beam`
-- Die Kabel liegen gleichmäßig versetzt, Ecken bleiben parallel (innen enger, außen weiter), an den Geräten fächern
-  sie etwas auf (`"bondFan"`, Standard 1.8 in 2D, 1.6 in Iso). Abstand `"bondGap"` (2D px, Iso Rastereinheiten)
-- `"bondLabel": "LACP"` (oder `{ "text", "at", "side": "back" }`): Ring quer über die Kabel und Text daneben, auf dem
-  längsten Abschnitt
-- 2D-Bonds haben standardmäßig keine Pfeilspitzen (`"arrow"` setzt welche)
-- Mehrere Bonds von einem Switch: verschiedene Anker (`"sw1:bottom:0.2"`, `0.5`, `0.8`) und die waagerechten Stücke
-  über `"via": [["<geräte-id>", y]]` auf eigene Höhen legen, dann laufen sie wie im RZ-Plan sauber nebeneinander
-- Iso-Strahlen mit Bond bilden keine Kreuzungsbrücken und laufen nicht durch Tunnel
+- `"bond": 2` (3, 4 …) in 2D connections and on iso `line` / `beam`
+- The cables are evenly offset, corners stay parallel (tighter inside, wider outside), and they fan out slightly at
+  the devices (`"bondFan"`, default 1.8 in 2D, 1.6 in iso). Spacing `"bondGap"` (2D px, iso grid units)
+- `"bondLabel": "LACP"` (or `{ "text", "at", "side": "back" }`): a ring across the cables with text next to it, on the
+  longest segment
+- 2D bonds have no arrowheads by default (`"arrow"` adds them)
+- Several bonds from one switch: use different anchors (`"sw1:bottom:0.2"`, `0.5`, `0.8`) and put the horizontal
+  pieces at their own heights with `"via": [["<device-id>", y]]`; then they run neatly side by side like in a
+  data-centre plan
+- Iso beams with a bond form no crossing bridges and do not run through tunnels
 
-## Mehrere Leitungen pro Gerät (Ports)
+## Multiple connections per device (ports)
 
-Ein Server ist nicht automatisch „ein Bond“: gezeichnet wird, was physisch existiert, z. B. iDRAC an den OOB-Switch,
-zwei Frontend-Links an zwei Access-Switches und ein Backend-Link an den Storage-Switch. Jede Leitung ist eine eigene
-Verbindung mit eigenem Typ; `"bond"` bleibt für ein LAG zwischen denselben zwei Endpunkten.
+A server is not automatically "one bond": draw what physically exists, e.g. iDRAC to the OOB switch, two front-end
+links to two access switches and one back-end link to the storage switch. Each line is its own connection with its
+own type; `"bond"` is for a LAG between the same two endpoints.
 
 ```json
 { "from": "esx1:top", "to": "oob:bottom", "type": "oob", "arrow": "none", "fromPort": "iDRAC", "toPort": "Gi1/0/1" }
@@ -228,38 +238,38 @@ Verbindung mit eigenem Typ; `"bond"` bleibt für ein LAG zwischen denselben zwei
 { "from": "esx1:bottom", "to": "ssw:top", "type": "san", "arrow": "none", "fromPort": "NIC3", "toPort": "Eth1/1" }
 ```
 
-### 2D: automatische Port-Verteilung
+### 2D: automatic port spreading
 
-Bisher treffen sich alle Leitungen, die an derselben Seite eines Elements ankommen, in einem Punkt (z. B. in einen
-LAN-Knoten). Mit `"spread"` bekommt jede ihren eigenen Anschluss:
+Without it, all lines arriving at the same side of an element meet in one point (e.g. into a LAN node). With
+`"spread"` each one gets its own attachment point:
 
-- **Einschalten:** im Design oder in der Szene `"components": { "diagram-2d": { "link": { "spread": true } } }`, für ein
-  einzelnes Element `"spread": true` am Gerät, an der Gruppe oder am Knoten (`false` nimmt es aus). Eine Verbindung mit
-  `"spread": false` behält den alten Anker. Standard ist aus, damit bestehende Bilder gleich bleiben (Review `ports`).
-- Verteilt werden nur Enden ohne festen Anteil (`"esx1"`, `"esx1:top"`), und nur dort, wo mindestens zwei auf derselben
-  Seite liegen. Feste Anker (`"esx1:top:0.3"`) bleiben, eine einzelne Leitung bleibt mittig bzw. gerade.
-- Reihenfolge entlang der Seite nach der Lage des anderen Endes (Via-Punkt, fester Anker oder Mitte), dadurch kreuzen
-  sich die Leitungen beim Verlassen nicht. Gleichstand: Reihenfolge in der Szene.
-- Gleichmäßige Abstände; eine Leitung, deren Gegenstelle auf gleicher Höhe liegt, bleibt gerade, die übrigen teilen
-  sich den Rest. Mindestabstand `"portGap"` (px, Standard 10). Knoten (Kreise) verteilen über den Umfang (bis 0.9 r).
-- Mittlere Abschnitte von Z-Wegen, die aufeinander lägen, werden um `"laneGap"` (px, Standard 8, plus Bond-Breite)
-  auseinandergeschoben und so sortiert, dass sich ihre Schenkel nicht unnötig kreuzen. Abschnitte mit `"mid"` oder an
-  `via`-Punkten bleiben, wo sie sind.
+- **Switching it on:** in the design or the scene `"components": { "diagram-2d": { "link": { "spread": true } } }`, for
+  a single element `"spread": true` on the device, group or node (`false` excludes it). A connection with
+  `"spread": false` keeps the old anchor. Off by default, so existing pictures stay the same (review `ports`).
+- Only ends without a fixed share are spread (`"esx1"`, `"esx1:top"`), and only where at least two lie on the same
+  side. Fixed anchors (`"esx1:top:0.3"`) stay; a single line stays centred or straight.
+- Order along the side follows the position of the other end (via point, fixed anchor or centre), so the lines do not
+  cross as they leave. Ties: order in the scene.
+- Even spacing; a line whose other end is at the same height stays straight, the others share the rest. Minimum
+  spacing `"portGap"` (px, default 10). Nodes (circles) spread around their circumference (up to 0.9 r).
+- Middle segments of Z-routes that would lie on top of each other are pushed apart by `"laneGap"` (px, default 8,
+  plus bond width) and sorted so that their legs do not cross unnecessarily. Segments with `"mid"` or at `via` points
+  stay where they are.
 
-### 2D: Port-Namen und Port-Marken
+### 2D: port names and port markers
 
-- `"fromPort"` / `"toPort"`: kleiner Text an der Gerätekante, neben der Leitung (über waagerechten, rechts neben
-  senkrechten Leitungen, an der Unterkante unter der Gerätebeschriftung), mit Hof in Hintergrundfarbe
-- Aussehen über `"diagram-2d": { "link": { "port": { ... } } }`: `marker` `none` | `square` (Quadrat an der Kante in
-  Leitungsfarbe, bei Bonds ein langes über alle Adern; nicht an Wolken und Zonen), `size` (px, 6), `fill`, `stroke`
-  (Standard `$bg`), `label` (Schriftgröße px, 9), `color` (`$textMuted`), `offset` (Abstand zur Kante), `halo`
-- Pfeilspitzen enden an der Außenkante der Marke; für Kabel ist `"arrow": "none"` meist richtig
+- `"fromPort"` / `"toPort"`: small text at the device edge, next to the line (above horizontal lines, to the right of
+  vertical lines, at the bottom edge below the device label), with a halo in the background colour
+- Appearance via `"diagram-2d": { "link": { "port": { ... } } }`: `marker` `none` | `square` (square at the edge in
+  the line colour, for bonds one long marker across all lanes; not on clouds and zones), `size` (px, 6), `fill`,
+  `stroke` (default `$bg`), `label` (font size px, 9), `color` (`$textMuted`), `offset` (distance from the edge), `halo`
+- Arrowheads end at the outer edge of the marker; for cables `"arrow": "none"` is usually right
 
-### Iso: mehrere Leitungen von einem Gerät
+### Iso: several lines from one device
 
-Iso-Leitungen sind Koordinatenpfade, eine automatische Verteilung gibt es dort nicht. Ein Pfadpunkt darf aber eine
-Box-Kante nennen: `"<id>:<seite>:<anteil>"`, Seiten `front` (vordere Kante, Anteil entlang x), `back`, `left`, `right`
-(Anteil entlang y). Mehrere Leitungen bekommen verschiedene Anteile und eigene Typen:
+Iso lines are coordinate paths; there is no automatic spreading. A path point may, however, name a box edge:
+`"<id>:<side>:<share>"`, sides `front` (front edge, share along x), `back`, `left`, `right` (share along y). Several
+lines get different shares and their own types:
 
 ```json
 { "use": "line", "type": "oob", "path": ["srv:back:0.15", [6.9, 5.5], [2, 5.5], "oob:front"] }
@@ -268,52 +278,53 @@ Box-Kante nennen: `"<id>:<seite>:<anteil>"`, Seiten `front` (vordere Kante, Ante
 { "use": "line", "type": "san", "path": ["srv:right", "sto:left"] }
 ```
 
-Gilt für `line`, `beam` und `bundle`. Parallele Strecken auf eigene Koordinaten legen (Abstand ≥ 0.3), sonst decken sie
-sich; Port-Namen in Iso mit `text` oder einem `tag` setzen.
+Applies to `line`, `beam` and `bundle`. Put parallel runs on their own coordinates (spacing ≥ 0.3), otherwise they
+overlap; set port names in iso with `text` or a `tag`.
 
-## Farbschema-Prompt
+## Colour scheme prompt
 
-Diesen Block in den Prompt kopieren und die Hex-Werte ausfüllen (leer lassen = Wert des Designs):
+Copy this block into the prompt and fill in the hex values (leave empty = the design's value):
 
 ```text
-Design: klassisch            (hypermodern | klassisch)
+Design: klassisch            (hypermodern | klassisch = classic)
 
-Farbschema ("colors"):
-  bg            = #______   Hintergrund
-  surface       = #______   Karten / Gruppen
-  surfaceAlt    = #______   Legende, Beschriftungs-Pillen
-  edge          = #______   Konturen
-  text          = #______   Titel, Hauptschrift
-  textSoft      = #______   Geräte- und Legendentext
-  textMuted     = #______   Untertitel, Zweitzeilen
-  accent        = #______   Hauptfarbe (LAN, Knoten, Gruppen, Wolken)
-  accentStrong  = #______   dunkle Hauptfarbe (Verlaufsanfang)
-  accentSoft    = #______   helle Hauptfarbe (Beschriftungskästen)
-  ok            = #______   Status aktiv
-  warn          = #______   Status Warnung
-  error         = #______   Status Störung
-  neutral       = #______   Status Standby
+Colour scheme ("colors"):
+  bg            = #______   background
+  surface       = #______   cards / groups
+  surfaceAlt    = #______   legend, label pills
+  edge          = #______   outlines
+  text          = #______   titles, main text
+  textSoft      = #______   device and legend text
+  textMuted     = #______   subtitles, second lines
+  accent        = #______   main colour (LAN, nodes, groups, clouds)
+  accentStrong  = #______   dark main colour (start of gradients)
+  accentSoft    = #______   light main colour (label boxes)
+  ok            = #______   status active
+  warn          = #______   status warning
+  error         = #______   status fault
+  neutral       = #______   status standby
 
-Verbindungstypen ("links"), je Farbe und ggf. gestrichelt:
+Link types ("links"), colour each and dashed if needed:
   lan           = #______
   wan           = #______
   san           = #______
-  vpn           = #______   gestrichelt ja/nein
-  oob           = #______   gestrichelt ja/nein
-  backup        = #______   gestrichelt ja/nein
-  replication   = #______   gestrichelt ja/nein
-  log           = #______   gestrichelt ja/nein
+  vpn           = #______   dashed yes/no
+  oob           = #______   dashed yes/no
+  backup        = #______   dashed yes/no
+  replication   = #______   dashed yes/no
+  log           = #______   dashed yes/no
   rj45          = #______
   fiber         = #______
 
-Komponentenfarben ("components"), optional, z. B.:
+Component colours ("components"), optional, e.g.:
   tag.fill = #______   legend.fill = #______   diagram-2d.group.fill = #______
 ```
 
-## Ein neues Design anlegen
+## Creating a new design
 
-Neue Designs laufen wie Komponenten über das Review: `staging/<name>/A.json` und `B.json` mit
-`{ "name": "<name>", "kind": "design", "label", "note", "tokens", "links", "components" }` plus `demo.json` mit
-`"scenes": [<2d>, <iso>, <rack>]`. `node tools/review.mjs <name>` zeigt jede Variante in allen drei Ansichten,
-`node tools/promote.mjs <name> A` schreibt `designs/<name>.json`. `tokens` darf `font` (inkl. `width`: Breitenfaktor der
-Schrift für Textmaße, 1 = Bahnschrift schmal), `color` und `glow` überschreiben. Fehlende Link-Typen kommen aus hypermodern.
+New designs go through the review like components: `staging/<name>/A.json` and `B.json` with
+`{ "name": "<name>", "kind": "design", "label", "note", "tokens", "links", "components" }` plus `demo.json` with
+`"scenes": [<2d>, <iso>, <rack>]`. `node tools/review.mjs <name>` shows each variant in all three views,
+`node tools/promote.mjs <name> A` writes `designs/<name>.json`. `tokens` may override `font` (including `width`: width
+factor of the font for text measurement, 1 = Bahnschrift condensed), `color` and `glow`. Missing link types come from
+hypermodern.

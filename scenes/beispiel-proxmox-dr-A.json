@@ -1,16 +1,21 @@
 {
- "note": "Variante A: FortiGate als Gateway, Site-to-Site-VPN zur DR-Site, SIEM beim Dienstleister",
+ "note": "Variant A: FortiGate as gateway, site-to-site VPN to the DR site, SIEM at the service provider",
  "legend": {
+  "title": "LEGEND",
+  "states": {
+   "active": "Active",
+   "passive": "Standby"
+  },
   "items": [
    {
     "swatch": "line",
     "color": "#ffffff",
-    "text": "Netzwerk (LAN)"
+    "text": "Network (LAN)"
    },
    {
     "swatch": "line",
     "color": "#F04A4A",
-    "text": "Air Gap · nur zur Replikation offen"
+    "text": "Air gap · open for replication only"
    }
   ]
  },
@@ -79,7 +84,7 @@
    ],
    "label": [
     {
-     "text": "Hauptstandort",
+     "text": "Main site",
      "edge": 3,
      "at": 0.08,
      "offset": 0.9,
@@ -119,7 +124,7 @@
    ],
    "label": [
     {
-     "text": "Dienstleister-Rechenzentrum",
+     "text": "Service provider data centre",
      "edge": 0,
      "at": 0.5,
      "offset": -1.0,
@@ -129,7 +134,7 @@
      "italic": true
     },
     {
-     "text": "Offsite-Backup · SIEM as a Service",
+     "text": "Offsite backup · SIEM as a Service",
      "edge": 0,
      "at": 0.5,
      "offset": -2.17,
@@ -207,7 +212,7 @@
    ],
    "label": [
     {
-     "text": "DR-Site",
+     "text": "DR site",
      "edge": 1,
      "at": 0.5,
      "offset": -1.2,
@@ -217,7 +222,7 @@
      "italic": true
     },
     {
-     "text": "Gleiche Infrastruktur · air-gapped · kein Personal vor Ort",
+     "text": "Same infrastructure · air-gapped · no staff on site",
      "edge": 1,
      "at": 0.5,
      "offset": -2.37,
@@ -273,7 +278,7 @@
     1,
     0
    ],
-   "value": "3-Node Proxmox-Cluster · HCI mit Ceph",
+   "value": "3-node Proxmox cluster · HCI with Ceph",
    "size": 0.75,
    "color": "#ffffff",
    "opacity": 0.85
@@ -312,7 +317,7 @@
       "to": "#3A4049"
      },
      "text": {
-      "value": "Backup-Disk",
+      "value": "Backup disk",
       "size": 0.7,
       "fit": 0.8,
       "color": "#ffffff",
@@ -655,7 +660,7 @@
     1.4
    ],
    "n": "3",
-   "legend": "Offsite-Backup zum Dienstleister"
+   "legend": "Offsite backup to service provider"
   },
   {
    "use": "beam",
@@ -701,7 +706,7 @@
     1.4
    ],
    "n": "4",
-   "legend": "S3-Backup zu Wasabi"
+   "legend": "S3 backup to Wasabi"
   },
   {
    "use": "firewall",
@@ -716,7 +721,7 @@
    "use": "tag",
    "for": "fw",
    "title": "FG-01",
-   "sub": "Gateway · Mikrosegmentierung",
+   "sub": "Gateway · micro-segmentation",
    "status": "active",
    "size": 0.55
   },
@@ -1085,7 +1090,7 @@
     "$navy",
     "#8E6CF0"
    ],
-   "legend": "Logs zum SIEM (EDR + Firewall)"
+   "legend": "Logs to SIEM (EDR + firewall)"
   },
   {
    "use": "tag",
@@ -1108,7 +1113,7 @@
    "use": "tag",
    "for": "fw-dr",
    "title": "FG-DR",
-   "sub": "VPN-Endpunkt · Standby",
+   "sub": "VPN endpoint · standby",
    "status": "passive",
    "size": 0.55
   },
@@ -1173,7 +1178,7 @@
     1,
     0
    ],
-   "value": "Wiederanlauf bei Bedarf",
+   "value": "Restart on demand",
    "size": 0.75,
    "color": "#ffffff",
    "opacity": 0.85
@@ -1197,7 +1202,7 @@
       "to": "#3A4049"
      },
      "text": {
-      "value": "Backup-Disk",
+      "value": "Backup disk",
       "size": 0.7,
       "fit": 0.8,
       "color": "#ffffff",
@@ -1294,14 +1299,14 @@
    ],
    "z": 0.05,
    "label": {
-    "text": "Replikation",
+    "text": "Replication",
     "at": 0.09
    },
    "colors": [
     "$navy",
     "#8E6CF0"
    ],
-   "legend": "Asynchrone Replikation"
+   "legend": "Asynchronous replication"
   },
   {
    "use": "beam",
@@ -1317,10 +1322,10 @@
    ],
    "z": 0.05,
    "label": {
-    "text": "Backup-Sync",
+    "text": "Backup sync",
     "at": 0.09
    },
-   "legend": "Backup-Sync zur DR-Site"
+   "legend": "Backup sync to DR site"
   },
   {
    "use": "tunnel",

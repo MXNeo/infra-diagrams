@@ -1,9 +1,12 @@
-"""Beispielszene (fiktive Beispiel GmbH): 3-Node-Proxmox/Ceph mit 4-stufigem Backup, mikrosegmentierten Clients, SIEM und air-gapped DR-Site.
+"""Example scene (fictitious Example Ltd): 3-node Proxmox/Ceph with a 4-stage backup, micro-segmented clients, SIEM and an air-gapped DR site.
 python scenes/gen/beispiel-proxmox-dr.py  ->  scenes/beispiel-proxmox-dr-A.json, -B.json
+                                             and examples/01-proxmox-dr-site/scene.json (variant A without "note")
 """
 import json, os
 
-ROOT = os.path.join(os.path.dirname(__file__), '..')
+HERE = os.path.dirname(__file__)
+ROOT = os.path.join(HERE, '..')
+EXAMPLE = os.path.join(HERE, '..', '..', 'examples', '01-proxmox-dr-site', 'scene.json')
 LABEL = {"size": 0.75, "color": "#ffffff", "opacity": 0.85}
 SMALL = {"size": 0.5, "color": "#9FB3CC"}
 
@@ -31,7 +34,7 @@ def segment(x0, y0, w, d, n):
 
 
 def cluster(x, y, id_, label, label_dy=1.2, label_dx=4.5):
-    """3 Nodes übereinander (1 HE), oberster trägt die Plattform."""
+    """3 nodes stacked (1 U each), the top one carries the platform."""
     nodes = []
     for i in range(3):
         n = {"use": "server-1u", "at": [x, y, 0.8 * i]}
@@ -45,7 +48,7 @@ def cluster(x, y, id_, label, label_dy=1.2, label_dx=4.5):
 
 
 def storage(at, size, title, bays, top_fill="#4A515B"):
-    """Speicher/Tape als neutrale Box: Graphit, Schächte vorn, Titel oben."""
+    """Storage/tape as a neutral box: graphite, bays at the front, title on top."""
     return {"kind": "box", "at": list(at), "size": list(size),
             "faces": {"top": {"fill": {"from": top_fill, "to": "#3A4049"},
                               "text": {"value": title, "size": 0.7, "fit": 0.8, "color": "#ffffff", "opacity": 0.85}},
@@ -85,7 +88,7 @@ def badge(at, n, legend=None):
 
 
 def airgap(a, b, label_at, dir):
-    """zwei rote Trennstriche quer zum Replikationsweg + Schriftzug"""
+    """two red bars across the replication path + lettering"""
     red = {"use": "line", "stroke": "#F04A4A", "width": 4}
     return [{**red, "path": a}, {**red, "path": b},
             text(label_at, "AIR GAP", dir=dir, size=0.9, color="#F04A4A", opacity=1, spacing=0.08)]
@@ -103,7 +106,7 @@ def WASABI(at):
 
 
 def brands(*names):
-    """Herstellermarken explizit: die Basisgeräte sind neutral, hier Dell-Server und eine FortiGate."""
+    """Vendor brands named explicitly: the base devices are neutral, here Dell servers and a FortiGate."""
     ids = {"server-1u": "dell", "firewall": "fortinet"}
     return {n: {"faces": {"top": {"brand": {"id": ids[n]}}, "front": {"brand": {"id": ids[n]}}}} for n in names}
 
@@ -113,30 +116,34 @@ def SIEM(at):
                                            "color": "#15181C", "led": "#8E6CF0"}, top_fill="#5A4C7A")
 
 
-# ---------- A: Backups verzweigen nach oben, DR rechts unten ----------
+# English legend: title and tag state texts (defaults of the legend component are German)
+LEGEND = {"title": "LEGEND", "states": {"active": "Active", "passive": "Standby"}}
+
+
+# ---------- A: backups branch upwards, DR site bottom right ----------
 def scene_a():
     n = [{"use": "glow", "under": "pve", "tone": "orange"},
-         zone(0, 0, 31, 24, "Hauptstandort"),
-         zone(17, -19, 29, -9, "Dienstleister-Rechenzentrum", edge=0, at=0.5, offset=-1.0, size=0.8,
-              sub="Offsite-Backup · SIEM as a Service"),
+         zone(0, 0, 31, 24, "Main site"),
+         zone(17, -19, 29, -9, "Service provider data centre", edge=0, at=0.5, offset=-1.0, size=0.8,
+              sub="Offsite backup · SIEM as a Service"),
          zone(7, -22, 16.5, -14.5, "Wasabi Cloud", edge=2, at=0.8, offset=-1.0, size=0.8),
-         zone(40, 0, 62, 20, "DR-Site", edge=1, at=0.5, offset=-1.2, sub="Gleiche Infrastruktur · air-gapped · kein Personal vor Ort")]
-    n += cluster(3, 3, "pve", "3-Node Proxmox-Cluster · HCI mit Ceph")
-    # Backup-Kette: Disk und Tape auf einer Plattform vor Ort, Offsite zum Dienstleister, S3 zu Wasabi.
-    # Strahlen auf die Plattform und herunter bekommen Höhenpunkte (Rampen an der Kante).
+         zone(40, 0, 62, 20, "DR site", edge=1, at=0.5, offset=-1.2, sub="Same infrastructure · air-gapped · no staff on site")]
+    n += cluster(3, 3, "pve", "3-node Proxmox cluster · HCI with Ceph")
+    # backup chain: disk and tape on a platform on site, offsite to the service provider, S3 to Wasabi.
+    # beams onto the platform and down from it get height points (ramps at the edge).
     P = 0.6
     n += [{"use": "platform", "id": "backup", "at": [16, 3, 0], "size": [14.8, 6, P], "title": "BACKUP"},
-          {**storage((17, 4, 0), (5, 4, 1.6), "Backup-Disk", DISK_BAYS), "on": "backup"},
+          {**storage((17, 4, 0), (5, 4, 1.6), "Backup disk", DISK_BAYS), "on": "backup"},
           {**storage((26, 4, 0), (4, 4, 2.8), "Tape", TAPE_BAYS), "on": "backup"},
           storage((18.5, -15, 0), (4, 4, 2.4), "Offsite", SRV_BAYS),
           WASABI((11, -20.5, 0)),
           beam([[12, 7, 0], [14.8, 7, 0], [16.3, 7, P], [17, 7, P]]), badge((14, 7, 1.4), 1, "Backup to Disk"),
           {**beam([[22, 6], [26, 6]]), "on": "backup"}, badge((22.9, 6, 2.0), 2, "Backup to Tape"),
-          beam([[20.5, 4, P], [20.5, 3.3, P], [20.5, 1.8, 0], [20.5, -11, 0]], "Offsite", label_at=0.65, legend=False), badge((20.5, -3, 1.4), 3, "Offsite-Backup zum Dienstleister"),
-          beam([[17, 4.5, P], [16.3, 4.5, P], [15, 4.5, 0], [14, 4.5, 0], [14, -16.5, 0]], "S3", label_at=0.75, legend=False), badge((14, -4, 1.4), 4, "S3-Backup zu Wasabi")]
-    # FortiGate als zentrales Gateway mit Internet-Anschluss; Logs laufen außen herum zum SIEM beim Dienstleister
+          beam([[20.5, 4, P], [20.5, 3.3, P], [20.5, 1.8, 0], [20.5, -11, 0]], "Offsite", label_at=0.65, legend=False), badge((20.5, -3, 1.4), 3, "Offsite backup to service provider"),
+          beam([[17, 4.5, P], [16.3, 4.5, P], [15, 4.5, 0], [14, 4.5, 0], [14, -16.5, 0]], "S3", label_at=0.75, legend=False), badge((14, -4, 1.4), 4, "S3 backup to Wasabi")]
+    # FortiGate as the central gateway with internet access; logs run around the outside to the provider's SIEM
     n += [{"use": "firewall", "id": "fw", "at": [19, 13, 0]},
-          {"use": "tag", "for": "fw", "title": "FG-01", "sub": "Gateway · Mikrosegmentierung", "status": "active", "size": 0.55},
+          {"use": "tag", "for": "fw", "title": "FG-01", "sub": "Gateway · micro-segmentation", "status": "active", "size": 0.55},
           {"use": "line", "path": [[12, 9.6], [21, 9.6], [21, 13]], "width": 2.5},
           {"use": "cloud", "at": [23.5, 29.5], "title": "INTERNET"},
           beam([[23.5, 17.2], [23.5, 28.4]])]
@@ -146,38 +153,38 @@ def scene_a():
     n += [{"use": "line", "path": [[4.1, 21.2], [19.6, 21.2], [19.6, 17.2]], "width": 2.5},
           SIEM((23.5, -15, 0)),
           beam([[24, 13], [24, 12.2], [32.5, 12.2], [32.5, -13.5], [26.6, -13.5]], "Log · EDR + Firewall",
-               colors=["$navy", "#8E6CF0"], label_at=0.5, legend="Logs zum SIEM (EDR + Firewall)")]
+               colors=["$navy", "#8E6CF0"], label_at=0.5, legend="Logs to SIEM (EDR + firewall)")]
     n += [{"use": "tag", "for": "pve-top", "title": "PVE-01 … 03", "sub": "Proxmox VE · Ceph", "status": "active", "size": 0.55}]
-    # DR-Site: FortiGate als VPN-Endpunkt, dahinter dieselbe Infrastruktur im Standby
+    # DR site: FortiGate as VPN endpoint, the same infrastructure behind it on standby
     n += [{"use": "firewall", "id": "fw-dr", "at": [42, 13, 0]},
-          {"use": "tag", "for": "fw-dr", "title": "FG-DR", "sub": "VPN-Endpunkt · Standby", "status": "passive", "size": 0.55},
+          {"use": "tag", "for": "fw-dr", "title": "FG-DR", "sub": "VPN endpoint · standby", "status": "passive", "size": 0.55},
           {"use": "line", "path": [[46.5, 13], [46.5, 9]], "width": 2.5}]
-    n += cluster(45, 2, "dr", "Wiederanlauf bei Bedarf", label_dy=1.2, label_dx=11)
-    n += [storage((56, 3, 0), (4, 4, 1.6), "Backup-Disk", DISK_BAYS),
+    n += cluster(45, 2, "dr", "Restart on demand", label_dy=1.2, label_dx=11)
+    n += [storage((56, 3, 0), (4, 4, 1.6), "Backup disk", DISK_BAYS),
           {"use": "tag", "for": "dr-top", "title": "PVE-DR", "sub": "Standby", "status": "passive", "size": 0.55}]
-    # Site-to-Site-VPN zwischen den FortiGates als Tunnel, durch den Replikation und Backup-Sync laufen
+    # site-to-site VPN between the FortiGates as a tunnel that carries replication and backup sync
     n += [{"use": "line", "path": [[19.8, 9.1], [19.8, 13]], "width": 2.5},
           {"use": "line", "path": [[54, 5], [56, 5]], "width": 2.5},
-          beam([[24.6, 14.4], [42, 14.4]], "Replikation", colors=["$navy", "#8E6CF0"], label_at=0.09, legend="Asynchrone Replikation"),
-          beam([[24.6, 15.6], [42, 15.6]], "Backup-Sync", label_at=0.09, legend="Backup-Sync zur DR-Site"),
+          beam([[24.6, 14.4], [42, 14.4]], "Replication", colors=["$navy", "#8E6CF0"], label_at=0.09, legend="Asynchronous replication"),
+          beam([[24.6, 15.6], [42, 15.6]], "Backup sync", label_at=0.09, legend="Backup sync to DR site"),
           {"use": "tunnel", "from": [28.8, 15], "to": [39, 15], "r": 1.0,
            "label": {"text": "Site-to-Site VPN", "at": 0.35, "size": 0.6}}]
     n += airgap([[34.4, 13], [34.4, 17]], [[36.6, 13], [36.6, 17]], (35.5, 18.8, 0), (0, -1))
-    legend = {"items": [{"swatch": "line", "color": "#ffffff", "text": "Netzwerk (LAN)"},
-                        {"swatch": "line", "color": "#F04A4A", "text": "Air Gap · nur zur Replikation offen"}]}
-    return {"note": "Variante A: FortiGate als Gateway, Site-to-Site-VPN zur DR-Site, SIEM beim Dienstleister", "legend": legend,
+    legend = {**LEGEND, "items": [{"swatch": "line", "color": "#ffffff", "text": "Network (LAN)"},
+                                  {"swatch": "line", "color": "#F04A4A", "text": "Air gap · open for replication only"}]}
+    return {"note": "Variant A: FortiGate as gateway, site-to-site VPN to the DR site, SIEM at the service provider", "legend": legend,
             "components": brands("server-1u", "firewall"), "nodes": n}
 
 
-# ---------- B: Backup als gerade Kette 1-4, DR-Site oben rechts ----------
+# ---------- B: backup as a straight chain 1-4, DR site top right ----------
 def scene_b():
     n = [{"use": "glow", "under": "pve", "tone": "orange"},
-         zone(0, 0, 30, 22, "Hauptstandort"),
-         zone(33, 2, 40, 10, "Rechenzentrum", edge=2, at=0.5, offset=-1.0, size=0.8),
+         zone(0, 0, 30, 22, "Main site"),
+         zone(33, 2, 40, 10, "Data centre", edge=2, at=0.5, offset=-1.0, size=0.8),
          zone(44, 2, 51, 10, "Wasabi Cloud", edge=2, at=0.5, offset=-1.0, size=0.8),
-         zone(0, -27, 24, -12, "DR-Site", edge=3, at=0.5, offset=-1.2, sub="Gleiche Infrastruktur · air-gapped · kein Personal vor Ort")]
-    n += cluster(3, 3, "pve", "3-Node Proxmox-Cluster · HCI mit Ceph")
-    n += [storage((15, 4, 0), (5, 4, 1.6), "Backup-Disk", DISK_BAYS),
+         zone(0, -27, 24, -12, "DR site", edge=3, at=0.5, offset=-1.2, sub="Same infrastructure · air-gapped · no staff on site")]
+    n += cluster(3, 3, "pve", "3-node Proxmox cluster · HCI with Ceph")
+    n += [storage((15, 4, 0), (5, 4, 1.6), "Backup disk", DISK_BAYS),
           storage((23.5, 4, 0), (4, 4, 2.8), "Tape", TAPE_BAYS),
           storage((34.5, 4, 0), (4, 4, 2.4), "Offsite", SRV_BAYS),
           WASABI((45.5, 4, 0)),
@@ -191,16 +198,20 @@ def scene_b():
         n.append({"use": "line", "path": [[x, 17.2], [x, 20.6]], "width": 2.5})
     n += [beam([[4.1, 20.6], [22.5, 20.6], [22.5, 18.2]], "Log", colors=["$navy", "#8E6CF0"]),
           {"use": "line", "path": [[10.1, 14], [10.1, 10]], "width": 2.5}]
-    n += cluster(5, -25, "dr", "Wiederanlauf bei Bedarf", label_dy=1.0, label_dx=8.5)
-    n += [storage((17.5, -24, 0), (4, 4, 1.6), "Backup-Disk", DISK_BAYS)]
-    # Replikation verlässt den Cluster nach hinten und läuft gerade zur DR-Site
-    n += [beam([[7.5, 3], [7.5, -4]], "async Replikation", colors=["$navy", "#8E6CF0"], label_at=0.82),
+    n += cluster(5, -25, "dr", "Restart on demand", label_dy=1.0, label_dx=8.5)
+    n += [storage((17.5, -24, 0), (4, 4, 1.6), "Backup disk", DISK_BAYS)]
+    # replication leaves the cluster to the back and runs straight to the DR site
+    n += [beam([[7.5, 3], [7.5, -4]], "async replication", colors=["$navy", "#8E6CF0"], label_at=0.82),
           beam([[7.5, -8.5], [7.5, -17.7]], colors=["#8E6CF0", "#8E6CF0"])]
     n += airgap([[5.5, -4.9], [9.5, -4.9]], [[5.5, -7.6], [9.5, -7.6]], (10.3, -6.25, 0), (1, 0))
-    return {"note": "Variante B: Backup als gerade Kette 1-4, DR-Site oben rechts", "components": brands("server-1u"), "nodes": n}
+    return {"note": "Variant B: backup as a straight chain 1-4, DR site top right", "components": brands("server-1u"), "nodes": n}
 
 
 for name, fn in (("A", scene_a), ("B", scene_b)):
     with open(os.path.join(ROOT, f"beispiel-proxmox-dr-{name}.json"), "w", encoding="utf8") as f:
         json.dump(fn(), f, ensure_ascii=False, indent=1)
+# the README hero image: example 01 is variant A without its working note
+with open(EXAMPLE, "w", encoding="utf8") as f:
+    json.dump({k: v for k, v in scene_a().items() if k != "note"}, f, ensure_ascii=False, indent=1)
+    f.write("\n")
 print("ok")

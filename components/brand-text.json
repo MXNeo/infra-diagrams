@@ -3,7 +3,7 @@
   "kind": "brand-text",
   "version": 1,
   "approved": "2026-10-29",
-  "note": "Herstellername als Text, z. B. Fortinet, Veeam",
+  "note": "Vendor name as text, e.g. Fortinet, Veeam",
   "params": {
     "show": "name",
     "size": 0.5,

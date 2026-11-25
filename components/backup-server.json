@@ -3,7 +3,7 @@
   "extends": "server-2u",
   "version": 1,
   "approved": "2026-11-25",
-  "note": "Backup-Server 4 HE: 24 × 3,5\", Grundfläche wie server-2u, Höhe folgt dem Herstellerbild",
+  "note": "Backup server 4U: 24 × 3.5\", footprint like server-2u, height follows the vendor image",
   "params": {
     "size": [
       9,

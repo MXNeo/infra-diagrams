@@ -3,7 +3,7 @@
   "extends": "server-2u",
   "version": 1,
   "approved": "2026-11-25",
-  "note": "Tape-Library 4 HE: Bedienfeld mit Display, Magazine mit Kassetten, Höhe folgt dem Herstellerbild",
+  "note": "Tape library 4U: control panel with display, magazines with cartridges, height follows the vendor image",
   "params": {
     "size": [
       9,

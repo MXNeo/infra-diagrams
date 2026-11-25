@@ -6,7 +6,7 @@
 <circle cx="32.24" cy="55.7" r="4.59" fill="#FFFFFF"/>
 <circle cx="45.5" cy="43.46" r="5.35" fill="#FFFFFF"/>
 <circle cx="58.76" cy="33.26" r="6.12" fill="#FFFFFF"/>
-<text x="84" y="44" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#E5E7EB">Beispiel</text>
+<text x="84" y="44" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#E5E7EB">Example</text>
 <text x="85" y="63" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" letter-spacing="3" fill="#14B8A6">NETWORKS</text>
 <circle cx="210" cy="46" r="5" fill="#3CC98A"/>
 <circle cx="232" cy="46" r="5" fill="#3CC98A"/>

@@ -1,123 +1,124 @@
 ---
 name: infra-diagrams
-description: Zeichnet IT-Architektur-Diagramme (isometrisch, 2D-Blockschaltbild, Rack-Ansicht) als SVG/PNG aus einer Szene im JSON-Format, mit herstellerneutralen Gerätefronten und optional mit Gerätefronten aus eigenen oder lizenzierten Visio-Stencils, deren Lizenz die Umwandlung erlaubt (Asset-Library, z. B. auf SharePoint). Verwenden, wenn jemand eine Infrastruktur, ein Rechenzentrum, ein Netzwerk, einen Cluster oder eine Rack-Belegung als Bild haben möchte.
+description: Draws IT architecture diagrams (isometric, 2D block diagram, rack elevation) as SVG/PNG from a JSON scene, with vendor-neutral device fronts and optionally device fronts from your own or licensed Visio stencils whose licence allows conversion (asset library, e.g. on SharePoint). Use when someone wants an infrastructure, data centre, network, cluster or rack layout as a picture (also German requests such as Diagramm, Architekturbild, Blockschaltbild, Netzplan, Rack-Ansicht, Rack-Belegung).
 ---
 
 # infra-diagrams
 
-Die Umgebung in Sätzen → Szene (JSON) → `node infra-diagrams.mjs render` → SVG (immer) und PNG (wenn ein Renderer da
-ist). Deterministisch: dieselbe Szene ergibt Byte für Byte dasselbe SVG. Nur Node.js ≥ 18, keine Installation.
+Describe the environment in sentences → scene (JSON) → `node infra-diagrams.mjs render` → SVG (always) and PNG (when a
+renderer is available). Deterministic: the same scene gives a byte-identical SVG. Only Node.js ≥ 18, no installation.
+Answer the user in the language they write in; labels in the scene follow the user's language too.
 
-## Dateien dieser Skill
+## Files of this skill
 
-| Datei | Inhalt |
+| File | Content |
 |---|---|
-| `infra-diagrams.mjs` | Engine und Werkzeuge in einer Datei: `init`, `status`, `render`, `stencil`, `check` |
-| `infra-diagrams-data.json` | Komponenten, Designs, Farben, Markenregister, Markenbilder (muss neben `infra-diagrams.mjs` liegen) |
-| `README.md` | Szenenformat: Iso-Knoten, `"view": "2d"`, `"view": "rack"`, Ebenen, Optionen |
-| `katalog.md` | alle Komponenten (`use`), Primitive (`kind`), Rack-Geräte, 2D-Elemente mit Parametern |
-| `beispiele.md` | Prompts mit fertigen Szenen, als Vorlage nehmen |
-| `LESSONS.md` | Regeln für jede Szene (Glow, Legende, Leitungen, Layout), immer beachten |
-| `designs.md`, `stencils.md`, `logo-nutzung.md`, `komponenten-bauen.md` | Designs/Firmenpalette, Gerätefronten aus Stencils, Logo-Freigaben, Primitive |
-| `cowork.md` | Ablauf mit SharePoint, Aufbau von Ordner B, Grenzen, Fehlerbilder |
+| `infra-diagrams.mjs` | Engine and tools in one file: `init`, `status`, `render`, `stencil`, `check` |
+| `infra-diagrams-data.json` | Components, designs, colours, brand register, brand images (must sit next to `infra-diagrams.mjs`) |
+| `README.md` | Scene format: iso nodes, `"view": "2d"`, `"view": "rack"`, levels, options |
+| `catalog.md` | All components (`use`), primitives (`kind`), rack devices, 2D elements with parameters |
+| `examples.md` | Prompts with finished scenes; use them as templates |
+| `LESSONS.md` | Rules for every scene (glow, legend, lines, layout); always follow them |
+| `designs.md`, `stencils.md`, `logo-usage.md`, `building-components.md` | Designs/company palette, device fronts from stencils, logo clearances, primitives |
+| `cowork.md` | Workflow with SharePoint, layout of folder B, limits, failure patterns |
 
-## Zwei Ordner
+## Two folders
 
-Der Nutzer nennt zwei SharePoint-Ordner, sonst ist nichts einzurichten:
+The user names two SharePoint folders; nothing else needs setting up:
 
-- **Ordner A – Stencils (nur lesen):** eigene oder lizenzierte Visio-Stencils, deren Lizenz die Umwandlung
-  erlaubt. Nie dorthin schreiben.
-- **Ordner B – Arbeitsbereich (lesen und schreiben):** richtet die Skill beim ersten Aufruf selbst ein:
-  `infra-diagrams.json` (Einstellungen), `library/` (Gerätefronten), `stencils/stencil-index.json` (Katalog von A),
-  `brands.local.json` (Logo-Freigaben), `scenes/` (Szenen je Diagramm), `out/` (Bilder), `README.md`.
+- **Folder A – stencils (read-only):** your own or licensed Visio stencils whose licence allows conversion. Never
+  write there.
+- **Folder B – workspace (read and write):** the skill sets it up itself on the first call:
+  `infra-diagrams.json` (settings), `library/` (device fronts), `stencils/stencil-index.json` (catalogue of A),
+  `brands.local.json` (logo clearances), `scenes/` (one scene per diagram), `out/` (images), `README.md`.
 
-Lokal: `work/B/` spiegelt B (nur die geholten Dateien, gleiche Pfade), `work/A/` nimmt einzelne aus A geholte
-Stencils auf (gleicher relativer Pfad wie in A).
+Locally: `work/B/` mirrors B (only the fetched files, same paths), `work/A/` holds single stencils fetched from A
+(same relative path as in A).
 
-## Grundregeln
+## Ground rules
 
-- **SharePoint ist kein Dateisystem:** Dateien mit den M365-Dateifunktionen holen, lokal verarbeiten, danach genau
-  die Dateien aus `"upload"` der `--json`-Ausgabe hochladen, jeweils nach `"to"` (Pfad in B).
-- **Nie in Ordner A schreiben. In Ordner B nie löschen oder umbenennen**; Dateien aus `init` nur anlegen, wenn
-  es sie in B noch nicht gibt (nicht ersetzen).
-- **Gemeinsame Indizes zuletzt:** `library/index.json` und `stencils/stencil-index.json` unmittelbar vor dem
-  Hochladen erneut aus B holen, dann `stencil reindex --workspace work/B` bzw. `stencil catalog --workspace work/B`
-  (mischen die eigenen Einträge wieder ein, löschen nichts), dann hochladen. Nie `--prune`.
-- **Nur im Arbeitsordner arbeiten**, nie in den Skill-Ordner schreiben.
-- **Extern ist Standard:** ohne `--audience intern` erscheinen Herstellerlogos und Gerätefotos nur für freigegebene
-  Marken (`brands.local.json`), sonst Text und neutrale Front. `intern` nur für interne Dokumente.
-- **Stencils und Library:** es gilt die Lizenz der Stencils. Umwandeln und in die Library kopieren nur, wenn die
-  Lizenz Umwandlung und Kopie erlaubt; viele Hersteller-Stencils erlauben nur das Erstellen von Diagrammen und
-  untersagen Umwandlung, Weitergabe und öffentliche Nutzung. Im Zweifel nachfragen und ohne Stencil-Fronten
-  rendern (neutrale Fronten). Library intern lassen, nie in ein öffentliches Repository.
+- **SharePoint is not a file system:** fetch files with the M365 file functions, process them locally, then upload
+  exactly the files listed in `"upload"` of the `--json` output, each to its `"to"` (path in B).
+- **Never write to folder A. Never delete or rename anything in folder B**; create files from `init` only if they do
+  not exist in B yet (never replace).
+- **Shared indexes last:** fetch `library/index.json` and `stencils/stencil-index.json` from B again right before
+  uploading, then run `stencil reindex --workspace work/B` or `stencil catalog --workspace work/B` (they merge your
+  own entries back in and delete nothing), then upload. Never `--prune`.
+- **Work only in the working folder**; never write into the skill folder.
+- **Extern is the default:** without `--audience intern`, vendor logos and device photos appear only for cleared
+  brands (`brands.local.json`), otherwise text and a neutral front. Use `intern` only for internal documents.
+- **Stencils and library:** the stencils' licence applies. Convert and copy into the library only if the licence
+  allows conversion and copying; many vendor stencils only allow creating diagrams and forbid conversion,
+  redistribution and public use. When in doubt, ask and render without stencil fronts (neutral fronts). Keep the
+  library internal, never in a public repository.
 
-## Ohne SharePoint (Claude Code, claude.ai, GitHub Copilot, lokal)
+## Without SharePoint (Claude Code, claude.ai, GitHub Copilot, local)
 
-Nennt der Nutzer keine Ordner A/B, entfällt alles zu SharePoint, `init` und `upload`. `infra-diagrams.mjs` liegt im
-selben Ordner wie diese `SKILL.md`; aufrufen mit vollem Pfad, Arbeitsordner = aktueller Ordner:
+If the user names no folders A/B, everything about SharePoint, `init` and `upload` is dropped. `infra-diagrams.mjs`
+sits in the same folder as this `SKILL.md`; call it with its full path, working folder = current folder:
 
-1. `node <skill-ordner>/infra-diagrams.mjs check`
-2. Szene nach `<name>.json` im Arbeitsordner schreiben (Format `README.md`, Bausteine `katalog.md`, Vorlage
-   `beispiele.md`, Regeln `LESSONS.md`).
-3. `node <skill-ordner>/infra-diagrams.mjs render <name>.json --out out --json` (`--audience intern` nur auf Wunsch),
-   dem Nutzer die Pfade aus der Ausgabe nennen (SVG immer, PNG wenn ein Renderer da ist).
+1. `node <skill-folder>/infra-diagrams.mjs check`
+2. Write the scene to `<name>.json` in the working folder (format `README.md`, building blocks `catalog.md`,
+   template `examples.md`, rules `LESSONS.md`).
+3. `node <skill-folder>/infra-diagrams.mjs render <name>.json --out out --json` (`--audience intern` only on request),
+   and give the user the paths from the output (SVG always, PNG when a renderer is available).
 
-Gerätefronten aus Stencils nur, wenn der Nutzer einen Stencil-Ordner nennt und deren Lizenz Umwandlung und Kopie
-erlaubt: `stencil search <ordner> "<suche>"`,
-`stencil extract <ordner> "<master>" --lib <library>`, dann `render … --lib <library>`. Eine eigene
-`brands.local.json` mit `--brands-local <datei>`. Ein lokaler Ordner kann auch Arbeitsbereich wie B sein
-(`init --workspace <ordner>`, dann alle Befehle mit `--workspace <ordner>`).
+Device fronts from stencils only if the user names a stencil folder and its licence allows conversion and copying:
+`stencil search <folder> "<query>"`,
+`stencil extract <folder> "<master>" --lib <library>`, then `render … --lib <library>`. Your own
+`brands.local.json` with `--brands-local <file>`. A local folder can also serve as a workspace like B
+(`init --workspace <folder>`, then every command with `--workspace <folder>`).
 
-## Erster Aufruf
+## First call
 
-0. `node infra-diagrams.mjs check` (Node-Version, PNG-Renderer).
-1. `infra-diagrams.json` aus B nach `work/B/` holen. Gibt es sie, weiter mit „Jeder Aufruf“. Liegt in B nur
-   `iso-visual.json` (früherer Name der Skill): diese holen, `init` übernimmt sie als `infra-diagrams.json`
-   (hochladen); die alte Datei bleibt, nichts löschen.
-2. Sonst: B auflisten (nur Namen) → `work/listing-B.json`; A auflisten (relativer Pfad, Größe, Änderungsdatum,
-   nichts herunterladen) → `work/listing-A.json`. Format: JSON-Liste mit `name`/`path`, `size`,
-   `lastModifiedDateTime` (die `value`-Liste der Graph-API geht direkt) oder Text, je Zeile `pfad | bytes | datum`.
-3. `node infra-diagrams.mjs init --workspace work/B --stencils work/listing-A.json --listing work/listing-B.json --stencil-folder "<Ort von A>" --workspace-folder "<Ort von B>" --json`
-4. Ordner aus `"folders"` in B anlegen, Dateien aus `"upload"` nach `"to"` hochladen. Steht etwas unter `"fetch"`
-   (liegt schon in B): holen und `init` erneut. Ein zweiter `init` meldet alles `unchanged`, `"upload": []`.
+0. `node infra-diagrams.mjs check` (Node version, PNG renderer).
+1. Fetch `infra-diagrams.json` from B into `work/B/`. If it exists, continue with "Every call". If B only holds
+   `iso-visual.json` (the skill's former name): fetch it; `init` takes it over as `infra-diagrams.json`
+   (upload); the old file stays, delete nothing.
+2. Otherwise: list B (names only) → `work/listing-B.json`; list A (relative path, size, modification date,
+   download nothing) → `work/listing-A.json`. Format: a JSON list with `name`/`path`, `size`,
+   `lastModifiedDateTime` (the Graph API's `value` list works as is) or text, one `path | bytes | date` per line.
+3. `node infra-diagrams.mjs init --workspace work/B --stencils work/listing-A.json --listing work/listing-B.json --stencil-folder "<location of A>" --workspace-folder "<location of B>" --json`
+4. Create the folders from `"folders"` in B, upload the files from `"upload"` to `"to"`. If anything is listed under
+   `"fetch"` (already in B): fetch it and run `init` again. A second `init` reports everything `unchanged`, `"upload": []`.
 
-## Jeder Aufruf
+## Every call
 
-1. **Holen** nach `work/B/`: `infra-diagrams.json`, `library/index.json`, `stencils/stencil-index.json`,
-   `brands.local.json`. `node infra-diagrams.mjs status --workspace work/B --json`: `next` nennt den nächsten Schritt
-   (`needsInit` → `init`, ergänzt nur Fehlendes; neuere Skill-Version ergänzt neue Einstellungen).
-2. **Library prüfen:** `node infra-diagrams.mjs stencil lib "<modell> front" --workspace work/B --json` → `ref`
-   (z. B. `lib:<hersteller>/<slug>`) und `file`; `library/<file>` und das `.json` daneben nach `work/B/library/` holen.
-3. **Sonst im Katalog suchen** (lädt nichts): `node infra-diagrams.mjs stencil search "<hersteller> <modell> front" --workspace work/B --json`
-   - Treffer mit `master`: passenden wählen (Bestückung aus dem Prompt, z. B. ein Master mit `24D 2.5` = 24 × 2,5"),
-     `download` = Pfad in A, `bytes` = Größe.
-   - Treffer mit `"master": null` (`status` `pending` oder `stale`): Datei aus A noch nicht gelesen. Hersteller
-     oder Produktfamilie im Suchtext finden sie über den Dateinamen.
-   - Neue Dateien in A: A erneut auflisten, `stencil catalog work/listing-A.json --workspace work/B --json`
-     (neu → `pending`, geändert → `stale`, fehlt → `removed`; nichts wird gelöscht).
-4. **Holen und umwandeln** (nur wenn die Lizenz Umwandlung und Kopie erlaubt): nur die eine Datei `download` aus A nach `work/A/<download>`, dann
-   `node infra-diagrams.mjs stencil extract "<master>" --stencils work/A --workspace work/B --json` → `ref`. Dabei kommt
-   die Master-Liste des Stencils in den Katalog. War der Treffer eine Datei ohne Master:
-   `stencil index work/A/<download> --stencils work/A --workspace work/B --json`, dann erneut suchen.
-5. **Szene schreiben** nach `work/B/scenes/<name>.json`: Format aus `README.md`, Bausteine aus `katalog.md`,
-   Vorlage aus `beispiele.md`, Regeln aus `LESSONS.md`. Gerätefronten mit `"asset": "lib:<hersteller>/<slug>"`.
-   Design, Farben, Verbindungstypen, Legende und Zielgruppe kommen aus `defaults` in `infra-diagrams.json`; in der Szene
-   nur setzen, was abweichen soll (die Szene gewinnt). Ein bestehendes Diagramm ändern: `scenes/<name>.json` holen.
-6. **Rendern:** `node infra-diagrams.mjs render work/B/scenes/<name>.json --workspace work/B --json`
-   (`--audience intern` für interne Fassungen). Library, Logo-Freigaben und `out/` kommen aus dem Workspace; eine
-   Szene außerhalb von `scenes/` wird dorthin übernommen. Bei Fehlern nennt die Meldung den nächsten Befehl.
-7. **Zurückschreiben:** alle Pfade aus `"upload"` nach `"to"`: Bilder (`out/`), Szene (`scenes/`), Library-Dateien
-   (`library/<hersteller>/<slug>.svg|json`), Katalog-Sidecars (`stencils/indexed/`). Die beiden Indizes zuletzt,
-   wie oben (neu holen, `reindex`/`catalog`, hochladen). Gleiche Eingabe → `unchanged`, nichts hochzuladen.
+1. **Fetch** into `work/B/`: `infra-diagrams.json`, `library/index.json`, `stencils/stencil-index.json`,
+   `brands.local.json`. `node infra-diagrams.mjs status --workspace work/B --json`: `next` names the next step
+   (`needsInit` → `init`, which only adds what is missing; a newer skill version adds new settings).
+2. **Check the library:** `node infra-diagrams.mjs stencil lib "<model> front" --workspace work/B --json` → `ref`
+   (e.g. `lib:<vendor>/<slug>`) and `file`; fetch `library/<file>` and the `.json` next to it into `work/B/library/`.
+3. **Otherwise search the catalogue** (downloads nothing): `node infra-diagrams.mjs stencil search "<vendor> <model> front" --workspace work/B --json`
+   - Hits with `master`: pick the matching one (configuration from the prompt, e.g. a master with `24D 2.5` = 24 × 2.5"),
+     `download` = path in A, `bytes` = size.
+   - Hits with `"master": null` (`status` `pending` or `stale`): file from A not read yet. A vendor or product
+     family in the query finds them by file name.
+   - New files in A: list A again, `stencil catalog work/listing-A.json --workspace work/B --json`
+     (new → `pending`, changed → `stale`, missing → `removed`; nothing is deleted).
+4. **Fetch and convert** (only if the licence allows conversion and copying): only the one file `download` from A into `work/A/<download>`, then
+   `node infra-diagrams.mjs stencil extract "<master>" --stencils work/A --workspace work/B --json` → `ref`. This also
+   adds the stencil's master list to the catalogue. If the hit was a file without a master:
+   `stencil index work/A/<download> --stencils work/A --workspace work/B --json`, then search again.
+5. **Write the scene** to `work/B/scenes/<name>.json`: format from `README.md`, building blocks from `catalog.md`,
+   template from `examples.md`, rules from `LESSONS.md`. Device fronts with `"asset": "lib:<vendor>/<slug>"`.
+   Design, colours, link types, legend and audience come from `defaults` in `infra-diagrams.json`; set in the scene
+   only what should differ (the scene wins). To change an existing diagram: fetch `scenes/<name>.json`.
+6. **Render:** `node infra-diagrams.mjs render work/B/scenes/<name>.json --workspace work/B --json`
+   (`--audience intern` for internal versions). Library, logo clearances and `out/` come from the workspace; a
+   scene outside `scenes/` is copied there. On errors the message names the next command.
+7. **Write back:** every path from `"upload"` to `"to"`: images (`out/`), scene (`scenes/`), library files
+   (`library/<vendor>/<slug>.svg|json`), catalogue sidecars (`stencils/indexed/`). The two indexes last,
+   as above (fetch again, `reindex`/`catalog`, upload). Same input → `unchanged`, nothing to upload.
 
 ## PNG
 
-`render --json` meldet `"png"`: `backend` `chrome` (exakt), `rsvg`/`cairosvg` (kleine Abweichungen, `note`) oder
-`null` mit `skipped`. Ohne PNG das SVG liefern: Word, PowerPoint, Teams und Browser zeigen SVG direkt; ein PNG
-entsteht notfalls in PowerPoint über „Als Grafik speichern“. `--png off` schaltet PNG ab, `--png on` macht ein
-fehlendes PNG zum Fehler (Standard aus `defaults.png`).
+`render --json` reports `"png"`: `backend` `chrome` (exact), `rsvg`/`cairosvg` (small deviations, `note`) or
+`null` with `skipped`. Without PNG, deliver the SVG: Word, PowerPoint, Teams and browsers show SVG directly; if
+needed, a PNG can be made in PowerPoint via "Save as Picture". `--png off` switches PNG off, `--png on` turns a
+missing PNG into an error (default from `defaults.png`).
 
-## Szenen in Kürze
+## Scenes in brief
 
 ```json
 { "nodes": [
@@ -126,13 +127,32 @@ fehlendes PNG zum Fehler (Standard aus `defaults.png`).
 ] }
 ```
 
-2D-Blockschaltbild mit `"view": "2d"` (Gruppen, Geräte, Knoten, Leitungen mit `type`), Rack mit `"view": "rack"`
-(`racks[].items[]` mit `u`, `use` oder `asset`). Design `"design": "klassisch"`, Firmenfarben `"colors"`.
-Geräte sind herstellerneutral; eine Marke nur, wenn der Nutzer sie nennt: iso `"components": { "server-2u": { "faces": { "top": { "brand": { "id": "dell" } }, "front": { "brand": { "id": "dell" } } } } }`, Rack `"brand": "dell"` am Eintrag, 2D `"brand"` + `"asset"` am Gerät (ohne eigenes Bild erscheint der Name als Text).
-Glow nur, wenn der Nutzer ihn verlangt, als `"glow": "gold"` (oder `true`, `{ "tone", "opacity", "spread" }`) am Objekt (iso, 2D, Rack); sonst keiner. Legende mit `"legend": true`.
+2D block diagram with `"view": "2d"` (groups, devices, nodes, lines with `type`), rack with `"view": "rack"`
+(`racks[].items[]` with `u`, `use` or `asset`). Classic design `"design": "classic"` (alias `klassisch`; default `hypermodern`), company colours `"colors"`.
+Devices are vendor-neutral; a brand only when the user names one: iso `"components": { "server-2u": { "faces": { "top": { "brand": { "id": "dell" } }, "front": { "brand": { "id": "dell" } } } } }`, rack `"brand": "dell"` on the item, 2D `"brand"` + `"asset"` on the device (without an image of your own the name appears as text).
+Glow only when the user asks for it, as `"glow": "gold"` (or `true`, `{ "tone", "opacity", "spread" }`) on the object (iso, 2D, rack); otherwise none. Legend with `"legend": true`.
 
-**2D-Layout nach Schichten (3-Tier), immer von oben nach unten:** Außenwelt (Internet, WAN, Cloud) → Netzwerk
-(Firewalls, Switches, LAN-Knoten, OOB) → Server → Storage. Backup (Backup-Server, Repository, Tape) auf
-Storage-Höhe seitlich daneben, nie auf Server-Höhe. SAN-Switches dürfen als Zwischenschicht zwischen Server und
-Storage liegen. Mehrere Standorte = je eine Spalte mit denselben Schichten auf gleicher Höhe; Verbindungen zwischen
-Standorten waagerecht auf der Höhe ihrer Schicht. Abweichen nur auf ausdrücklichen Wunsch.
+**2D layout by tiers (3-tier), always top to bottom:** outside world (internet, WAN, cloud) → network
+(firewalls, switches, LAN nodes, OOB) → servers → storage. Backup (backup server, repository, tape) at
+storage height beside it, never at server height. SAN switches may sit as an intermediate tier between servers and
+storage. Several sites = one column each with the same tiers at the same height; connections between
+sites run horizontally at the height of their tier. Deviate only on explicit request.
+
+## Own device images (user attaches a photo)
+
+When the user attaches a photo or front view of a device and wants it in the diagram (details: `custom-images.md`):
+
+1. Look at the image: find the device front (pixel box `x0,y0,x1,y1`, top left and bottom right) and the rack
+   units (19" front ≈ 10.86 : 1 per unit: 1U ≈ 10.9, 2U ≈ 5.4, 4U ≈ 2.7). Pick a brand id (`acme`) and the role of
+   the device type: `front-1u`, `front-2u` (servers), `front-backup-server`, `front-storage-2u`,
+   `front-switch-1u`, … (`front` for a 2D device, `mark` for a logo).
+2. Save the attachment in the working folder, then
+   `node infra-diagrams.mjs asset add <image> --brand <id> --role <role> [--name "<brand name>"] [--crop x0,y0,x1,y1] --workspace work/B --json`
+   (without a workspace: `--brands-local brands.local.json`). Read `warnings` (rack units, size) and fix the crop if needed.
+3. Use brand and role in the scene (`use` in the output: rack `"brand"` on the item, 2D `"brand"` + `"asset"`,
+   iso `"components"` with the front brand) and render with `--audience intern` (and the same `--workspace` or
+   `--brands-local`).
+4. Upload the files under `"upload"` to `"to"` (image under `assets/`, `brands.local.json`).
+
+Remind the user that they need the right to use the image, and that it stays private: only internal renders show
+it; external renders show the brand name on a neutral front until the brand is cleared (`"extern": true`).

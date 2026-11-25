@@ -3,7 +3,7 @@
   "kind": "legend",
   "version": 1,
   "approved": "2026-11-24",
-  "note": "Glas-Karte mit cyan Rand oben links",
+  "note": "Glass card with cyan edge, top left",
   "params": {
     "panel": true,
     "rule": false,

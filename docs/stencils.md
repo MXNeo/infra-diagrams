@@ -1,103 +1,103 @@
-# Gerätefronten aus Visio-Stencils
+# Device fronts from Visio stencils
 
-Gerätefronten gibt es als Visio-Stencils (`.vssx`): eigene oder lizenzierte Stencils, **deren Lizenz die
-Umwandlung erlaubt**. Aus solchen Stencils holt diese Bibliothek **bei Bedarf** genau die Gerätefront, die eine
-Szene braucht, wandelt sie ohne Windows und ohne
-Visio in ein SVG um, legt sie in einer Asset-Library ab und verwendet sie im 2D-Diagramm, in der Rack-Ansicht und
-auf Iso-Boxen.
+Device fronts are available as Visio stencils (`.vssx`): your own or licensed stencils **whose licence allows
+conversion**. From such stencils this library fetches, **on demand**, exactly the device front a scene needs,
+converts it into an SVG without Windows and without Visio, stores it in an asset library and uses it in the 2D
+diagram, in the rack view and on iso boxes.
 
-> **Lizenz selbst prüfen:** Hersteller-Stencils unterliegen den Lizenzbedingungen des jeweiligen Herstellers bzw.
-> der Bezugsquelle. Diese Bibliothek enthält keine Stencils und trifft keine Aussage darüber, was erlaubt ist: jede
-> Nutzerin und jeder Nutzer muss die Lizenz der eigenen Stencils vor dem Umwandeln selbst prüfen und darf die
-> Schritte unten nur ausführen, wenn die Lizenz Umwandlung und Kopie erlaubt. Viele Lizenzen erlauben nur das
-> Erstellen von Diagrammen und untersagen Weitergabe, Veränderung oder Umwandlung in andere Formate und öffentliche
-> Nutzung; so sind etwa Hersteller-Stencils aus Portalen wie VisioCafe in der Regel nicht für eine öffentliche
-> Nutzung freigegeben. Stencils, Asset-Library und daraus erzeugte Bilder deshalb nie weitergeben und nie in ein
-> öffentliches Repository einchecken. Die Library liegt intern (SharePoint/OneDrive); in diesem Repository ist
-> `asset-library/` ignoriert. Für Bilder nach außen gelten zusätzlich die Markenregeln aus [logo-nutzung.md](logo-nutzung.md).
+> **Check the licence yourself:** vendor stencils are subject to the licence terms of the respective vendor or
+> source. This library contains no stencils and makes no statement about what is permitted: every user must check
+> the licence of their own stencils before converting them, and may only carry out the steps below if the licence
+> allows conversion and copying. **Only convert stencils whose licence allows conversion.** Many licences only allow
+> creating diagrams and prohibit redistribution, modification, conversion into other formats and public use; vendor
+> stencils from portals such as VisioCafe, for example, are generally not cleared for public use. So never pass on
+> stencils, the asset library or images made from them, and never commit them to a public repository. The library
+> lives internally (SharePoint/OneDrive); in this repository `asset-library/` is ignored. For images shown
+> externally, the brand rules in [logo-usage.md](logo-usage.md) apply in addition.
 
-## Der Ablauf (SharePoint, Claude, GitHub Copilot, Copilot Cowork)
+## The workflow (SharePoint, Claude, GitHub Copilot, Copilot Cowork)
 
-Zwei Ordner, beide z. B. auf SharePoint und lokal synchronisiert oder dem Agenten bereitgestellt:
+Two folders, both e.g. on SharePoint and synced locally or made available to the agent:
 
-- **Stencil-Ordner:** die eigenen oder lizenzierten Stencils, unverändert (`.vssx` oder die `.zip` aus dem Download).
-- **Asset-Library:** was daraus schon umgewandelt wurde, mit `index.json`, und unter `sources/` die
-  verwendeten Stencils als „Visio-Source“ (nur, wenn die Lizenz die Kopie erlaubt, sonst `--no-source`).
+- **Stencil folder:** your own or licensed stencils, unchanged (`.vssx` or the `.zip` from the download).
+- **Asset library:** what has already been converted from them, with `index.json`, and under `sources/` the stencils
+  used, as the "Visio source" (only if the licence allows copying, otherwise `--no-source`).
 
-Der Agent bekommt beide Ordner und die Skill. Alles läuft mit Node.js ≥ 18, ohne `npm install`, auch unter Linux.
-In Copilot Cowork holt der Agent die Dateien in einen Arbeitsordner und lädt danach nur die gemeldeten zurück,
-siehe [cowork.md](cowork.md). Dort ist der Stencil-Ordner schreibgeschützt (Ordner A) und die Library liegt in einem
-Arbeitsbereich (Ordner B), den die Skill selbst einrichtet (`init`); alle Befehle nehmen dann `--workspace <B>`
-statt `--lib`, und der Katalog von A wächst in B bei Bedarf (`stencil catalog`, `search` schlägt noch nicht
-gelesene Dateien vor). Der Ablauf hier ist der ohne Workspace, am Beispiel des frei erfundenen Herstellers
-„Beispiel“ (Stencil `Beispiel-Server.vssx`):
+The agent gets both folders and the skill. Everything runs on Node.js ≥ 18, without `npm install`, Linux included.
+In Copilot Cowork the agent fetches the files into a working folder and afterwards uploads only the ones it
+reports, see [cowork.md](cowork.md). There the stencil folder is read-only (folder A) and the library lives in a
+workspace (folder B) that the skill sets up itself (`init`); all commands then take `--workspace <B>` instead of
+`--lib`, and the catalogue of A grows in B on demand (`stencil catalog`; `search` suggests files not yet read). The
+workflow below is the one without a workspace, using the fictitious vendor "Beispiel" (German for "example";
+stencil `Beispiel-Server.vssx`):
 
-1. **Prompt:** „Drei Server S2 im Cluster, Backup auf einem S2X …“ (Stencils, deren Lizenz die Umwandlung erlaubt)
-2. **In der Library nachsehen**, ob das Gerät schon da ist:
+1. **Prompt:** "Three S2 servers in a cluster, backup on an S2X …" (stencils whose licence allows conversion)
+2. **Look in the library** to see whether the device is already there:
    ```sh
    node tools/stencil.mjs lib "s2" --lib <library>
    ```
-3. **Sonst in den Stencils suchen** (liest nur `masters.xml`, Sekundenbruchteile):
+3. **Otherwise search the stencils** (reads only `masters.xml`, a fraction of a second):
    ```sh
-   node tools/stencil.mjs search <stencil-ordner> "S2 front"
+   node tools/stencil.mjs search <stencil-folder> "S2 front"
    ```
-   Ausgabe: Master-Name, Ansicht (front/rear/other), Stencil-Datei. Den passenden Master wählen, bei mehreren
-   Bestückungen die aus dem Prompt (z. B. `S2 24D 2.5 Front` = 24 × 2,5"). Liegt im Ordner ein Katalog
-   `stencil-index.json` (`node tools/stencil.mjs index <stencil-ordner>`), sucht `search` darin, ohne einen Stencil
-   zu öffnen; dem Agenten reicht dann diese eine Datei, und er holt danach nur den Stencil aus `download`.
-4. **Holen** (nur wenn die Lizenz Umwandlung und Kopie erlaubt):
+   Output: master name, view (front/rear/other), stencil file. Pick the matching master; if there are several
+   configurations, the one from the prompt (e.g. `S2 24D 2.5 Front` = 24 × 2.5"). If the folder contains a catalogue
+   `stencil-index.json` (`node tools/stencil.mjs index <stencil-folder>`), `search` searches it without opening a
+   stencil; the agent then needs only this one file and afterwards fetches just the stencil named in `download`.
+4. **Fetch** (only if the licence allows conversion and copying):
    ```sh
-   node tools/stencil.mjs extract <stencil-ordner> "S2 24D 2.5 Front" --lib <library>
+   node tools/stencil.mjs extract <stencil-folder> "S2 24D 2.5 Front" --lib <library>
    # -> lib:beispiel/s2-24d-2-5-front
    ```
-   Kopiert den Stencil einmal nach `<library>/sources/beispiel/` (nicht mit `--no-source`; erlaubt die Lizenz
-   keine Kopie, immer `--no-source`), wandelt den Gerätekörper
-   des Masters nach `<library>/beispiel/s2-24d-2-5-front.svg`, legt den Eintrag daneben (`s2-24d-2-5-front.json`)
-   und trägt ihn in `<library>/index.json` ein. Ein zweiter Aufruf ändert nichts (gleiche Bytes, `unchanged`).
-5. **Verwenden:** in der Szene `"asset": "lib:beispiel/s2-24d-2-5-front"` (siehe unten) und `"library": "<library>"`
-   setzen oder `INFRA_DIAGRAMS_ASSET_LIBRARY=<library>`.
-6. **Rendern:** `node engine/render.mjs <szene.json> --audience intern` (mit Herstellerbild) bzw. ohne
-   `--audience` für extern (neutrale Front, solange die Marke nicht freigegeben ist).
-7. **Zurückschreiben:** die geänderte Library (neues SVG und Sidecar, `index.json`, ggf. `sources/`) wieder in
-   den SharePoint-Ordner, damit der nächste Agent das Gerät schon findet. Mit `--json` steht die Liste unter
-   `"upload"`; vor dem Hochladen von `index.json` die aktuelle Fassung holen und `stencil reindex` ausführen
-   ([cowork.md](cowork.md#cache-und-gleichzeitige-agenten)).
+   Copies the stencil once to `<library>/sources/beispiel/` (not with `--no-source`; if the licence does not allow
+   a copy, always use `--no-source`), converts the master's device body to
+   `<library>/beispiel/s2-24d-2-5-front.svg`, puts the entry next to it (`s2-24d-2-5-front.json`) and adds it to
+   `<library>/index.json`. A second call changes nothing (same bytes, `unchanged`).
+5. **Use:** in the scene set `"asset": "lib:beispiel/s2-24d-2-5-front"` (see below) and `"library": "<library>"`, or
+   set `INFRA_DIAGRAMS_ASSET_LIBRARY=<library>`.
+6. **Render:** `node engine/render.mjs <scene.json> --audience intern` (with the vendor image) or without
+   `--audience` for the external audience (neutral front, as long as the brand is not cleared).
+7. **Write back:** put the changed library (new SVG and sidecar, `index.json`, `sources/` if used) back into the
+   SharePoint folder, so the next agent finds the device already there. With `--json` the list is under
+   `"upload"`; before uploading `index.json`, fetch the current version and run `stencil reindex`
+   ([cowork.md](cowork.md#cache-and-concurrent-agents)).
 
 ## CLI: `tools/stencil.mjs`
 
-| Befehl | Wirkung |
+| Command | Effect |
 |---|---|
-| `search <ordner \| stencil-index.json \| datei> "<suche>" [--view front\|rear\|other] [--json]` | Master suchen; alle Wörter müssen in Stencil- oder Master-Name vorkommen, ganze Wörter zuerst. `--json` mit `download`, `bytes`, `local` |
-| `extract <ordner \| datei> "<master>" [--lib <library>] [--vendor <hersteller>] [--slug <name>] [--stencil <name>] [--no-source] [--png] [--json]` | Master umwandeln und in die Library legen |
-| `lib "<suche>" [--lib <library>] [--json]` | Library durchsuchen, gibt die `lib:`-Referenzen aus |
-| `index <stencil-ordner> [--out <datei>] [--json]` | Katalog `stencil-index.json` bauen: Datei, Größe, mtime, SHA-256, Master-Namen je Stencil |
-| `reindex [--lib <library>] [--rebuild] [--prune] [--json]` | `index.json` mit allen Sidecars zusammenführen; `--rebuild` nur aus den Sidecars, `--prune` Einträge ohne Datei entfernen |
-| `catalog [<liste \| ordner>] --workspace <B> [--partial] [--json]` | Liste von Ordner A (Name, Größe, Datum) in den Katalog in B: neu → `pending`, geändert → `stale`, fehlt → `removed`; ohne Liste nur die Sidecars `stencils/indexed/` einmischen |
+| `search <folder \| stencil-index.json \| file> "<query>" [--view front\|rear\|other] [--json]` | Search masters; all words must appear in the stencil or master name, whole words first. `--json` with `download`, `bytes`, `local` |
+| `extract <folder \| file> "<master>" [--lib <library>] [--vendor <vendor>] [--slug <name>] [--stencil <name>] [--no-source] [--png] [--json]` | Convert a master and put it into the library |
+| `lib "<query>" [--lib <library>] [--json]` | Search the library, prints the `lib:` references |
+| `index <stencil-folder> [--out <file>] [--json]` | Build the catalogue `stencil-index.json`: file, size, mtime, SHA-256, master names per stencil |
+| `reindex [--lib <library>] [--rebuild] [--prune] [--json]` | Merge `index.json` with all sidecars; `--rebuild` from the sidecars only, `--prune` removes entries without a file |
+| `catalog [<listing \| folder>] --workspace <B> [--partial] [--json]` | Listing of folder A (name, size, date) into the catalogue in B: new → `pending`, changed → `stale`, missing → `removed`; without a listing only merges the sidecars in `stencils/indexed/` |
 
-Mit `--workspace <B>` (Arbeitsbereich, [cowork.md](cowork.md#null-einrichtung-zwei-ordner-den-rest-macht-die-skill)):
-Library `<B>/library`, Katalog `<B>/stencils/stencil-index.json`, keine Kopie nach `sources/` (außer `--source`);
-`search "<suche>"` und `extract "<master>" --stencils <lokale Kopie von A>` ohne Quellangabe; `index <datei>`
-liest geholte Dateien in den Katalog von B; `extract` trägt die Master-Liste des gelesenen Stencils mit ein.
+With `--workspace <B>` (workspace, [cowork.md](cowork.md#zero-setup-two-folders-the-skill-does-the-rest)): library
+`<B>/library`, catalogue `<B>/stencils/stencil-index.json`, no copy to `sources/` (unless `--source`);
+`search "<query>"` and `extract "<master>" --stencils <local copy of A>` without a source argument; `index <file>`
+reads fetched files into the catalogue of B; `extract` also records the master list of the stencil it read.
 
-- **Formate:** erkannt wird am Inhalt, nicht an der Endung: `.vssx`, ein umbenannter Stencil (`.zip`, `.bin` …),
-  ZIPs mit Stencils und verschachtelte ZIPs. In Ordnern werden Office-Dokumente, JSON und Bilder übersprungen,
-  alte binäre `.vss` gemeldet.
-- **`--no-source`:** keine Kopie des Stencils nach `sources/`; der Eintrag nennt unter `source.origin` die
-  Herkunft und unter `source.sha256` den Stand des Stencils.
-- **Ausgabe-Liste:** `extract`, `index` und `reindex` geben mit `--json` jede Datei mit `status`
-  (`created`/`updated`/`unchanged`), `bytes`, `sha256` und unter `upload` die hochzuladenden aus.
+- **Formats:** detected by content, not by extension: `.vssx`, a renamed stencil (`.zip`, `.bin` …), ZIPs containing
+  stencils and nested ZIPs. In folders, Office documents, JSON and images are skipped; old binary `.vss` files are
+  reported.
+- **`--no-source`:** no copy of the stencil to `sources/`; the entry names the origin under `source.origin` and the
+  stencil's state under `source.sha256`.
+- **Output list:** with `--json`, `extract`, `index` and `reindex` print every file with `status`
+  (`created`/`updated`/`unchanged`), `bytes`, `sha256`, and under `upload` the files to upload.
 
-- **Library-Ort:** `--lib`, sonst Umgebungsvariable `INFRA_DIAGRAMS_ASSET_LIBRARY` (früherer Name `ISO_ASSET_LIBRARY` gilt weiter), sonst `asset-library/` im Projekt
-  (ignoriert). In Szenen: `"library"` (relativ zum Projekt), sonst dieselbe Reihenfolge.
-- **Hersteller (`--vendor`):** Standard ist das erste Wort des Stencil-Namens (`Beispiel-Server.vssx` → `beispiel`). Er ist
-  zugleich die Marke aus `brands.json` für intern/extern.
-- **`--png`:** zusätzlich ein PNG (1600 px breit, transparent) über headless Chrome/Edge (sonst rsvg-convert oder
-  cairosvg, siehe [cowork.md](cowork.md#png-ohne-chrome)), für Programme ohne SVG.
-- **`--json`:** maschinenlesbare Ausgabe für Agenten.
-- Steht derselbe Master in mehreren Stencils (z. B. Laufwerke), nimmt `extract` den ersten und nennt die anderen;
-  mit `--stencil <name>` einen bestimmten wählen.
+- **Library location:** `--lib`, otherwise the environment variable `INFRA_DIAGRAMS_ASSET_LIBRARY` (the former name
+  `ISO_ASSET_LIBRARY` still works), otherwise `asset-library/` in the project (ignored). In scenes: `"library"`
+  (relative to the project), otherwise the same order.
+- **Vendor (`--vendor`):** defaults to the first word of the stencil name (`Beispiel-Server.vssx` → `beispiel`). It is
+  also the brand from `brands.json` for the internal/external audience.
+- **`--png`:** additionally a PNG (1600 px wide, transparent) via headless Chrome/Edge (otherwise rsvg-convert or
+  cairosvg, see [cowork.md](cowork.md#png-without-chrome)), for programs without SVG support.
+- **`--json`:** machine-readable output for agents.
+- If the same master appears in several stencils (e.g. drives), `extract` takes the first and names the others;
+  choose a specific one with `--stencil <name>`.
 
-Eintrag in `index.json` (und gleich als Sidecar `beispiel/s2-24d-2-5-front.json`):
+Entry in `index.json` (and the same as the sidecar `beispiel/s2-24d-2-5-front.json`):
 
 ```json
 "beispiel/s2-24d-2-5-front": {
@@ -105,118 +105,117 @@ Eintrag in `index.json` (und gleich als Sidecar `beispiel/s2-24d-2-5-front.json`
   "file": "beispiel/s2-24d-2-5-front.svg", "size": [4000, 720.1], "aspect": 5.5548, "sha256": "6055f5…",
   "source": { "stencil": "sources/beispiel/Beispiel-Server.vssx", "origin": "Beispiel-Server.zip!Beispiel-Server.vssx",
               "master": "S2 24D 2.5 Front", "media": "visio/media/image151.emf", "sha256": "847408…" },
-  "licence": "Herstellermaterial aus einem Visio-Stencil: …"
+  "licence": "…"
 }
 ```
 
-`index.json` ist aus den Sidecars jederzeit neu aufbaubar (`reindex`); fehlt ein Eintrag im Index, findet die
-Engine ihn über das Sidecar. `extract` sperrt `index.json` kurz (`.index.lock`), liest sie frisch und schreibt über
-Temp-Datei + Umbenennen, damit gleichzeitige Aufrufe keinen Eintrag verlieren.
+`licence` holds a short notice that the image is vendor material from a Visio stencil.
 
-`view` kommt aus dem Master-Namen: „Front“ und „Bezel“ (Frontblende, z. B. „2U 16G Bezel“) sind `front`, „Rear“ ist
-`rear`, alles andere `other`. `u` (Höheneinheiten) steht für Fronten und Rückseiten im Namen, wenn er eine Höhe nennt
-(„1U“ … „4U“), sonst wird es aus dem Seitenverhältnis geschätzt: eine 19"-Front ist 482,6 mm breit, eine HE 44,45 mm
-hoch, also etwa 10,86 : 1 je HE (etwa 1, 2 oder 6 HE). Für `view: "other"` (Laufwerke, Netzteile)
-bleibt `u` leer.
+`index.json` can be rebuilt from the sidecars at any time (`reindex`); if an entry is missing from the index, the
+engine finds it via the sidecar. `extract` locks `index.json` briefly (`.index.lock`), reads it fresh and writes via a
+temp file + rename, so concurrent calls do not lose an entry.
 
-## In der Szene
+`view` comes from the master name: "Front" and "Bezel" (e.g. "2U 16G Bezel") are `front`, "Rear" is `rear`,
+everything else `other`. `u` (height units) is set for fronts and rears when the name gives a height ("1U" … "4U"),
+otherwise it is estimated from the aspect ratio: a 19" front is 482.6 mm wide and one U is 44.45 mm high, so about
+10.86 : 1 per U (roughly 1, 2 or 6 U). For `view: "other"` (drives, power supplies) `u` stays empty.
 
-Überall, wo heute ein Asset steht, geht auch `"lib:<hersteller>/<slug>"`:
+## In the scene
 
-### 2D-Diagramm (Hauptweg)
+Wherever an asset can be used today, `"lib:<vendor>/<slug>"` works too:
+
+### 2D diagram (main use)
 
 ```json
 { "id": "pve1", "asset": "lib:beispiel/s2-24d-2-5-front", "label": "pve-01", "sub": "S2" }
 ```
 
-Das Gerät nimmt die Breite der Gruppe (oder `w`), die **Höhe ergibt sich aus dem Seitenverhältnis** des
-Library-Bildes. Ohne `"brand"` ist der Hersteller des Eintrags die Marke. Rückansichten sind eigene Master
-(`lib:beispiel/s2-8xpci-rear`) und werden genauso eingesetzt.
+The device takes the width of the group (or `w`); its **height follows from the aspect ratio** of the library image.
+Without `"brand"`, the entry's vendor is the brand. Rear views are separate masters
+(`lib:beispiel/s2-8xpci-rear`) and are used in the same way.
 
-### Rack-Ansicht
+### Rack view
 
 ```json
 { "u": 18, "use": "server-2u", "asset": "lib:beispiel/s2-24d-2-5-front", "label": "PVE-01" }
 { "u": 4, "asset": "lib:beispiel/g6-front", "label": "GPU-01" }
 ```
 
-Mit `use` bleiben Höhe und Ersatzfront des Geräts; ohne `use` kommt die Höhe aus der Library (`u`).
+With `use`, the device keeps its height and fallback front; without `use`, the height comes from the library (`u`).
 
-### Iso-Boxen
+### Iso boxes
 
-Die Front einer Komponente bekommt die Library-Referenz als `asset` ihrer Marke, alles andere (Maße, Fallback)
-bleibt aus der Komponente:
+The front of a component gets the library reference as the `asset` of its brand; everything else (dimensions,
+fallback) stays from the component:
 
 ```json
 { "use": "server-2u", "id": "pbs", "at": [13, 1, 0],
   "faces": { "front": { "brand": { "asset": "lib:beispiel/s2x-24d-3-5-front" } } } }
 ```
 
-Auch direkt als Bild einer Fläche: `"image": { "src": "lib:beispiel/…", "fit": "stretch", "pad": 0 }` (gilt dann als
-Herstellerbild mit denselben Regeln). Die Fronten von `server-2u` (9 × 1,6) und `server-1u` (9 × 0,8) passen
-zu den Seitenverhältnissen üblicher 19"-Fronten (etwa 5,6 bzw. 11).
+It also works directly as the image of a face: `"image": { "src": "lib:beispiel/…", "fit": "stretch", "pad": 0 }`
+(it then counts as a vendor image under the same rules). The fronts of `server-2u` (9 × 1.6) and `server-1u`
+(9 × 0.8) match the aspect ratios of common 19" fronts (about 5.6 and 11).
 
-### Wiederverwenden: eine Rolle in `brands.json` auf die Library zeigen lassen
+### Reuse: point a role in `brands.json` at the library
 
-Priorität hat die Wiederverwendung: eine generische, herstellerneutrale Basis (`server-2u`, `server-1u`) bekommt
-ihre Herstellervariante nur dadurch, dass die Szene die Marke setzt und die Rolle `front-2u` auf ein Library-Bild
-zeigt. Dann zeigen Iso-Box, Rack-Gerät `{ "use": "server-2u", "brand": "beispiel" }` und 2D-Gerät
-`{ "brand": "beispiel", "asset": "front-2u" }` dieselbe Front, ohne dass eine Komponente geändert wird. Für eine Szene:
+Reuse comes first: a generic, vendor-neutral base (`server-2u`, `server-1u`) gets its vendor variant simply by the
+scene setting the brand and the role `front-2u` pointing at a library image. Then the iso box, the rack device
+`{ "use": "server-2u", "brand": "beispiel" }` and the 2D device `{ "brand": "beispiel", "asset": "front-2u" }` all
+show the same front, without changing any component. For one scene:
 
 ```json
 "brands": { "beispiel": { "assets": { "front-1u": "lib:beispiel/s1-10d-2-5-front", "front-2u": "lib:beispiel/s2-24d-2-5-front" } } },
 "components": { "server-2u": { "faces": { "top": { "brand": { "id": "beispiel" } }, "front": { "brand": { "id": "beispiel" } } } } }
 ```
 
-Dauerhaft geht dasselbe in `brands.json`, aber nur in einer internen Kopie, in der die Library überall vorhanden
-ist; fehlt ein Eintrag, bricht das Rendern mit Fehler ab.
+The same works permanently in `brands.json`, but only in an internal copy in which the library is available
+everywhere; if an entry is missing, rendering stops with an error.
 
-### Intern / extern
+### Internal / external audience
 
-Library-Bilder sind Herstellermaterial und laufen durch dieselbe Logik wie selbst hinterlegte Logos und Frontbilder: intern
-(`--audience intern`) erscheint das Bild, extern nur, wenn die Marke des Herstellers in `brands.json`
-`"extern": true` hat. Sonst gibt es die neutrale Ersatzfront mit dem Herstellernamen (2D, Rack) bzw. den
-`fallback` der Komponente (Iso), und `render.mjs` meldet „Text statt Logo: <Hersteller> (lib:…)“. Hersteller, die
-`brands.json` nicht kennt, gelten als nicht freigegeben.
+Library images are vendor material and go through the same logic as logos and front images you supply yourself: for
+the internal audience (`--audience intern`) the image appears; for the external audience only if the vendor's brand
+has `"extern": true` in `brands.json`. Otherwise you get the neutral fallback front with the vendor name (2D, rack)
+or the component's `fallback` (iso), and `render.mjs` reports each replacement of an image by text (vendor and
+`lib:` reference). Vendors that `brands.json` does not know count as not cleared.
 
-### Fehlende Einträge
+### Missing entries
 
-Fehlt die Library oder ein Eintrag, bricht das Rendern mit einer Meldung ab, die die Suchbefehle nennt, z. B.:
+If the library or an entry is missing, rendering stops with a message that names the search commands, e.g. that
+`lib:beispiel/s3-front` is not in `…/asset-library/index.json`, followed by the commands to search the library
+(`node tools/stencil.mjs lib "s3 front" --lib "…"`) and to fetch it from the stencils
+(`node tools/stencil.mjs search <stencil-folder> "s3 front"`).
 
-```
-Library-Eintrag "lib:beispiel/s3-front" nicht in …/asset-library/index.json. Suchen: node tools/stencil.mjs lib "s3 front" --lib "…"; aus den Stencils holen: node tools/stencil.mjs search <stencil-ordner> "s3 front"
-```
+## How the conversion works
 
-## Wie die Umwandlung funktioniert
+A `.vssx` is a ZIP (OPC). `visio/masters/masters.xml` lists the masters (`NameU`, relationship) →
+`masterN.xml` → its relationships → `visio/media/imageK.emf`. A master often has several images (LED strips,
+watermark text); the device body is the one with the largest image frame. Reading needs no dependencies
+(`tools/zip.mjs`: central directory + `zlib.inflateRaw`, `tools/vssx.mjs`: masters and media).
 
-Ein `.vssx` ist ein ZIP (OPC). `visio/masters/masters.xml` listet die Master (`NameU`, Beziehung) →
-`masterN.xml` → dessen Beziehungen → `visio/media/imageK.emf`. Ein Master hat oft mehrere Bilder (LED-Leisten,
-Wasserzeichen-Text); der Gerätekörper ist das mit dem größten Bildrahmen. Gelesen wird ohne Abhängigkeiten
-(`tools/zip.mjs`: Zentralverzeichnis + `zlib.inflateRaw`, `tools/vssx.mjs`: Master und Medien).
+`engine/emf.mjs` plays back the EMF's GDI records the way Windows does and writes a compact SVG with a `viewBox`,
+cropped to the content (4000 units wide). Supported: header, mapping modes/window/viewport, world transforms,
+SaveDC/RestoreDC, pens/brushes/fonts, polygons and lines (16 and 32 bit), rectangle, rounded rectangle, ellipse,
+paths (fill/stroke, Bézier), clipping (`clip-path`), bitmaps (`StretchDIBits`, mask pairs SRCAND/SRCPAINT → PNG
+with alpha), text (`ExtTextOutW`), gradient fill. Many stencils are "EMF+ Dual": next to the GDI+ records (in
+comments) there is a complete GDI version, which is what gets drawn. Pure EMF+ files produce a warning.
 
-`engine/emf.mjs` spielt die GDI-Records des EMF ab wie Windows und schreibt ein kompaktes SVG mit `viewBox`,
-auf den Inhalt zugeschnitten (4000 Einheiten breit). Unterstützt: Kopf, Abbildungsmodi/Fenster/Viewport,
-Welttransformationen, SaveDC/RestoreDC, Stifte/Pinsel/Schriften, Polygone und Linien (16 und 32 bit), Rechteck,
-Rundrechteck, Ellipse, Pfade (Füllen/Konturieren, Bézier), Clipping (`clip-path`), Bitmaps (`StretchDIBits`,
-Maskenpaare SRCAND/SRCPAINT → PNG mit Alpha), Text (`ExtTextOutW`), Verlaufsfüllung. Viele Stencils sind
-„EMF+ Dual“: neben den GDI+-Records (in Kommentaren) liegt eine vollständige GDI-Fassung, die gezeichnet wird.
-Reine EMF+-Dateien ergeben eine Warnung.
+Tested against the Windows renderer (Pillow/GDI) with several hundred masters from server stencils in "EMF+ Dual"
+format: converted without warnings; in the image comparison (fronts, rears, 1/2/6 U, drives, power supply, bezel)
+the differences come only from anti-aliasing and hairlines: GDI draws lines under 1 px at least 1 px wide, the SVG
+draws them thinner, true to scale.
 
-Geprüft gegen den Windows-Renderer (Pillow/GDI) mit mehreren hundert Mastern aus Server-Stencils im Format
-„EMF+ Dual“: ohne Warnung umgewandelt; im Bildvergleich (Fronten, Rückseiten, 1/2/6 HE, Laufwerke, Netzteil,
-Blende) liegen die Unterschiede nur an Kantenglättung und Haarlinien: GDI zeichnet
-Linien unter 1 px mindestens 1 px breit, das SVG maßstabsgetreu dünner.
+## Windows batch route
 
-## Windows-Stapelweg
+`tools/stencil_import.py` (Python with Pillow, Windows only) converts whole stencils into PNGs in one go and writes an
+`index.json` in the same format; the engine reads both. For on-demand use and all other systems, `tools/stencil.mjs`
+is the way.
 
-`tools/stencil_import.py` (Python mit Pillow, nur Windows) wandelt ganze Stencils auf einmal in PNGs und schreibt
-eine `index.json` im selben Format; die Engine liest beide. Für den Bedarfsfall und alle anderen Systeme ist
-`tools/stencil.mjs` der Weg.
+## Limits
 
-## Grenzen
-
-- Nur EMF-Medien werden umgewandelt; PNG/JPG/WMF in Stencils noch nicht.
-- Master, die nur aus Visio-Geometrie bestehen (ohne eingebettetes Bild), werden nicht unterstützt.
-- Die Front zeigt das Gerät so, wie der Hersteller es zeichnet (z. B. weiße Fugen zwischen den Schächten); die
-  Library-SVGs sind 50–700 KB groß und werden je Szene einmal eingebettet, auch bei mehrfacher Verwendung.
-- Für Bilder nach außen bleibt die Markenfreigabe nötig (`"extern": true` in `brands.json`).
+- Only EMF media are converted; PNG/JPG/WMF in stencils not yet.
+- Masters that consist only of Visio geometry (no embedded image) are not supported.
+- The front shows the device as the vendor draws it (e.g. white gaps between the bays); the library SVGs are
+  50–700 KB and are embedded once per scene, even when used several times.
+- Images shown externally still need the brand clearance (`"extern": true` in `brands.json`).

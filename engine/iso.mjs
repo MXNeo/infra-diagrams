@@ -86,15 +86,54 @@ export function bondPaths(pts, n, gap, { fan = 1, taper = 0, ends = [true, true]
   });
 }
 
-function pngSize(file) {
+// JPEG: size from the first SOF marker; EXIF orientation 5-8 (rotated by 90°) swaps it, as browsers show it upright
+function jpegSize(b) {
+  let o = 2, w = 0, h = 0, orient = 1;
+  while (o + 9 < b.length && b[o] === 0xFF) {
+    const m = b[o + 1], len = b.readUInt16BE(o + 2);
+    if (m === 0xE1 && b.toString('ascii', o + 4, o + 10) === 'Exif\0\0') {
+      const t = o + 10, le = b.toString('ascii', t, t + 2) === 'II', u16 = i => (le ? b.readUInt16LE(i) : b.readUInt16BE(i));
+      const ifd = t + (le ? b.readUInt32LE(t + 4) : b.readUInt32BE(t + 4));
+      if (ifd + 2 <= o + 2 + len) for (let i = 0, n = u16(ifd); i < n && ifd + 14 + i * 12 <= b.length; i++) if (u16(ifd + 2 + i * 12) === 0x0112) orient = u16(ifd + 10 + i * 12);
+    }
+    if (m >= 0xC0 && m <= 0xCF && ![0xC4, 0xC8, 0xCC].includes(m)) { h = b.readUInt16BE(o + 5); w = b.readUInt16BE(o + 7); break; }
+    o += 2 + len;
+  }
+  if (!w || !h) return null;
+  return orient >= 5 && orient <= 8 ? [h, w] : [w, h];
+}
+function webpSize(b) {
+  const c = b.toString('ascii', 12, 16);
+  if (c === 'VP8 ') return [b.readUInt16LE(26) & 0x3FFF, b.readUInt16LE(28) & 0x3FFF];
+  if (c === 'VP8L') { const v = b.readUInt32LE(21); return [(v & 0x3FFF) + 1, ((v >>> 14) & 0x3FFF) + 1]; }
+  if (c === 'VP8X') return [1 + b.readUIntLE(24, 3), 1 + b.readUIntLE(27, 3)];
+  return null;
+}
+// raster image: { type: png | jpeg | webp, mime, size: [w, h] } by content, not by file name
+export function rasterInfo(file) {
   const b = fs.readFileSync(file);
-  if (b.toString('ascii', 1, 4) !== 'PNG') throw new Error(`not a PNG: ${file} (run tools/asset.py first)`);
-  return [b.readUInt32BE(16), b.readUInt32BE(20)];
+  if (b.toString('ascii', 1, 4) === 'PNG') return { type: 'png', mime: 'image/png', size: [b.readUInt32BE(16), b.readUInt32BE(20)] };
+  const jpg = b[0] === 0xFF && b[1] === 0xD8 ? jpegSize(b) : null;
+  if (jpg) return { type: 'jpeg', mime: 'image/jpeg', size: jpg };
+  const webp = b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP' ? webpSize(b) : null;
+  if (webp) return { type: 'webp', mime: 'image/webp', size: webp };
+  throw new Error(`unsupported image: ${file} (PNG, JPEG, WebP or SVG)`);
+}
+const pngSize = file => rasterInfo(file).size;
+
+// "<file>#crop=x0,y0,x1,y1": the part of an image a brand role uses (pixels of the file, or viewBox units of an SVG),
+// stored by "asset add" in brands.local.json; the engine crops at render time
+export function imageRef(src) {
+  const m = String(src).match(/^(.*)#crop=(-?[\d.]+),(-?[\d.]+),(-?[\d.]+),(-?[\d.]+)$/);
+  if (!m) return { file: src, crop: null };
+  const c = m.slice(2).map(Number);
+  if (!(c[2] > c[0] && c[3] > c[1])) throw new Error(`crop box of ${m[1]} must be x0,y0,x1,y1 with x1 > x0 and y1 > y0`);
+  return { file: m[1], crop: c };
 }
 
 const isSvg = file => /\.svg$/i.test(file);
 // size of an SVG from its viewBox (asset library images from tools/stencil.mjs)
-function svgSize(file) {
+export function svgSize(file) {
   const head = fs.readFileSync(file, 'utf8').slice(0, 2000);
   const vb = head.match(/viewBox="\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)/);
   if (vb) return [+vb[1], +vb[2]];
@@ -102,8 +141,11 @@ function svgSize(file) {
   if (w && h) return [+w[1], +h[1]];
   throw new Error(`SVG without viewBox: ${file}`);
 }
-// pixel size (PNG) or viewBox size (SVG) of an image file
-export const imageSize = file => (isSvg(file) ? svgSize(file) : pngSize(file));
+// pixel size (PNG, JPEG, WebP) or viewBox size (SVG) of an image file; with "#crop=" the size of the cropped part
+export const imageSize = src => {
+  const { file, crop } = imageRef(src);
+  return crop ? [crop[2] - crop[0], crop[3] - crop[1]] : isSvg(file) ? svgSize(file) : pngSize(file);
+};
 
 export class Iso {
   constructor(tokens, { unit, root = '.' } = {}) {
@@ -118,6 +160,7 @@ export class Iso {
     this.blurs = {};
     this.bb = [Infinity, Infinity, -Infinity, -Infinity];
     this.svgImages = {};   // SVG images: defined once in defs, placed with <use>
+    this.fullImages = {};  // cropped images, JPEG and WebP: defined once at full size, shown through a viewBox
   }
 
   id(p) { return `${p}${++this.n}`; }
@@ -199,8 +242,9 @@ export class Iso {
   }
 
   imageEl(im, W, H) {
-    const file = path.resolve(this.root, im.src);
-    const [iw, ih] = imageSize(file);
+    const ref = imageRef(im.src), file = path.resolve(this.root, ref.file), crop = ref.crop;
+    const raster = isSvg(file) ? null : rasterInfo(file);
+    const [iw, ih] = crop ? imageSize(im.src) : raster ? raster.size : svgSize(file);
     const pad = im.pad ?? 0.1, bw = W * (1 - 2 * pad), bh = H * (1 - 2 * pad);
     let w = bw, h = bh;
     if ((im.fit ?? 'contain') !== 'stretch') {
@@ -208,6 +252,17 @@ export class Iso {
       w = iw * s; h = ih * s;
     }
     const x = (im.x ?? 0.5) * W - w / 2, y = (im.y ?? 0.5) * H - h / 2;
+    if (crop || (raster && raster.type !== 'png')) {
+      // own images (asset add): the file once at full size, the crop box as the viewBox of a nested <svg> (clips)
+      const [fw, fh] = raster ? raster.size : svgSize(file);
+      let id = this.fullImages[file];
+      if (!id) {
+        id = this.fullImages[file] = this.id('im');
+        this.defs.push(`<image id="${id}" width="${f2(fw)}" height="${f2(fh)}" preserveAspectRatio="none" href="data:${raster ? raster.mime : 'image/svg+xml'};base64,${fs.readFileSync(file).toString('base64')}"/>`);
+      }
+      const [cx, cy] = crop ?? [0, 0], el = `<svg x="${f2(x)}" y="${f2(y)}" width="${f2(w)}" height="${f2(h)}" viewBox="${f2(cx)} ${f2(cy)} ${f2(iw)} ${f2(ih)}" preserveAspectRatio="none" overflow="hidden"><use href="#${id}"/></svg>`;
+      return im.opacity != null ? `<g opacity="${im.opacity}">${el}</g>` : el;
+    }
     if (isSvg(file)) {
       // vector image (a stencil front from the asset library): defined once, placed as often as needed
       let id = this.svgImages[file];

@@ -1,289 +1,395 @@
 # infra-diagrams
 
-**English in brief:** infra-diagrams draws IT architecture diagrams — isometric, 2D block diagrams and rack
-elevations — from a small JSON scene, deterministically (same scene, byte-identical SVG) and with nothing but
-Node.js. It ships as an Agent Skill for Claude (Claude Code, claude.ai), GitHub Copilot and Microsoft 365 Copilot
-Cowork: you describe the environment in plain language, the skill writes the scene, the engine renders SVG/PNG.
-Documentation is in German; scene files and commands are language-neutral.
+infra-diagrams draws IT architecture diagrams (isometric, 2D block diagrams and rack elevations) from a small JSON
+scene, deterministically (same scene, byte-identical SVG) and with nothing but Node.js. It ships as an Agent Skill
+for Claude (Claude Code, claude.ai), GitHub Copilot and Microsoft 365 Copilot Cowork: you describe the environment
+in plain language, the skill writes the scene, the engine renders SVG/PNG.
 
 <table>
 <tr>
-<td colspan="2"><a href="examples/01-proxmox-dr-site/"><img src="examples/01-proxmox-dr-site/render.png" alt="Proxmox-Cluster mit DR-Site, isometrisch"></a><br><sub><b>Iso:</b> Proxmox-Cluster mit Backup-Kette und DR-Site</sub></td>
+<td colspan="2"><a href="examples/01-proxmox-dr-site/"><img src="examples/01-proxmox-dr-site/render.png" alt="Proxmox cluster with DR site, isometric"></a><br><sub><b>Iso:</b> Proxmox cluster with backup chain and DR site</sub></td>
 </tr>
 <tr>
-<td width="50%"><a href="examples/03-blockdiagramm-2d/"><img src="examples/03-blockdiagramm-2d/render.png" alt="2D-Blockschaltbild"></a><br><sub><b>2D:</b> Blockschaltbild mit Leitungstypen und Legende</sub></td>
-<td width="50%"><a href="examples/10-metro-storage-cluster/"><img src="examples/10-metro-storage-cluster/render-iso.png" alt="Metro-Storage-Cluster, isometrisch"></a><br><sub><b>Iso:</b> Metro-Storage-Cluster über zwei Rechenzentren</sub></td>
+<td width="50%"><a href="examples/03-block-diagram-2d/"><img src="examples/03-block-diagram-2d/render.png" alt="2D block diagram"></a><br><sub><b>2D:</b> block diagram with link types and legend</sub></td>
+<td width="50%"><a href="examples/10-metro-storage-cluster/"><img src="examples/10-metro-storage-cluster/render-iso.png" alt="Metro storage cluster, isometric"></a><br><sub><b>Iso:</b> metro storage cluster across two data centres</sub></td>
 </tr>
 <tr>
-<td width="50%"><a href="examples/04-rack-ansicht/"><img src="examples/04-rack-ansicht/render.png" alt="Rack-Ansicht"></a><br><sub><b>Rack:</b> Belegung zweier Racks</sub></td>
-<td width="50%"><a href="examples/02-stockwerke/"><img src="examples/02-stockwerke/render.png" alt="Stockwerke mit Steigtrasse"></a><br><sub><b>Iso + Ebenen:</b> drei Etagen mit Steigtrasse</sub></td>
+<td width="50%"><a href="examples/04-rack-view/"><img src="examples/04-rack-view/render.png" alt="Rack view"></a><br><sub><b>Rack:</b> layout of two racks</sub></td>
+<td width="50%"><a href="examples/02-floors/"><img src="examples/02-floors/render.png" alt="Floors with a riser"></a><br><sub><b>Iso + levels:</b> three floors with a riser</sub></td>
 </tr>
 <tr>
-<td width="50%"><a href="examples/06-design-klassisch/"><img src="examples/06-design-klassisch/render.png" alt="Design klassisch"></a><br><sub><b>Design „klassisch“:</b> dieselben Bausteine, schlichter Stil</sub></td>
-<td width="50%"><a href="examples/07-firmenpalette/"><img src="examples/07-firmenpalette/render.png" alt="Firmenpalette"></a><br><sub><b>Firmenpalette:</b> drei Farbrollen statt Cyan</sub></td>
+<td width="50%"><a href="examples/06-design-classic/"><img src="examples/06-design-classic/render.png" alt="Classic design"></a><br><sub><b>Classic design:</b> the same building blocks, a plainer style</sub></td>
+<td width="50%"><a href="examples/07-company-palette/"><img src="examples/07-company-palette/render.png" alt="Company palette"></a><br><sub><b>Company palette:</b> three colour roles instead of cyan</sub></td>
 </tr>
 <tr>
-<td width="50%"><a href="examples/05-logos-intern-extern/"><img src="examples/05-logos-intern-extern/render.png" alt="Filiale mit Logo der Demo-Marke (intern)"></a><br><sub><b>intern:</b> Logo und Gerätefront der fiktiven Marke „Beispiel Networks“</sub></td>
-<td width="50%"><a href="examples/05-logos-intern-extern/"><img src="examples/05-logos-intern-extern/render-extern.png" alt="Filiale ohne Logo (extern)"></a><br><sub><b>extern:</b> dieselbe Szene, Name als Text, neutrale Front</sub></td>
+<td width="50%"><a href="examples/05-logos-internal-external/"><img src="examples/05-logos-internal-external/render.png" alt="Branch office with the demo brand's logo (internal)"></a><br><sub><b>Internal:</b> logo and device front of the fictitious brand "Example Networks"</sub></td>
+<td width="50%"><a href="examples/05-logos-internal-external/"><img src="examples/05-logos-internal-external/render-extern.png" alt="Branch office without logo (external)"></a><br><sub><b>External:</b> the same scene, name as text, neutral front</sub></td>
 </tr>
 </table>
 
-## Was ist das?
+## What is it?
 
-Eine deterministische SVG-Bibliothek für IT-Architektur-Diagramme: eine Szene als JSON rein, ein SVG (und PNG)
-raus. Drei Ansichten aus denselben Bausteinen: **isometrisch**, **2D-Blockschaltbild** und **Rack-Ansicht**.
-Gedacht für Angebote, Konzepte und Dokumentation, und als Agent Skill: man beschreibt die Umgebung in Sätzen,
-die Skill schreibt die Szene, die Engine zeichnet sie.
+A deterministic SVG library for IT architecture diagrams: a scene as JSON in, an SVG (and PNG) out. Three views
+from the same building blocks: **isometric**, **2D block diagram** and **rack view**. Made for proposals, concepts
+and documentation, and as an Agent Skill: you describe the environment in sentences, the skill writes the scene,
+the engine draws it.
 
-## Funktionen
+## Features
 
-- **Drei Ansichten:** isometrisch (`nodes`), 2D-Blockschaltbild (`"view": "2d"`), Rack (`"view": "rack"`), dazu
-  gestapelte Ebenen/Stockwerke in der Iso-Ansicht.
-- **Designs und Firmenpalette:** `"design": "hypermodern"` (Standard) oder `"klassisch"`, eigene Farben mit
-  `"colors"`, Verbindungstypen mit `"links"`, Bündel mit `"bond"`.
-- **Legende** füllt sich automatisch aus Badges, Strahlen, Tunneln, Bündeln, Status und Leitungstypen.
-- **Marken intern/extern:** Logos und Gerätebilder aus einem Markenregister, extern nur für freigegebene Marken,
-  sonst Herstellername als Text und eine neutrale Gerätefront. Ein Schalter, kein zweites Bild bauen.
-- **Gerätefronten aus Visio-Stencils** bei Bedarf, ohne Windows und ohne Visio (eigene oder lizenzierte Stencils,
-  deren Lizenz die Umwandlung erlaubt).
-- **Deterministisch:** dieselbe Szene ergibt Byte für Byte dasselbe SVG; `tools/snapshot.mjs` prüft das.
-- **Keine Abhängigkeiten:** nur Node.js-Bordmittel, kein `npm install`.
-- **Kuratierte Bausteine:** jede Komponente ist durch ein A/B-Review gegangen.
+- **Three views:** isometric (`nodes`), 2D block diagram (`"view": "2d"`), rack (`"view": "rack"`), plus stacked
+  levels/floors in the iso view.
+- **Designs and company palette:** `"design": "hypermodern"` (default) or the classic design (`"klassisch"`), your
+  own colours with `"colors"`, link types with `"links"`, bundles with `"bond"`.
+- **Legend** fills itself from badges, beams, tunnels, bundles, status and link types.
+- **Brands internal/external:** logos and device images from a brand register; the external picture shows them only
+  for cleared brands, otherwise the vendor name as text and a neutral device front. One switch, no second picture to
+  build.
+- **Device fronts from Visio stencils** when needed, without Windows and without Visio (your own or licensed
+  stencils whose licence allows conversion).
+- **Your own device images:** hand the agent a photo or front image of a device and it builds a component from it,
+  kept locally in your workspace.
+- **Deterministic:** the same scene gives the same SVG byte for byte; `tools/snapshot.mjs` checks this.
+- **No dependencies:** only what Node.js ships with, no `npm install`.
+- **Curated building blocks:** every component went through an A/B review.
 
-## So funktioniert es
+## How it works
 
 ```
-Prompt (Sätze)  ──Skill──▶  Szene (JSON)  ──Engine──▶  SVG (immer)  ──Chrome/Edge, rsvg, cairosvg──▶  PNG
-"Proxmox-Cluster mit          { "nodes": [ … ] }        deterministisch                                (optional)
- DR-Site, Backup auf Tape …"
+Prompt (sentences)  ──skill──▶  scene (JSON)  ──engine──▶  SVG (always)  ──Chrome/Edge, rsvg, cairosvg──▶  PNG
+"Proxmox cluster with          { "nodes": [ … ] }          deterministic                                  (optional)
+ DR site, backup to tape …"
 ```
 
-Die Skill wählt Bausteine aus dem Katalog ([docs/katalog.md](docs/katalog.md)), hält sich an die Layout-Regeln
-([LESSONS.md](LESSONS.md)) und nimmt die Beispiele als Vorlage. Die Engine rechnet Projektion, Tiefenordnung,
-Leitungsführung und Legende; es gibt keinen Zufall und keine Zeitstempel im Ergebnis.
+The skill picks building blocks from the catalogue ([docs/catalog.md](docs/catalog.md)), follows the layout rules
+([LESSONS.md](LESSONS.md)) and uses the examples as templates. The engine computes projection, depth order, line
+routing and legend; there is no randomness and there are no timestamps in the result.
 
-## Voraussetzungen
+## How to use it: operating modes
 
-- **Node.js ≥ 18** (entwickelt mit Node 22). Sonst nichts für SVG.
-- **PNG nur optional:** Chrome oder Edge (headless; anderer Pfad über `CHROME=<pfad>`), sonst `rsvg-convert` oder
-  Python mit `cairosvg`. Ohne Renderer entsteht nur das SVG; Word, PowerPoint, Teams und Browser zeigen es direkt.
-- Optional, nur für eigene Bild-Assets: Python 3 mit Pillow und NumPy (`tools/asset.py`).
-- Umgebungsvariablen (alle optional; besser die Schalter `--lib`, `--png`): `INFRA_DIAGRAMS_ASSET_LIBRARY`
-  (Ort der Asset-Library), `INFRA_DIAGRAMS_PNG=chrome|rsvg|cairosvg|off` (PNG-Renderer fest wählen),
-  `INFRA_DIAGRAMS_CHROME_NO_SANDBOX` (Chrome unter Linux ohne Sandbox), `CHROME`, `BRANDS_LOCAL`.
+You talk to the skill in plain language (English or German); it writes the scene, renders it and hands back the
+SVG (and a PNG where a renderer is available). The prompts below are ready to copy: replace the parts in
+`<angle brackets>`.
 
-## Schnellstart (lokal)
+### 1. Basic: choose the view and the style
+
+> Draw our branch office as an **isometric diagram**: a FortiGate on the internet, a three-node Proxmox cluster, a
+> backup server and two client segments. Number the backup paths and add a legend.
+
+> Draw the same environment as a **2D block diagram** for the documentation, with the link types in the legend.
+
+> Draw the **rack elevations** for rack A1 (42U) and rack B1 (24U): two patch panels, two core switches, the
+> firewall in U35, three 2U servers from U24 upwards and two UPS units at the bottom.
+
+Add the style to any of them:
+
+- "… **use the hypermodern style**": the default look (dark background, gradients; glows only where you ask for one).
+- "… **use the classic style**": white cards with navy header bars, the way you know it from Visio (design id
+  `klassisch`).
+- "… **use our palette: accent #2BD9A8, strong accent #0F6B57, soft accent #8AF0D2**": your company colours replace
+  cyan everywhere (beams, badges, tags, edges). The three accent roles are enough; everything else that carries the
+  house colour follows them.
+- "… I need it twice: **internal** with vendor logos and **external** for the customer without logos."
+
+Details: [docs/designs.md](docs/designs.md), [examples/](examples/).
+
+### 2. Your own device images by upload
+
+> Here is a photo of the front of our `<vendor model>` (attached). Build a component from it and use it for the
+> three hosts.
+
+What happens: the agent crops and straightens the image, normalises it to the device's format (rack units, aspect
+ratio) and saves it in the local assets of your workspace. It registers the image as a front of that brand in
+`brands.local.json` and uses it in the scene. Internal pictures show the image; external pictures show it only once
+you mark the brand as cleared (`"extern": true`), otherwise the vendor name on a neutral front.
+
+- **Only upload images you may use** (your own photos, or vendor material whose terms allow it).
+- The images stay local or in your workspace (`assets/local/`, `brands.local.json`, workspace folder); they never go
+  into this repository.
+
+Exact steps and commands: [docs/custom-images.md](docs/custom-images.md)
+(in preparation).
+
+### 3. Linking a stencil folder
+
+> The Visio stencils are in `<file share or SharePoint folder>`. Search there for matching devices and convert what
+> you need (only stencils whose licence allows conversion).
+
+The skill only reads in that folder. It catalogues the stencil files, searches the masters (for example
+"S2 front"), converts only the device fronts it needs to SVG (no Windows, no Visio) and stores them in the asset
+library; scenes refer to them as `"asset": "lib:<vendor>/<device>"`. **Check the licence yourself:** many vendor
+stencils only allow creating diagrams and forbid conversion, redistribution and public use. Details:
+[docs/stencils.md](docs/stencils.md).
+
+### 4. Output and workspace folder
+
+> Use `<file share or SharePoint folder>` as your output and workspace, and maintain your own device library there.
+
+On the first call the skill sets up the folder itself and from then on reuses and extends it; it never deletes or
+renames anything there:
+
+| In the workspace | Purpose |
+|---|---|
+| `infra-diagrams.json` | settings: default design, company colours, link types, legend, audience, stencil location |
+| `library/` | your device library: converted stencil fronts (`<vendor>/<device>.svg` + `.json`, `index.json`) |
+| `stencils/stencil-index.json` | catalogue of the stencil folder: which files exist, which devices they contain |
+| `brands.local.json` | your own logo clearances and device images |
+| `scenes/` | the scene (JSON) of every diagram, for re-rendering and changes |
+| `out/` | the finished images (SVG, PNG) |
+
+- **Microsoft 365 Copilot Cowork:** two SharePoint folders (stencils read-only, workspace read and write); setup,
+  limits and the upload rules: [docs/cowork.md](docs/cowork.md).
+- **Locally (Claude Code, GitHub Copilot, any shell):** a normal folder works the same way:
+
+  ```sh
+  node <skill-folder>/infra-diagrams.mjs init --workspace ~/diagrams          # set up once (creates only what is missing)
+  node <skill-folder>/infra-diagrams.mjs render scene.json --workspace ~/diagrams   # library, settings, out/ and scenes/ from there
+  ```
+
+  From a checkout of this repository: `node tools/workspace.mjs init --workspace <folder>` and
+  `node engine/render.mjs <scene.json> --workspace <folder>`.
+
+### 5. Everything combined
+
+> Draw our new site as an isometric diagram and as rack elevations, in the classic style with our palette
+> (accent #1E6FD9, strong accent #0B3D91, soft accent #8FB8F2). The three hosts are `<vendor model>`: here is a photo
+> of the front (attached), build a component from it and use it for all three. The Visio stencils for the switches
+> and the storage are in `<stencil folder>`: search there and convert only what the licence allows. Use
+> `<workspace folder>` as output and workspace and add the new devices to our library there. I need an internal
+> version with logos and an external one for the customer proposal.
+
+### Roadmap / planned
+
+- **Reusing existing Visio diagrams (`.vsdx`): planned, not implemented yet.** The intended prompt:
+
+  > Our finished Visio diagrams are in `<folder>`. Reuse their layouts and building blocks for the new diagram.
+
+  The idea is to read finished drawings (pages, groups, positions, device shapes) and turn their layout into a scene.
+  So far this has only been evaluated; today the skill reads stencils (`.vssx`), not finished diagrams.
+
+## Requirements
+
+- **Node.js ≥ 18** (developed with Node 22). Nothing else for SVG.
+- **PNG is optional:** Chrome or Edge (headless; a different path via `CHROME=<path>`), otherwise `rsvg-convert` or
+  Python with `cairosvg`. Without a renderer only the SVG is produced; Word, PowerPoint, Teams and browsers show it
+  directly.
+- Optional, only for your own image assets: Python 3 with Pillow and NumPy (`tools/asset.py`).
+- Environment variables (all optional; the flags `--lib`, `--png` are better): `INFRA_DIAGRAMS_ASSET_LIBRARY`
+  (location of the asset library), `INFRA_DIAGRAMS_PNG=chrome|rsvg|cairosvg|off` (fix the PNG renderer),
+  `INFRA_DIAGRAMS_CHROME_NO_SANDBOX` (Chrome on Linux without sandbox), `CHROME`, `BRANDS_LOCAL`.
+
+## Quick start (local)
 
 ```sh
-git clone <URL dieses Repositories> infra-diagrams && cd infra-diagrams
-node engine/render.mjs examples/03-blockdiagramm-2d/scene.json
+git clone <URL of this repository> infra-diagrams && cd infra-diagrams
+node engine/render.mjs examples/03-block-diagram-2d/scene.json
 # -> out/scene-extern.svg + out/scene-extern.png
 
-node engine/render.mjs examples/05-logos-intern-extern/scene.json --audience intern   # mit Logo der Demo-Marke
-node tools/audience.mjs examples/05-logos-intern-extern/scene.json                    # intern und extern nebeneinander
+node engine/render.mjs examples/05-logos-internal-external/scene.json --audience intern   # with the demo brand's logo
+node tools/audience.mjs examples/05-logos-internal-external/scene.json                    # internal and external side by side
 ```
 
-Optionen von `engine/render.mjs`: `--audience intern|extern` (Standard extern), `--scale N` (Pixeldichte des PNG,
-Standard 2), `--transparent`, `--out <dir>` (statt `out/`), `--lib <library>` (Asset-Library aus Stencils),
-`--brands-local <datei|off>`, `--png auto|on|off` (Standard auto: ohne Renderer nur SVG), `--json` (Liste der
-geschriebenen Dateien für Agenten).
+Options of `engine/render.mjs`: `--audience intern|extern` (default extern), `--scale N` (pixel density of the PNG,
+default 2), `--transparent`, `--out <dir>` (instead of `out/`), `--lib <library>` (asset library from stencils),
+`--brands-local <file|off>`, `--png auto|on|off` (default auto: without a renderer only SVG),
+`--workspace <folder>`, `--json` (list of the written files, for agents).
 
-## Skill installieren
+## Installing the skill
 
-Die Skill ist **ein Ordner**: `SKILL.md` plus die gebündelte Engine `infra-diagrams.mjs` und das Datenpaket
-`infra-diagrams-data.json` (Komponenten, Designs, Farben, Markenregister) und Referenz-Dokumente. Gebaut wird er aus
-dem Repository; `skills/infra-diagrams/` allein enthält nur die Quelle von `SKILL.md` und reicht **nicht**.
+The skill is **one folder**: `SKILL.md` plus the bundled engine `infra-diagrams.mjs`, the data bundle
+`infra-diagrams-data.json` (components, designs, colours, brand register) and reference documents. It is built from
+the repository; `skills/infra-diagrams/` alone only holds the source of `SKILL.md` and is **not** enough.
 
 ```sh
-node tools/pack-skill.mjs          # -> dist/skill/ (der Skill-Ordner), dist/infra-diagrams-skill.zip, dist/cowork-diagnose-skill.zip
-node tools/pack-skill.mjs --verify # dazu: Paket gegen die Engine prüfen (byte-identische SVGs)
+node tools/pack-skill.mjs          # -> dist/skill/ (the skill folder), dist/infra-diagrams-skill.zip, dist/cowork-diagnose-skill.zip
+node tools/pack-skill.mjs --verify # also check the package against the engine (byte-identical SVGs)
 ```
 
-Fertige ZIPs liegen auch bei den Releases (gleicher Inhalt). Aufbau des ZIPs:
+Ready-made ZIPs are also attached to the releases (same content). Layout of the ZIP:
 
 ```
 infra-diagrams-skill.zip
 └── infra-diagrams/
-    ├── SKILL.md                   Ablauf für den Agenten
-    ├── infra-diagrams.mjs         Engine + Werkzeuge in einer Datei: check, render, stencil, init, status
-    ├── infra-diagrams-data.json   Komponenten, Designs, tokens.json, brands.json, Bilder der Demo-Marke
-    ├── README.md, katalog.md, beispiele.md, LESSONS.md, designs.md, stencils.md,
-    │   logo-nutzung.md, komponenten-bauen.md, cowork.md   (Referenz für das Schreiben von Szenen)
-    └── LICENSE, NOTICE            Lizenz und Hinweise (auch in cowork-diagnose-skill.zip)
+    ├── SKILL.md                   workflow for the agent
+    ├── infra-diagrams.mjs         engine + tools in one file: check, render, stencil, init, status
+    ├── infra-diagrams-data.json   components, designs, tokens.json, brands.json, images of the demo brand
+    ├── README.md, catalog.md, examples.md, LESSONS.md, designs.md, stencils.md,
+    │   logo-usage.md, building-components.md, cowork.md   (reference for writing scenes)
+    └── LICENSE, NOTICE            licence and notices (also in cowork-diagnose-skill.zip)
 ```
 
-Die Skill findet ihre Engine immer neben `SKILL.md` (`infra-diagrams.mjs` liest das Datenpaket aus demselben
-Ordner); sie braucht keinen Checkout dieses Repositorys und schreibt nie in den Skill-Ordner (Ausgabe nach
-`./out` oder `--out`). Probe nach der Installation: `node <skill-ordner>/infra-diagrams.mjs check`.
+The skill always finds its engine next to `SKILL.md` (`infra-diagrams.mjs` reads the data bundle from the same
+folder); it needs no checkout of this repository and never writes into the skill folder (output to `./out` or
+`--out`). Check after installing: `node <skill-folder>/infra-diagrams.mjs check`.
 
 ### a) Claude Code
 
 ```sh
-node tools/pack-skill.mjs --install ~/.claude/skills              # für alle Projekte: ~/.claude/skills/infra-diagrams/
-node tools/pack-skill.mjs --install <projekt>/.claude/skills      # nur für ein Projekt (kann mit eingecheckt werden)
+node tools/pack-skill.mjs --install ~/.claude/skills              # for all projects: ~/.claude/skills/infra-diagrams/
+node tools/pack-skill.mjs --install <project>/.claude/skills      # for one project only (can be committed with it)
 ```
 
-Oder das Release-ZIP dorthin entpacken (es enthält den Ordner `infra-diagrams/`). Claude Code findet die Skill
-selbst; einfach fragen: „Zeichne mir ein Blockschaltbild: FortiGate-HA am Internet, drei Hosts, SAN, Backup.“
+Or unpack the release ZIP there (it contains the folder `infra-diagrams/`). Claude Code finds the skill by itself;
+just ask: "Draw me a block diagram: FortiGate HA on the internet, three hosts, SAN, backup."
 
 ### b) claude.ai
 
-`infra-diagrams-skill.zip` in den Einstellungen unter den Funktionen (Skills) hochladen; Code-Ausführung muss
-aktiviert sein. Die Skill rendert in der Sandbox und gibt SVG (und PNG, wenn dort ein Renderer verfügbar ist)
-zurück; was die Umgebung kann, zeigt `infra-diagrams.mjs check`.
+Upload `infra-diagrams-skill.zip` in the settings under capabilities (skills); code execution must be enabled. The
+skill renders in the sandbox and returns SVG (and PNG if a renderer is available there); `infra-diagrams.mjs check`
+shows what the environment can do.
 
-### c) GitHub Copilot (VS Code Agent-Modus, Copilot CLI, Cloud-Agent)
+### c) GitHub Copilot (VS Code agent mode, Copilot CLI, cloud agent)
 
-Den Skill-Ordner in ein Repository legen, damit alle Copilot-Agenten dort ihn finden, oder persönlich ablegen:
+Put the skill folder into a repository so that every Copilot agent there finds it, or store it personally:
 
 ```sh
-node tools/pack-skill.mjs --install <dein-repo>/.github/skills   # -> .github/skills/infra-diagrams/ (einchecken)
-node tools/pack-skill.mjs --install ~/.copilot/skills            # persönlich, für alle Repositorys
+node tools/pack-skill.mjs --install <your-repo>/.github/skills   # -> .github/skills/infra-diagrams/ (commit it)
+node tools/pack-skill.mjs --install ~/.copilot/skills            # personal, for all repositories
 ```
 
-Der Cloud-Agent braucht Node.js ≥ 18 in seiner Umgebung (auf GitHub-Runnern vorhanden).
+The cloud agent needs Node.js ≥ 18 in its environment (available on GitHub runners).
 
 ### d) Microsoft 365 Copilot Cowork
 
-1. ZIP entpacken und den Inhalt von `infra-diagrams/` in OneDrive nach `/Documents/Cowork/skills/infra-diagrams/` kopieren,
-   `cowork-diagnose/` nach `/Documents/Cowork/skills/cowork-diagnose/`.
-2. **Erster Test:** in Cowork einen Visio-Stencil (`.vssx`) anhängen und „Cowork-Diagnose ausführen“ sagen. Der
-   Bericht zeigt Node-Version, Schreibrechte, Binärzugriff, PNG-Weg und Persistenz der Sandbox.
-3. Zwei SharePoint-Ordner anlegen: **A – Stencils** (nur lesen, die Original-Stencils der Hersteller, am besten
-   einzeln als `.vssx`) und **B – Arbeitsbereich** (lesen und schreiben, anfangs leer).
-4. Im ersten Prompt beide Ordner nennen. Die Skill richtet B selbst ein (`init`: `infra-diagrams.json`, `library/`,
-   `stencils/stencil-index.json`, `brands.local.json`, `scenes/`, `out/`, `README.md`), danach nutzt und ergänzt
-   sie B bei jedem Aufruf; in A schreibt sie nie.
+1. Unpack the ZIP and copy the contents of `infra-diagrams/` in OneDrive to `/Documents/Cowork/skills/infra-diagrams/`,
+   and `cowork-diagnose/` to `/Documents/Cowork/skills/cowork-diagnose/`.
+2. **First test:** attach a Visio stencil (`.vssx`) in Cowork and say "run the Cowork diagnosis". The report shows
+   the Node version, write access, binary access, the PNG route and the persistence of the sandbox.
+3. Create two SharePoint folders: **A – stencils** (read-only, the vendors' original stencils, ideally one `.vssx`
+   per file) and **B – workspace** (read and write, empty at first).
+4. Name both folders in the first prompt. The skill sets up B itself (`init`: `infra-diagrams.json`, `library/`,
+   `stencils/stencil-index.json`, `brands.local.json`, `scenes/`, `out/`, `README.md`), then uses and extends B on
+   every call; it never writes to A.
 
-Ablauf, Grenzen (20 Dateien, 5 MB je Datei; das Paket hat 13 Zusatzdateien unter 1 MB) und Fehlerbilder:
+Workflow, limits (20 files, 5 MB per file; the package has 13 extra files under 1 MB) and failure patterns:
 [docs/cowork.md](docs/cowork.md).
 
-## Prompt-Beispiele
+## Prompt examples
 
-Jeder Ordner in [examples/](examples/) hat den Prompt (`prompt.md`), die erzeugte Szene und das Bild.
+Every folder in [examples/](examples/) has the prompt (`prompt.md`), the generated scene and the picture.
 
-> Zeichne mir die Zielarchitektur für die Beispiel GmbH: Hauptstandort mit 3-Node-Proxmox-Cluster (HCI mit Ceph),
-> FortiGate als Gateway, drei Client-Segmente. Backup erst auf Disk, dann Tape, offsite und als S3-Kopie.
-> Dazu eine DR-Site, air-gapped, nur über Site-to-Site-VPN. Nummerierte Backup-Wege und eine Legende bitte.
+> Draw the target architecture for Example Ltd: a main site with a 3-node Proxmox cluster (HCI with Ceph), a
+> FortiGate as the gateway, three client segments. Backups go to disk first, then to tape, offsite and as an S3 copy.
+> Add a DR site, air-gapped, only reachable through a site-to-site VPN. Please number the backup paths and add a legend.
 > — [01, iso](examples/01-proxmox-dr-site/)
 
-> Mach mir dieselbe Umgebung als flaches Blockdiagramm für die Doku: HA-Firewall-Paar am Internet, LAN zum Cluster
-> mit drei Servern, SAN zu den Knoten und zum Backup-Server, Offsite-Kopie nach S3, Out-of-Band-Management.
-> — [03, 2d](examples/03-blockdiagramm-2d/)
+> Draw the same environment as a flat block diagram for the documentation: an HA firewall pair on the internet, LAN
+> to the cluster with three servers, SAN to the nodes and to the backup server, an offsite copy to S3, out-of-band
+> management.
+> — [03, 2d](examples/03-block-diagram-2d/)
 
-> Zeichne die Rack-Belegung: Rack A1 mit 42 HE, zwei Patchfeldern, zwei Core-Switches, Firewall in HE 35, drei
-> Server à 2 HE ab HE 24, Backup-Storage und zwei USVs. Daneben Rack B1 mit 24 HE, die USV steht auf Warnung.
-> — [04, rack](examples/04-rack-ansicht/)
+> Draw the rack layout: rack A1 with 42U, two patch panels, two core switches, the firewall in U35, three 2U servers
+> from U24 upwards, backup storage and two UPS units. Next to it rack B1 with 24U; its UPS is in warning state.
+> — [04, rack](examples/04-rack-view/)
 
-> Ich brauche ein Bild vom Standortnetz über drei Etagen, die Etagen hängen über eine Steigtrasse am Core.
-> — [02, iso + Ebenen](examples/02-stockwerke/)
+> I need a picture of the site network across three floors; the floors connect to the core through a riser.
+> — [02, iso + levels](examples/02-floors/)
 
-> Unsere Hausfarbe ist Grün statt Cyan. Zeichne Backup und Cloud-Replikation in unserer Palette.
-> — [07, Firmenpalette](examples/07-firmenpalette/)
+> Our corporate colour is green instead of cyan. Draw backup and cloud replication in our palette.
+> — [07, company palette](examples/07-company-palette/)
 
-| Beispiel | Ansicht |
+| Example | View |
 |---|---|
-| [01 Proxmox-Cluster mit DR-Site](examples/01-proxmox-dr-site/) | iso |
-| [02 Gebäude mit Stockwerken](examples/02-stockwerke/) | iso + Ebenen |
-| [03 Blockschaltbild](examples/03-blockdiagramm-2d/) | 2d |
-| [04 Rack-Belegung](examples/04-rack-ansicht/) | rack |
-| [05 Logos intern vs. extern](examples/05-logos-intern-extern/) | iso, fiktive Demo-Marke |
-| [06 Design „klassisch“](examples/06-design-klassisch/) | 2d |
-| [07 Firmenpalette](examples/07-firmenpalette/) | iso |
-| [08 Bonds und Verbindungstypen](examples/08-bonds-verbindungstypen/) | 2d |
-| [09 Gerätefronten aus Visio-Stencils](examples/09-stencils/) | 2d, iso, rack (nur mit eigenen oder lizenzierten Stencils, kein Bild) |
-| [10 Metro-Storage-Cluster](examples/10-metro-storage-cluster/) | iso, 2d, rack |
-| [11 Glow auf Wunsch](examples/11-glow-auf-wunsch/) | iso, 2d, rack |
+| [01 Proxmox cluster with DR site](examples/01-proxmox-dr-site/) | iso |
+| [02 Building with floors](examples/02-floors/) | iso + levels |
+| [03 Block diagram](examples/03-block-diagram-2d/) | 2d |
+| [04 Rack layout](examples/04-rack-view/) | rack |
+| [05 Logos internal vs. external](examples/05-logos-internal-external/) | iso, fictitious demo brand |
+| [06 Classic design](examples/06-design-classic/) | 2d |
+| [07 Company palette](examples/07-company-palette/) | iso |
+| [08 Bonds and link types](examples/08-bonds-link-types/) | 2d |
+| [09 Device fronts from Visio stencils](examples/09-stencils/) | 2d, iso, rack (only with your own or licensed stencils, no picture) |
+| [10 Metro storage cluster](examples/10-metro-storage-cluster/) | iso, 2d, rack |
+| [11 Glow on request](examples/11-glow-on-request/) | iso, 2d, rack |
 
-Alle Bilder neu erzeugen (braucht Chrome oder Edge): `node tools/examples.mjs`.
+Regenerate all pictures (needs Chrome or Edge): `node tools/examples.mjs`.
 
-## Designs und Firmenpalette
+## Designs and company palette
 
-`"design": "klassisch"` schaltet eine Szene vom Standard-Look `hypermodern` auf einen schlichten Stil um, ohne
-Knoten oder Koordinaten zu ändern. Die Hausfarbe kommt mit drei Farbrollen:
+`"design": "klassisch"` (the classic design) switches a scene from the default look `hypermodern` to a plain style
+without changing nodes or coordinates. The corporate colour comes with three colour roles:
 
 ```json
 { "colors": { "accent": "#2BD9A8", "accentStrong": "#0F6B57", "accentSoft": "#8AF0D2" }, "nodes": [ … ] }
 ```
 
-Strahlen, Badges, Schilder und Kanten folgen automatisch. Verbindungstypen (`lan`, `wan`, `san`, `backup`,
-`replication` … oder eigene unter `"links"`) und Komponenten-Werte pro Szene (`"components"`):
-[docs/designs.md](docs/designs.md).
+Beams, badges, tags and edges follow automatically. Link types (`lan`, `wan`, `san`, `backup`, `replication` … or
+your own under `"links"`) and component values per scene (`"components"`): [docs/designs.md](docs/designs.md).
 
-## Logos und Marken
+## Logos and brands
 
-Alle Komponenten und Rack-Geräte sind **herstellerneutral**: ein `server-2u` ist ein generischer Server, eine
-`firewall` eine generische Firewall. Eine Marke erscheint nur, wo eine Szene sie ausdrücklich setzt (iso über
-`"components"` oder `faces` am Knoten, Rack mit `"brand"` am Eintrag, 2D mit `"brand"` + `"asset"`).
+All components and rack devices are **vendor-neutral**: a `server-2u` is a generic server, a `firewall` a generic
+firewall. A brand only appears where a scene sets it explicitly (iso via `"components"` or `faces` on the node, rack
+with `"brand"` on the entry, 2D with `"brand"` + `"asset"`).
 
-`brands.json` enthält nur Namen und Kategorien von Herstellern, **keine Logos und keine Gerätebilder**. Ohne Bild
-zeichnet die Engine den Namen als Text und eine neutrale Gerätefront, intern wie extern. Die einzige Marke mit
-Bildern ist die frei erfundene Demo-Marke „Beispiel Networks“ (eigene Zeichnung, `tools/gen/beispiel-networks.mjs`),
-damit Beispiel 05 die Funktion zeigen kann.
+`brands.json` only contains names and categories of vendors, **no logos and no device images**. Without an image
+the engine draws the name as text and a neutral device front, internally and externally. The only brand with images
+is the fictitious demo brand "Example Networks" (own drawing, `tools/gen/example-networks.mjs`), so that example 05
+can show the feature.
 
-Eigene Logos und Gerätebilder bringt jede Nutzerin und jeder Nutzer selbst mit, lokal und nicht versioniert:
+Every user brings their own logos and device images, locally and untracked:
 
 ```sh
-cp brands.local.example.json brands.local.json   # Freigaben ("extern": true), eigene Bilder unter "assets"
-mkdir -p assets/local                            # Bilddateien hierhin (steht in .gitignore)
+cp brands.local.example.json brands.local.json   # clearances ("extern": true), your own images under "assets"
+mkdir -p assets/local                            # image files go here (listed in .gitignore)
 ```
 
-`--audience intern` zeigt alle hinterlegten Bilder, `extern` (Standard) nur die freigegebener Marken. Wie man eine
-Marke prüft und einträgt: [docs/logo-nutzung.md](docs/logo-nutzung.md). Wo Dokumentation und Beispiele von
-Herstellerlogos oder -fotos sprechen, sind solche lokal ergänzten Dateien gemeint.
+`--audience intern` shows every registered image, `extern` (default) only those of cleared brands. How to check and
+register a brand: [docs/logo-usage.md](docs/logo-usage.md). Where the documentation and the examples talk about
+vendor logos or photos, they mean such locally added files.
 
-## Gerätefronten aus Visio-Stencils
+## Device fronts from Visio stencils
 
-`node tools/stencil.mjs search|extract …` holt bei Bedarf genau die Gerätefront aus einem Visio-Stencil, wandelt
-sie ohne Windows und Visio in SVG um und legt sie in einer Asset-Library ab; Szenen verweisen mit
-`"asset": "lib:<hersteller>/<slug>"` darauf ([docs/stencils.md](docs/stencils.md)).
+`node tools/stencil.mjs search|extract …` fetches exactly the device front you need from a Visio stencil, converts
+it to SVG without Windows and Visio and stores it in an asset library; scenes refer to it with
+`"asset": "lib:<vendor>/<slug>"` ([docs/stencils.md](docs/stencils.md)).
 
-> **Lizenz selbst prüfen:** Hersteller-Stencils unterliegen eigenen Lizenzen, die Weitergabe, Veränderung und
-> öffentliche Nutzung häufig untersagen. Vor dem Umwandeln die Lizenz der eigenen Stencils prüfen; umwandeln nur,
-> wenn die Lizenz Umwandlung und Kopie erlaubt. Stencils,
-> Asset-Library (`asset-library/`, ignoriert) und daraus erzeugte Bilder **nie committen** und nie veröffentlichen.
+> **Check the licence yourself:** vendor stencils come with their own licences, which often forbid redistribution,
+> modification and public use. Check the licence of your stencils before converting; convert only if the licence
+> allows conversion and copying. **Never commit** or publish stencils, the asset library (`asset-library/`,
+> ignored) or images made from them.
 
-## Projektstruktur
+## Project structure
 
 ```
-engine/            Engine: iso.mjs (Projektion, Primitive), scene.mjs (Szene -> SVG), flat.mjs (2D), rack.mjs,
-                   levels.mjs (Ebenen), fronts.mjs (Gerätefronten), library.mjs + emf.mjs (Stencil-Bilder),
-                   shot.mjs (PNG), render.mjs (CLI), workspace.mjs (Arbeitsbereich für Agenten)
-components/        freigegebene Komponenten (JSON), demos/ je eine Demo-Szene
-designs/           Designs (hypermodern, klassisch)
-tokens.json        Farben, Farbrollen, Schrift, Einheit
-brands.json        Markenregister (Namen, Kategorien; keine Herstellerbilder)
-assets/            nur die Bilder der Demo-Marke; eigene Bilder nach assets/local/ (ignoriert)
-skills/            infra-diagrams/SKILL.md (Quelle der Skill), cowork-diagnose/ (Laufzeit-Test für Cowork)
+engine/            engine: iso.mjs (projection, primitives), scene.mjs (scene -> SVG), flat.mjs (2D), rack.mjs,
+                   levels.mjs (levels), fronts.mjs (device fronts), library.mjs + emf.mjs (stencil images),
+                   shot.mjs (PNG), render.mjs (CLI), workspace.mjs (workspace for agents)
+components/        approved components (JSON), demos/ one demo scene each
+designs/           designs (hypermodern, klassisch = classic)
+tokens.json        colours, colour roles, font, unit
+brands.json        brand register (names, categories; no vendor images)
+assets/            only the images of the demo brand; your own images go to assets/local/ (ignored)
+skills/            infra-diagrams/SKILL.md (source of the skill), cowork-diagnose/ (runtime test for Cowork)
 tools/             build-skill.mjs, pack-skill.mjs, examples.mjs, catalog.mjs, snapshot.mjs, review.mjs,
-                   promote.mjs, gallery.mjs, audience.mjs, stencil.mjs, check-public.mjs, gen/ …
-examples/          Prompts, Szenen und Bilder
-scenes/            Beispielszenen je Ansicht, gen/ Generatoren
-docs/              Dokumentation (deutsch)
+                   promote.mjs, gallery.mjs, audience.mjs, stencil.mjs, workspace.mjs, check-public.mjs, gen/ …
+examples/          prompts, scenes and pictures
+scenes/            sample scenes per view, gen/ generators
+docs/              documentation
 ```
 
-## Entwicklung
+## Development
 
-- **Neue Komponente oder Änderung nur über das A/B-Review:** Kandidaten nach `staging/<name>/A.json`, `B.json` und
-  `demo.json`, `node tools/review.mjs <name>` erzeugt `review/round-NN.png` mit beiden Varianten nebeneinander,
-  die Wahl übernimmt `node tools/promote.mjs <name> <A|B>` nach `components/` (Eintrag in `CHANGELOG.md`).
-  Details: [docs/komponenten-bauen.md](docs/komponenten-bauen.md).
-- **Regressionsvergleich** vor und nach jeder Engine-Änderung:
+- **New components or changes only through the A/B review:** candidates go to `staging/<name>/A.json`, `B.json` and
+  `demo.json`, `node tools/review.mjs <name>` creates `review/round-NN.png` with both variants side by side, and
+  `node tools/promote.mjs <name> <A|B>` moves the chosen one to `components/` (entry in `CHANGELOG.md`).
+  Details: [docs/building-components.md](docs/building-components.md).
+- **Regression comparison** before and after every engine change:
   ```sh
-  node tools/snapshot.mjs ../vorher
-  # … Änderung …
-  node tools/snapshot.mjs ../nachher && diff -rq ../vorher ../nachher
+  node tools/snapshot.mjs ../before
+  # … change …
+  node tools/snapshot.mjs ../after && diff -rq ../before ../after
   ```
-- **Skill-Paket** prüfen: `node tools/build-skill.mjs --verify` (SVGs aus dem Paket byte-identisch zur Engine).
-- **Bilder und Katalog** neu erzeugen: `node tools/examples.mjs`, `node tools/catalog.mjs --renders`.
-- **Vor jedem Commit:** `node tools/check-public.mjs` (unter `assets/` nur eigene Zeichnungen, `brands.json` ohne
-  Herstellerbilder, Beispiel-Bilder passen zu frischen Renders ihrer Szenen). Läuft auch in CI
-  (`.github/workflows/check.yml`) und als pre-commit-Hook (Befehl im Kopf des Skripts).
-- Regeln aus dem Feedback, die für jede Szene und Komponente gelten: [LESSONS.md](LESSONS.md).
+- **Check the skill package:** `node tools/build-skill.mjs --verify` (SVGs from the package byte-identical to the
+  engine).
+- **Regenerate pictures and catalogue:** `node tools/examples.mjs`, `node tools/catalog.mjs --renders`.
+- **Before every commit:** `node tools/check-public.mjs` (only own drawings under `assets/`, `brands.json` without
+  vendor images, example pictures match fresh renders of their scenes). Also runs in CI
+  (`.github/workflows/check.yml`) and as a pre-commit hook (command in the script header).
+- Rules from feedback that apply to every scene and component: [LESSONS.md](LESSONS.md).
 
-## Szenenformat
+## Scene format
 
-Eine minimale Iso-Szene:
+A minimal iso scene:
 
 ```json
 { "nodes": [
@@ -293,69 +399,66 @@ Eine minimale Iso-Szene:
 ] }
 ```
 
-- Bausteine mit `"use": "<komponente>"` (Katalog: [docs/katalog.md](docs/katalog.md)), Primitive mit `"kind"`.
-- Ebenen/Stockwerke: `{ "use": "level", "id": "og1", "z": 8, "size": [16, 8], "title": "1. OG" }` sind Decken,
-  Inhalte stehen mit `"on": "og1"` darauf (z lokal). `{ "use": "level", "riser": { "at": [x, y], "from": "eg", "to": "og2" } }`
-  ist eine Steigtrasse; Strahlenpunkte `[x, y, "eg"]` nehmen die Höhe einer Ebene.
-- Marken auf Flächen mit `"brand": "<id>"` aus `brands.json` (intern Bild, extern Text, solange nicht freigegeben).
-- `"legend": true` füllt die Legende automatisch; höchstens ein Glow pro Bild.
+- Building blocks with `"use": "<component>"` (catalogue: [docs/catalog.md](docs/catalog.md)), primitives with `"kind"`.
+- Levels/floors: `{ "use": "level", "id": "og1", "z": 8, "size": [16, 8], "title": "1. OG" }` are floor slabs;
+  content stands on them with `"on": "og1"` (local z). `{ "use": "level", "riser": { "at": [x, y], "from": "eg", "to": "og2" } }`
+  is a riser; beam points `[x, y, "eg"]` take the height of a level.
+- Brands on faces with `"brand": "<id>"` from `brands.json` (image internally, text externally as long as the brand
+  is not cleared).
+- `"legend": true` fills the legend automatically; glow only on request.
 
-### Rack-Ansicht
+### Rack view
 
-Szene mit `"view": "rack"` statt `nodes`, gerendert wie jede Szene mit `node engine/render.mjs <scene.json> [--audience intern|extern]` (Renderer: `engine/rack.mjs`).
+Scene with `"view": "rack"` instead of `nodes`, rendered like any scene with `node engine/render.mjs <scene.json> [--audience intern|extern]` (renderer: `engine/rack.mjs`).
 
 ```json
 { "view": "rack", "racks": [
   { "title": "Rack A1", "units": 42, "fill": "blank", "items": [
-    { "u": 40, "use": "patch-24", "label": "Patchfeld A" },
+    { "u": 40, "use": "patch-24", "label": "Patch panel A" },
     { "u": 38, "use": "switch-48", "label": "Core-SW-01", "sub": "48 × 1G · 4 × SFP+", "sfp": 4 },
     { "u": 10, "use": "server-2u", "label": "PVE-01", "sub": "Proxmox VE", "status": "active" } ] } ] }
 ```
 
-- `u` = unterste belegte HE (1 = unten), `height` überschreibt die Bauhöhe. Überlappung oder Überstand bricht mit Fehler ab.
-- Geräte: `patch-24`, `patch-48`, `switch-24`, `switch-48`, `server-1u`, `server-2u`, `storage-2u`, `storage-4u`, `firewall-1u`, `ups-2u`, `ups-3u`, `blank-1u`, `blank-2u`, `cable-1u`, dazu die Basisgeräte `switch-1u`, `switch-2u`, `backup-server`, `tape-library` (Fronten aus `engine/fronts.mjs`, gleich in Iso, Rack und 2D). Optionen je Gerät: `ports`, `sfp`, `bays: [rows, cols]`, `brand` (ohne = neutral), `status` (active/passive/warn/error).
-- Alle Geräte sind ohne `brand` herstellerneutral (gezeichnete Front, kein Name). Mit `"brand": "<id>"` zeigt ein Gerät das Frontbild seiner Rolle aus `brands.json` bzw. `brands.local.json` (z. B. `front-2u`, eigene Datei unter `assets/local/` oder `lib:`-Bild), sofern hinterlegt und für das Publikum erlaubt; sonst die gezeichnete Front mit Herstellername bzw. Logo als Plakette.
-- Leere HE: `"fill": "blank"` (Blindplatten, Standard) oder `"empty"` (Schienen sichtbar). Mehrere Racks stehen nebeneinander.
-- Darstellung (`style` flat/iso, `labels` side/plate, `uh`, …) kommt aus der freigegebenen Komponente `rack`, in der Szene änderbar mit `"rackStyle": { ... }`. Glow nur auf Wunsch: `"glow": "gold"` an einem Rack (Licht am Boden) oder Eintrag (hinter dem Gerät), `"rackStyle": { "glow": "cyan" }` unter allen Racks.
+- `u` = lowest occupied unit (1 = bottom), `height` overrides the device height. Overlaps or overhangs stop with an error.
+- Devices: `patch-24`, `patch-48`, `switch-24`, `switch-48`, `server-1u`, `server-2u`, `storage-2u`, `storage-4u`, `firewall-1u`, `ups-2u`, `ups-3u`, `blank-1u`, `blank-2u`, `cable-1u`, plus the base devices `switch-1u`, `switch-2u`, `backup-server`, `tape-library` (fronts from `engine/fronts.mjs`, the same in iso, rack and 2D). Options per device: `ports`, `sfp`, `bays: [rows, cols]`, `brand` (none = neutral), `status` (active/passive/warn/error).
+- Without `brand` every device is vendor-neutral (drawn front, no name). With `"brand": "<id>"` a device shows the front image of its role from `brands.json` or `brands.local.json` (e.g. `front-2u`, your own file under `assets/local/` or a `lib:` image) if one is registered and allowed for the audience; otherwise the drawn front with the vendor name, or the logo as a plate.
+- Empty units: `"fill": "blank"` (blanking panels, default) or `"empty"` (rails visible). Several racks stand side by side.
+- Appearance (`style` flat/iso, `labels` side/plate, `uh`, …) comes from the approved component `rack`, changeable in the scene with `"rackStyle": { ... }`. Glow only on request: `"glow": "gold"` on a rack (light on the floor) or an entry (behind the device), `"rackStyle": { "glow": "cyan" }` under all racks.
 
-### 2D-Diagramm (`"view": "2d"`, `engine/flat.mjs`)
+### 2D diagram (`"view": "2d"`, `engine/flat.mjs`)
 
-**Anordnung nach Schichten:** oben Außenwelt (Internet/WAN), darunter Netzwerk, dann Server, unten Storage; Backup auf Storage-Höhe daneben. Mehrere Standorte als Spalten mit denselben Schichten (Regel in [LESSONS.md](LESSONS.md), Beispiele 03, 08, 10).
+**Layout by layers:** outside world at the top (internet/WAN), below it the network, then servers, storage at the bottom; backup next to it at storage level. Several sites as columns with the same layers (rule in [LESSONS.md](LESSONS.md), examples 03, 08, 10).
 
-Flaches Blockschaltbild statt Iso, gleiche Tokens, Schrift, Marken und Legende. `node engine/render.mjs <scene.json> [--audience intern|extern]` erkennt die Ansicht selbst. Koordinaten in Rastereinheiten (`"unit"`, Standard 20 px); eine Koordinate darf eine vorher gelistete Element-ID sein (`"at": [22, "pve2"]` = auf Höhe der Mitte von pve2).
+A flat block diagram instead of iso, with the same tokens, font, brands and legend. `node engine/render.mjs <scene.json> [--audience intern|extern]` detects the view itself. Coordinates in grid units (`"unit"`, default 20 px); a coordinate may be the id of an element listed earlier (`"at": [22, "pve2"]` = at the height of the centre of pve2).
 
 ```json
-{ "view": "2d", "unit": 20, "legend": { "at": [34, 18] }, "links": { "repl": { "color": "#F04A4A", "dash": [3, 4], "legend": "Replikation" } },
+{ "view": "2d", "unit": 20, "legend": { "at": [34, 18] }, "links": { "repl": { "color": "#F04A4A", "dash": [3, 4], "legend": "Replication" } },
   "nodes": [
-    { "kind": "group", "id": "pve", "at": [29, 7], "size": [17], "title": "Proxmox-Cluster", "sub": "3 Knoten", "color": "$proxmoxOrange", "glow": "orange",
+    { "kind": "group", "id": "pve", "at": [29, 7], "size": [17], "title": "Proxmox cluster", "sub": "3 nodes", "color": "$proxmoxOrange", "glow": "orange",
       "devices": [ { "id": "pve1", "brand": "dell", "asset": "front-2u", "label": "pve-01", "sub": "R760" } ] },
     { "kind": "device", "id": "nas", "at": [2, 20], "w": 10, "look": "storage", "u": 2, "text": "NAS", "label": "nas-01" },
     { "kind": "hub", "id": "lan", "at": [22, "pve1"], "r": 2.6, "title": "LAN", "color": "$cyan" },
     { "kind": "cloud", "id": "inet", "at": [8, 4], "size": 9, "title": "INTERNET" },
-    { "kind": "text", "at": [2, 1], "text": "Titel", "size": 20 },
+    { "kind": "text", "at": [2, 1], "text": "Title", "size": 20 },
     { "from": "lan", "to": "pve1", "type": "lan", "label": "10G" },
     { "from": "nas:top:0.3", "to": "pve:bottom", "via": [[5, 18]], "type": "repl", "arrow": "both" }
   ] }
 ```
 
-- `group`: Container, Höhe ergibt sich aus den gestapelten `devices` (oder `size: [w, h]`)
-- `device`: ohne Marke neutral mit `look` (server/storage/switch oder ein Gerätetyp wie `backup-server`); mit `brand` + `asset` (`front-1u`, `front-2u`, `front`) das selbst hinterlegte Frontbild der Rolle, ohne Bild oder Freigabe eine neutrale Front mit Markenname. Höhe aus dem Bildformat, sonst `u` (Höheneinheiten) oder `h`
-- Verbindung: `from`/`to` = `"id"`, `"id:seite"`, `"id:seite:0.3"` (Anteil entlang der Seite) oder `[x, y]`; `via` = Eckpunkte; `type` (lan, san, oob, wan, backup oder eigene unter `"links"`), `arrow`: end/start/both/none, `mid` (Knick-Anteil), `label`. Ohne Seite wählt die Engine die zugewandte Seite und zieht gerade Linien, wenn sich die Elemente überlappen
-- Mehrere Leitungen pro Gerät: `"fromPort"` / `"toPort"` beschriften die Enden; jede Leitung an einer gemeinsamen Seite bekommt automatisch einen eigenen Anschluss mit Port-Markierung (abschaltbar mit `"spread": false`), siehe [docs/designs.md](docs/designs.md#mehrere-leitungen-pro-gerät-ports)
-- `legend`: Einträge aus den benutzten Verbindungstypen; `at` setzt sie ins Raster, sonst Ecke wie bei Iso
+- `group`: container; its height follows from the stacked `devices` (or `size: [w, h]`)
+- `device`: neutral without a brand, with `look` (server/storage/switch or a device type such as `backup-server`); with `brand` + `asset` (`front-1u`, `front-2u`, `front`) the front image of that role you added yourself; without an image or clearance a neutral front with the brand name. Height from the image format, otherwise `u` (height units) or `h`
+- Connection: `from`/`to` = `"id"`, `"id:side"`, `"id:side:0.3"` (share along the side) or `[x, y]`; `via` = corner points; `type` (lan, san, oob, wan, backup or your own under `"links"`), `arrow`: end/start/both/none, `mid` (share at which the line bends), `label`. Without a side the engine picks the facing side and draws straight lines where the elements overlap
+- Several lines per device: `"fromPort"` / `"toPort"` label the ends; every line on a shared side automatically gets its own connection point with a port marker (switch off with `"spread": false`), see [docs/designs.md](docs/designs.md#multiple-connections-per-device-ports)
+- `legend`: entries from the link types used; `at` places it on the grid, otherwise a corner as in iso
 
-## Lizenz
+## Licence
 
-Apache-2.0, siehe [LICENSE](LICENSE) und [NOTICE](NOTICE). Die Lizenz umfasst keine Rechte an Marken Dritter.
-
-## Marken und Bildrechte
-
-Dieses Projekt ist nicht mit den genannten Herstellern verbunden und wird von ihnen weder unterstützt noch gesponsert. Herstellernamen und Produktbezeichnungen (z. B. Dell, PowerEdge, Fortinet, FortiGate, Windows, macOS, Linux, Proxmox, Ceph, VMware, Veeam, Wasabi) werden ausschließlich zur sachlichen Bezeichnung der jeweiligen Produkte verwendet. Sie sind Marken oder eingetragene Marken ihrer jeweiligen Inhaber, u. a.: Dell Technologies, Dell und andere Marken sind Marken der Dell Inc. oder ihrer Tochtergesellschaften. Fortinet und FortiGate sind eingetragene Marken der Fortinet, Inc. Windows ist eine Marke der Microsoft-Unternehmensgruppe. macOS ist eine Marke der Apple Inc., eingetragen in den USA und anderen Ländern und Regionen. Linux® ist eine eingetragene Marke von Linus Torvalds in den USA und anderen Ländern. Proxmox® ist eine eingetragene Marke der Proxmox Server Solutions GmbH.
-
-Das Repository enthält keine Herstellerlogos, Produktfotos oder Hersteller-Stencils. Alle Gerätefronten und Beispielbilder sind eigene, generische Zeichnungen; die Marke „Beispiel Networks“ in den Beispielen ist frei erfunden. Die Lizenz dieses Projekts umfasst keine Rechte an Marken Dritter. Wer eigene Logos oder Herstellerbilder einbinden möchte, legt sie lokal in `assets/local/` und `brands.local.json` ab (nicht versioniert) und ist selbst dafür verantwortlich, die Nutzungsrechte und Markenrichtlinien des jeweiligen Herstellers einzuhalten (siehe docs/logo-nutzung.md). Hersteller-Stencils (z. B. von VisioCafe) unterliegen eigenen Lizenzen, die Weitergabe, Veränderung und öffentliche Nutzung häufig untersagen.
+Apache-2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). The licence grants no rights in third-party trademarks.
 
 ## Trademarks and image rights
 
 This project is not affiliated with, endorsed or sponsored by any of the vendors mentioned. Vendor and product names (e.g. Dell, PowerEdge, Fortinet, FortiGate, Windows, macOS, Linux, Proxmox, Ceph, VMware, Veeam, Wasabi) are used solely to identify the respective products and are trademarks or registered trademarks of their respective owners, including: Dell Technologies, Dell and other trademarks are trademarks of Dell Inc. or its subsidiaries. Fortinet and FortiGate are registered trademarks of Fortinet, Inc. Windows is a trademark of the Microsoft group of companies. macOS is a trademark of Apple Inc., registered in the U.S. and other countries and regions. Linux® is the registered trademark of Linus Torvalds in the U.S. and other countries. Proxmox® is a registered trademark of Proxmox Server Solutions GmbH.
 
-This repository contains no vendor logos, product photos or vendor stencils. All device fronts and example images are our own generic drawings; the brand "Beispiel Networks" used in the examples is fictitious. The project licence grants no rights in third-party trademarks. If you add your own logos or vendor images locally (`assets/local/`, `brands.local.json`, both git-ignored), you are responsible for complying with the respective vendor's licence terms and trademark guidelines (see docs/logo-nutzung.md). Vendor stencils (e.g. from VisioCafe) are subject to their own licences, which often prohibit redistribution, modification and public use.
+This repository contains no vendor logos, product photos or vendor stencils. All device fronts and example images are our own generic drawings; the brand "Example Networks" used in the examples is fictitious. The project licence grants no rights in third-party trademarks. If you add your own logos or vendor images locally (`assets/local/`, `brands.local.json`, both git-ignored), you are responsible for complying with the respective vendor's licence terms and trademark guidelines (see [docs/logo-usage.md](docs/logo-usage.md)). Vendor stencils (e.g. from VisioCafe) are subject to their own licences, which often prohibit redistribution, modification and public use.
+
+A German translation of this section is in [NOTICE](NOTICE).

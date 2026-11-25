@@ -1,12 +1,12 @@
-// node tools/gen/beispiel-networks.mjs [--out <ordner>]
+// node tools/gen/example-networks.mjs [--out <folder>]
 //
-// Zeichnet die frei erfundene Demo-Marke "Beispiel Networks" (Beispiel 05: Logos intern/extern), damit die
-// Logo-Funktion ohne Rechte Dritter gezeigt werden kann. Eigene Zeichnung, Lizenz wie das Projekt. Deterministisch.
-//   assets/beispiel-networks-logo.svg            Bildmarke + Schriftzug (Rolle "mark")
-//   assets/beispiel-networks-firewall-front.svg  Front einer kleinen Firewall (Rolle "front", 673 × 91)
-//   assets/beispiel-networks-server-2u-front.svg Front eines 2-HE-Servers (Rolle "front-2u", 534 × 96)
-// Eingetragen in brands.json unter "beispiel-networks"; tools/check-public.mjs prüft, dass die Dateien im
-// Repository genau dieser Ausgabe entsprechen.
+// Draws the fictitious demo brand "Example Networks" (example 05: logos internal/external), so the logo feature can
+// be shown without third-party rights. Own drawing, same licence as the project. Deterministic.
+//   assets/example-networks-logo.svg            mark + wordmark (role "mark")
+//   assets/example-networks-firewall-front.svg  front of a small firewall (role "front", 673 × 91)
+//   assets/example-networks-server-2u-front.svg front of a 2U server (role "front-2u", 534 × 96)
+// Registered in brands.json as "example-networks"; tools/check-public.mjs checks that the files in the repository
+// match this output exactly.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -32,7 +32,7 @@ const FONT = `font-family="Segoe UI, Helvetica, Arial, sans-serif"`;
 
 const logo = svg(320, 100, [
   mark(4, 10, 80),
-  `<text x="100" y="54" ${FONT} font-size="40" font-weight="700" fill="${INK}">Beispiel</text>`,
+  `<text x="100" y="54" ${FONT} font-size="40" font-weight="700" fill="${INK}">Example</text>`,
   `<text x="102" y="84" ${FONT} font-size="21" font-weight="600" letter-spacing="5" fill="${TEAL_D}">NETWORKS</text>`,
 ].join('\n'));
 
@@ -46,7 +46,7 @@ const fw = svg(673, 91, [
   `<rect x="0.5" y="0.5" width="672" height="90" rx="6" fill="#2B3440" stroke="#111827"/>`,
   `<rect x="6" y="6" width="661" height="79" rx="4" fill="#323C49"/>`,
   mark(20, 20, 51),
-  `<text x="84" y="44" ${FONT} font-size="17" font-weight="700" fill="#E5E7EB">Beispiel</text>`,
+  `<text x="84" y="44" ${FONT} font-size="17" font-weight="700" fill="#E5E7EB">Example</text>`,
   `<text x="85" y="63" ${FONT} font-size="11" font-weight="600" letter-spacing="3" fill="${TEAL}">NETWORKS</text>`,
   ...[0, 1, 2, 3].map(k => `<circle cx="${210 + k * 22}" cy="46" r="5" fill="${k === 3 ? '#F2C94C' : '#3CC98A'}"/>`),
   ...[0, 1, 2, 3].map(k => rj45(330 + k * 52, 26, 44, 38, k < 3)),
@@ -69,12 +69,12 @@ const srv = svg(534, 96, [
   ...bays,
   `<rect x="232" y="14" width="70" height="67" rx="5" fill="#2B3440"/>`,
   mark(247, 22, 40),
-  `<text x="267" y="75" ${FONT} font-size="8" font-weight="600" letter-spacing="1.5" text-anchor="middle" fill="#E5E7EB">BN-R2</text>`,
+  `<text x="267" y="75" ${FONT} font-size="8" font-weight="600" letter-spacing="1.5" text-anchor="middle" fill="#E5E7EB">EN-R2</text>`,
   `<circle cx="521" cy="48" r="4.5" fill="#2B3440"/><circle cx="521" cy="48" r="2" fill="${TEAL}"/>`,
 ].join('\n'));
 
 fs.mkdirSync(OUT, { recursive: true });
-for (const [name, data] of [['beispiel-networks-logo.svg', logo], ['beispiel-networks-firewall-front.svg', fw], ['beispiel-networks-server-2u-front.svg', srv]]) {
+for (const [name, data] of [['example-networks-logo.svg', logo], ['example-networks-firewall-front.svg', fw], ['example-networks-server-2u-front.svg', srv]]) {
   fs.writeFileSync(path.join(OUT, name), data);
   console.log(`${path.relative(ROOT, path.join(OUT, name)).split(path.sep).join('/')} ${Buffer.byteLength(data)} B`);
 }

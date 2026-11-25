@@ -3,7 +3,7 @@
   "kind": "box",
   "version": 3,
   "approved": "2026-11-25",
-  "note": "Herstellerneutral: helle Front, Status-LEDs, 4+1 Ports; Marke nur über die Szene (leere Markenplätze)",
+  "note": "Vendor-neutral: light front, status LEDs, 4+1 ports; brand only via the scene (empty brand slots)",
   "params": {
     "size": [
       5.6,

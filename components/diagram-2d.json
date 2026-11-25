@@ -3,7 +3,7 @@
   "kind": "diagram-2d",
   "version": 2,
   "approved": "2026-11-24",
-  "note": "Eigene Anschlusspunkte, kleine Port-Quadrate an der Gerätekante mit Portnamen",
+  "note": "Own connection points, small port squares on the device edge with port names",
   "params": {
     "group": {
       "style": "card",

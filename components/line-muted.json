@@ -3,7 +3,7 @@
   "kind": "line",
   "version": 1,
   "approved": "2026-10-29",
-  "note": "Graublaue Linie mit Endpunkten, auch auf Weiß sichtbar",
+  "note": "Grey-blue line with end points, visible on white too",
   "params": {
     "stroke": "$textMuted",
     "width": 2.5,

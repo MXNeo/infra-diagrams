@@ -1,17 +1,19 @@
-# 01 · Proxmox-Cluster mit DR-Site (isometrisch)
+# 01 · Proxmox cluster with DR site (isometric)
 
-> Zeichne mir die Zielarchitektur für die Beispiel GmbH: Hauptstandort mit 3-Node-Proxmox-Cluster (HCI mit Ceph),
-> FortiGate als Gateway mit Mikrosegmentierung, drei Client-Segmente mit EDR (Windows, Linux, macOS).
-> Backup läuft zuerst auf eine Backup-Disk, dann auf Tape, offsite zum Dienstleister und als S3-Kopie zu Wasabi.
-> Logs von EDR und Firewall gehen ins SIEM des Dienstleisters (SIEM as a Service). Dazu eine DR-Site mit gleicher Infrastruktur,
-> air-gapped, nur über Site-to-Site-VPN zur Replikation erreichbar. Nummerierte Backup-Wege und eine Legende bitte.
+> Draw the target architecture for Example Ltd: a main site with a 3-node Proxmox cluster (HCI with Ceph),
+> a FortiGate as the gateway with micro-segmentation, and three client segments with EDR (Windows, Linux, macOS).
+> Backups go to a backup disk first, then to tape, offsite to the service provider and as an S3 copy to Wasabi.
+> Logs from the EDR and the firewall go to the provider's SIEM (SIEM as a service). Add a DR site with the same
+> infrastructure, air-gapped, reachable only through a site-to-site VPN for replication. Please number the backup
+> paths and add a legend.
 
-**Was es zeigt:** ein vollständiges, fiktives Kundenszenario (Beispiel GmbH) in voller Breite: Zonen, Plattform, Glow unter dem Hauptelement,
-nummerierte Badges, Strahlen mit Kreuzungsbrücke, VPN-Tunnel, Wolke, Schilder mit Status und die automatisch
-befüllte Legende. Server und Firewalls sind herstellerneutral; die Szene nennt die Marken selbst (`"components"`:
-Server von Dell, FortiGate). Ohne eigene Bilder erscheinen die Herstellernamen als Text auf neutralen Fronten. Wer
-Logos lokal hinterlegt (`brands.local.json` + `assets/local/`, siehe [docs/logo-nutzung.md](../../docs/logo-nutzung.md)),
-sieht sie mit `--audience intern` (`render.png`); extern bleibt es beim Text, solange die Marke nicht freigegeben
-ist (`render-extern.png`, nur wenn es sich von `render.png` unterscheidet).
+**What it shows:** a complete, fictitious customer scenario (Example Ltd) at full width: zones, a platform, a glow
+under the main element, numbered badges, beams with a crossing bridge, a VPN tunnel, a cloud, tags with status and
+the automatically filled legend. Servers and firewalls are vendor-neutral; the scene names the brands itself
+(`"components"`: Dell servers, FortiGate). Without your own images the vendor names appear as text on neutral
+fronts. If you add logos locally (`brands.local.json` + `assets/local/`, see
+[docs/logo-usage.md](../../docs/logo-usage.md)), you see them with `--audience intern` (`render.png`); the external
+picture keeps the text as long as the brand is not cleared (`render-extern.png`, only when it differs from
+`render.png`).
 
-Ansicht: iso · Rendern: `node engine/render.mjs examples/01-proxmox-dr-site/scene.json --audience intern`
+View: iso · Render: `node engine/render.mjs examples/01-proxmox-dr-site/scene.json --audience intern`

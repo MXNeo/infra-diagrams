@@ -3,15 +3,15 @@
   "legend": { "position": "top-left" },
   "components": {
     "firewall": { "faces": {
-      "top": { "brand": { "id": "beispiel-networks", "pad": 0.2 } },
-      "front": { "brand": { "id": "beispiel-networks" } } } },
+      "top": { "brand": { "id": "example-networks", "pad": 0.2 } },
+      "front": { "brand": { "id": "example-networks" } } } },
     "server-2u": { "faces": {
-      "top": { "brand": { "id": "beispiel-networks" } },
-      "front": { "brand": { "id": "beispiel-networks" } } } }
+      "top": { "brand": { "id": "example-networks" } },
+      "front": { "brand": { "id": "example-networks" } } } }
   },
   "nodes": [
     { "use": "zone", "poly": [[-1, -1], [21, -1], [21, 14.5], [-1, 14.5]], "fill": null, "stroke": "#ffffff", "width": 2.5,
-      "label": { "text": "Filiale Nord", "edge": 1, "at": 0.55, "offset": -1.0, "size": 1.0, "color": "#ffffff", "italic": true } },
+      "label": { "text": "Branch North", "edge": 1, "at": 0.55, "offset": -1.0, "size": 1.0, "color": "#ffffff", "italic": true } },
     { "use": "glow", "under": "fw", "tone": "cyan" },
 
     { "use": "firewall", "id": "fw", "at": [1, 9, 0] },
@@ -27,10 +27,10 @@
     { "use": "line", "path": [[11, 4], [8.6, 4]], "width": 2.5 },
 
     { "use": "cloud", "id": "inet", "at": [3.8, 21.2], "title": "INTERNET", "size": 2.8 },
-    { "use": "beam", "path": [[3.8, 13.2], [3.8, 19]], "label": { "text": "WAN", "at": 0.5 }, "legend": "Internet-Zugang" },
+    { "use": "beam", "path": [[3.8, 13.2], [3.8, 19]], "label": { "text": "WAN", "at": 0.5 }, "legend": "Internet access" },
 
-    { "use": "tag", "for": "fw", "title": "FW-NORD", "sub": "Beispiel Networks BN-40", "status": "active", "lift": 1.4 },
-    { "use": "tag", "for": "srv", "title": "SRV-01 / 02", "sub": "Beispiel Networks BN-R2", "status": "active", "lift": 3.0 },
+    { "use": "tag", "for": "fw", "title": "FW-NORTH", "sub": "Example Networks EN-40", "status": "active", "lift": 1.4 },
+    { "use": "tag", "for": "srv", "title": "SRV-01 / 02", "sub": "Example Networks EN-R2", "status": "active", "lift": 3.0 },
     { "use": "tag", "for": "pc1", "title": "PC-01", "status": "active", "lift": 1.0 },
     { "use": "tag", "for": "pc3", "title": "PC-03", "status": "passive", "lift": 1.0 }
   ]

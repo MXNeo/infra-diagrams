@@ -10,8 +10,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      # assets/ nur eigene Zeichnungen, brands.json ohne Herstellerbilder, Beispiel-Bilder passen zu ihren Szenen
-      # (Linux-Schriften weichen von den lokal erzeugten Bildern ab: Pixelgrenze großzügiger)
+      # assets/ only own drawings, brands.json without vendor images, example images match their scenes
+      # (Linux fonts differ from the locally rendered images: more generous pixel threshold)
       - run: node tools/check-public.mjs --pixel-threshold 0.15
-      # Skill-Paket bauen und gegen die Engine prüfen (byte-identische SVGs)
+      # build the skill package and check it against the engine (byte-identical SVGs)
       - run: node tools/build-skill.mjs --verify

@@ -6,6 +6,7 @@ import path from 'node:path';
 import { brandify, component, merge, frontStyle, glowOf, ROOT } from './scene.mjs';
 import { STATUS, DEVICES, PALETTE, kit, front } from './fronts.mjs';
 import { isLib, libItem } from './library.mjs';
+import { imageSize } from './iso.mjs';
 
 const f2 = v => +v.toFixed(2);
 
@@ -61,7 +62,9 @@ function place(rack, ctx, style, U, k, iso) {
     const dev = merge(base, item);
     if (lib) { dev.photo = ref; if (item.brand === undefined) dev.brand = lib.vendor; if ((!item.use || base.fit) && !item.height) dev.h = lib.u ?? base.h; }
     // base devices with "fit": the height follows the vendor image of their role (e.g. a 2 HE backup server)
-    else if (base.fit && dev.brand && !item.height) { const r = ctx.brands[dev.brand]?.assets?.[dev.photo]; if (isLib(r)) dev.h = libItem(r, ctx.library).u ?? dev.h; }
+    else if (base.fit && dev.brand && !item.height) { const r = ctx.brands[dev.brand]?.assets?.[dev.photo]; if (isLib(r)) dev.h = libItem(r, ctx.library).u ?? dev.h;
+      // own image (asset add): rack units from its aspect ratio, a 19" front is about 10.86 : 1 per unit
+      else if (r) { const [iw, ih] = imageSize(path.resolve(ROOT, r)); dev.h = Math.max(1, Math.round(10.86 * ih / iw)); } }
     if (item.height) dev.h = item.height;
     for (let u = dev.u; u < dev.u + dev.h; u++) {
       if (u < 1 || u > rack.units) throw new Error(`rack "${rack.title}": ${item.label ?? item.use} at HE ${dev.u} does not fit into ${rack.units} HE`);

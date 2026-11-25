@@ -14,7 +14,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const INFRA_DIAGRAMS_VERSION = '1.0.0';
+export const INFRA_DIAGRAMS_VERSION = '1.1.0';
 export const WS_FORMAT = 'infra-diagrams/workspace@1';
 export const WS_SCHEMA = 1;
 export const WS_CONFIG = 'infra-diagrams.json';
@@ -40,7 +40,7 @@ export function wsDefaultConfig(today) {
   return {
     format: WS_FORMAT,
     schema: WS_SCHEMA,
-    note: 'Arbeitsbereich von infra-diagrams (Diagramme aus Szenen, Gerätefronten aus Visio-Stencils). Werte dürfen angepasst werden; fehlende Schlüssel ergänzt "node infra-diagrams.mjs init", vorhandene bleiben. Siehe README.md.',
+    note: 'Workspace of infra-diagrams (diagrams from scenes, device fronts from Visio stencils or own images). Values may be changed; "node infra-diagrams.mjs init" adds missing keys and keeps existing ones. See README.md.',
     skill: INFRA_DIAGRAMS_VERSION,
     created: today,
     updated: today,
@@ -76,7 +76,7 @@ export function wsMigrate(config) {
   }
   while (from < WS_SCHEMA) {
     const m = MIGRATIONS[from];
-    if (!m) throw new Error(`${WS_CONFIG}: keine Migration von Schema ${from}`);
+    if (!m) throw new Error(`${WS_CONFIG}: no migration from schema ${from}`);
     c = m(c);
     steps.push(`${from}->${from + 1}`);
     from++;
@@ -108,18 +108,18 @@ export function wsOpen(dir) {
   const root = path.resolve(dir), found = wsConfigFile(root);
   const file = found?.file ?? path.join(root, WS_CONFIG), legacy = !!found?.legacy;
   if (!found) {
-    throw new Error(`Workspace nicht eingerichtet: ${file} fehlt. Zuerst "infra-diagrams.json" aus Ordner B holen; gibt es sie nicht: node infra-diagrams.mjs init --workspace ${JSON.stringify(dir)} --json und die Dateien aus "upload" hochladen.`);
+    throw new Error(`Workspace not set up: ${file} is missing. First fetch "infra-diagrams.json" from folder B; if it does not exist: node infra-diagrams.mjs init --workspace ${JSON.stringify(dir)} --json and upload the files under "upload".`);
   }
   let raw;
-  try { raw = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { throw new Error(`${file}: kein gültiges JSON (${e.message})`); }
-  if (raw.format && raw.format !== WS_FORMAT && raw.format !== WS_FORMAT_LEGACY) throw new Error(`${file}: unbekanntes Format ${raw.format} (erwartet ${WS_FORMAT})`);
-  if ((raw.schema ?? 0) > WS_SCHEMA) throw new Error(`${file}: Schema ${raw.schema} ist neuer als diese Skill (${WS_SCHEMA}); Skill aktualisieren`);
+  try { raw = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { throw new Error(`${file}: not valid JSON (${e.message})`); }
+  if (raw.format && raw.format !== WS_FORMAT && raw.format !== WS_FORMAT_LEGACY) throw new Error(`${file}: unknown format ${raw.format} (expected ${WS_FORMAT})`);
+  if ((raw.schema ?? 0) > WS_SCHEMA) throw new Error(`${file}: schema ${raw.schema} is newer than this skill (${WS_SCHEMA}); update the skill`);
   const config = wsFillMissing(wsMigrate(raw).config, wsDefaultConfig(''));
   const paths = {};
   for (const [k, rel] of Object.entries(WS_PATHS)) {
     const r = typeof config.paths?.[k] === 'string' && config.paths[k] ? config.paths[k] : rel;
     const p = path.resolve(root, r);
-    if (path.relative(root, p).startsWith('..')) throw new Error(`${file}: paths.${k} zeigt aus dem Workspace hinaus (${r})`);
+    if (path.relative(root, p).startsWith('..')) throw new Error(`${file}: paths.${k} points outside the workspace (${r})`);
     paths[k] = p;
   }
   return { dir: root, file, legacy, config, paths };

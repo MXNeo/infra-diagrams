@@ -3,7 +3,7 @@
   "extends": "server-2u",
   "version": 1,
   "approved": "2026-11-25",
-  "note": "Switch 2 HE: 96 × RJ45 in vier Reihen, 8 × SFP+",
+  "note": "Switch 2U: 96 × RJ45 in four rows, 8 × SFP+",
   "params": {
     "size": [
       9,

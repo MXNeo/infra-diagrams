@@ -3,7 +3,7 @@
   "kind": "crossing",
   "version": 1,
   "approved": "2026-11-22",
-  "note": "Brücke mit runden Rampen: der obere Pfad wölbt sich über den unteren",
+  "note": "Bridge with round ramps: the upper path arches over the lower one",
   "params": {
     "mode": "bridge",
     "height": 0.8,

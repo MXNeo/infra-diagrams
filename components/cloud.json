@@ -3,7 +3,7 @@
   "kind": "cloud",
   "version": 1,
   "approved": "2026-11-24",
-  "note": "Schwebende Glas-Wolke mit Leuchtrand und Schatten am Boden",
+  "note": "Floating glass cloud with glowing rim and shadow on the floor",
   "params": {
     "style": "float",
     "size": 3.2,

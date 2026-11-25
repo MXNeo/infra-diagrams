@@ -85,7 +85,7 @@ if (json) {
 } else {
   console.log(`${base}.svg`);
   if (png?.backend && !png.error) console.log(`${base}.png  (${out.width}x${out.height} @${scale}x, ${out.audience}${png.backend !== 'chrome' ? `, ${png.backend}` : ''})`);
-  else if (pngMode !== 'off') console.log(`  kein PNG: ${png.error ?? png.skipped}  (${out.width}x${out.height}, ${out.audience})`);
-  if (png?.note) console.log(`  Hinweis: ${png.note}`);
-  for (const f of out.fallbacks) console.log(`  Text statt Logo: ${f}`);
+  else if (pngMode !== 'off') console.log(`  no PNG: ${png.error ?? png.skipped}  (${out.width}x${out.height}, ${out.audience})`);
+  if (png?.note) console.log(`  note: ${png.note}`);
+  for (const f of out.fallbacks) console.log(`  text instead of logo: ${f}`);
 }

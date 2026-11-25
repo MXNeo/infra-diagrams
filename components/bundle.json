@@ -3,7 +3,7 @@
   "kind": "bundle",
   "version": 1,
   "approved": "2026-11-24",
-  "note": "Feine Leitungen mit weichem Leuchten, runde Ecken, Endpunkte",
+  "note": "Fine lines with a soft glow, rounded corners, end points",
   "params": {
     "style": "glow",
     "gap": 0.24,

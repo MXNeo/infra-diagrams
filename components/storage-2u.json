@@ -3,7 +3,7 @@
   "extends": "server-2u",
   "version": 1,
   "approved": "2026-11-25",
-  "note": "Storage/Shelf 2 HE: 12 × 3,5\"",
+  "note": "Storage/shelf 2U: 12 × 3.5\"",
   "params": {
     "size": [
       9,

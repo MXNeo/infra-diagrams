@@ -3,7 +3,7 @@
 // as the iso engine.
 import fs from 'node:fs';
 import path from 'node:path';
-import { Iso, color, bondPaths } from './iso.mjs';
+import { Iso, color, bondPaths, imageSize } from './iso.mjs';
 import { ROOT, merge, component, brandContext, brandify, theme, styleParams, frontStyle, glowRequests } from './scene.mjs';
 import { DEVICES, unitsOf } from './fronts.mjs';
 import { isLib, libItem } from './library.mjs';
@@ -81,7 +81,7 @@ export function build2d(scene, { candidate, audience } = {}) {
     const lib = d.brand && libOf(d);
     if (lib) return lib.aspect;
     const [id, asset] = brandOf(d), src = d.brand && ctx.brands[id]?.assets?.[asset];
-    if (src) { const b = fs.readFileSync(path.join(ROOT, src)); return b.readUInt32BE(16) / b.readUInt32BE(20); }
+    if (src) { const [iw, ih] = imageSize(path.resolve(ROOT, src)); return iw / ih; }   // own image (PNG, JPEG, WebP, SVG, crop)
     const dl = drawnLook(d);
     if (dl) return 10.8 / (d.u ?? DEVICES[dl].h);
     return 10.8 / (d.u ?? 1);   // 19" front: 482 mm wide, 44.45 mm per rack unit

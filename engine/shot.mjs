@@ -121,16 +121,16 @@ export function pngBackend() {
   const want = (envVar('PNG') ?? '').toLowerCase();
   const found = {
     chrome: () => { const b = findBrowser(); return b && { name: 'chrome', cmd: b, exact: true }; },
-    rsvg: () => { const b = findRsvg(); return b && { name: 'rsvg', cmd: b, exact: false, note: 'rsvg-convert: Schrift und Kantenglättung können leicht abweichen' }; },
-    cairosvg: () => { const b = findCairo(); return b && { name: 'cairosvg', cmd: b, exact: false, note: 'cairosvg: keine Filter, Glows erscheinen ohne Weichzeichnung' }; },
+    rsvg: () => { const b = findRsvg(); return b && { name: 'rsvg', cmd: b, exact: false, note: 'rsvg-convert: fonts and anti-aliasing may differ slightly' }; },
+    cairosvg: () => { const b = findCairo(); return b && { name: 'cairosvg', cmd: b, exact: false, note: 'cairosvg: no filters, glows appear without blur' }; },
   };
-  if (/^(off|none|0|false|svg)$/.test(want)) return (backendCache = { name: null, reason: 'PNG abgeschaltet (INFRA_DIAGRAMS_PNG=off)' });
+  if (/^(off|none|0|false|svg)$/.test(want)) return (backendCache = { name: null, reason: 'PNG disabled (INFRA_DIAGRAMS_PNG=off)' });
   const order = found[want] ? [want] : ['chrome', 'rsvg', 'cairosvg'];
   for (const n of order) { const b = found[n](); if (b) return (backendCache = b); }
   return (backendCache = {
     name: null,
-    reason: found[want] ? `INFRA_DIAGRAMS_PNG=${want}: nicht gefunden` : 'kein PNG-Renderer gefunden (Chrome/Edge/Chromium, rsvg-convert oder Python mit cairosvg); ' +
-      'CHROME=<pfad> setzen oder das SVG verwenden (Office, Teams und Browser zeigen SVG direkt)',
+    reason: found[want] ? `INFRA_DIAGRAMS_PNG=${want}: not found` : 'no PNG renderer found (Chrome/Edge/Chromium, rsvg-convert or Python with cairosvg); ' +
+      'set CHROME=<path> or use the SVG (Office, Teams and browsers display SVG directly)',
   });
 }
 

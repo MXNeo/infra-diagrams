@@ -3,7 +3,7 @@
   "label": "Klassisch",
   "version": 1,
   "approved": "2026-11-24",
-  "note": "Business-Clean: weiße Karten mit Navy-Kopfleiste, Ring-Knoten, graue Zonen, Strichzeichnung",
+  "note": "Business clean: white cards with a navy header bar, ring nodes, grey zones, line drawing",
   "tokens": {
     "font": {
       "family": "Arial, 'Segoe UI', sans-serif",

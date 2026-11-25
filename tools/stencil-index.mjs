@@ -4,7 +4,7 @@
 //   listing shows another size/date                                                      -> "stale" (masters kept)
 //   file no longer in a full listing                                                     -> "removed" (kept, not searched)
 // Entry: { file, bytes, mtimeMs?, modified?, sha256?, status?, stencils?: [{ inner?, name, bytes?, masters: [...] }] }
-// file: path relative to folder A. Fresh indexed entries carry no "status" (as catalogues built by "index <ordner>").
+// file: path relative to folder A. Fresh indexed entries carry no "status" (as catalogues built by "index <folder>").
 // Every indexed file also gets a sidecar <catalogue dir>/indexed/<slug>.json, so the catalogue can be restored
 // after another agent uploaded an older one (last upload wins on SharePoint): fetch, merge (catalog), upload.
 import fs from 'node:fs';
@@ -14,6 +14,7 @@ import { slug } from './vssx.mjs';
 export const CAT_FORMAT = 'infra-diagrams/stencil-index@1';
 export const CAT_NAME = 'stencil-index.json';
 export const CAT_SIDECARS = 'indexed';
+// stored in every catalogue: kept unchanged so catalogues written by different skill versions stay byte-identical
 export const CAT_NOTE = 'Katalog der Visio-Stencils dieses Ordners (node tools/stencil.mjs index <ordner>). Suchen ohne die Stencils zu laden: node tools/stencil.mjs search stencil-index.json "<suche>". Nur Master-Namen, keine Herstellerbilder.';
 
 export const catEmpty = () => ({ format: CAT_FORMAT, note: CAT_NOTE, files: [] });
@@ -26,7 +27,7 @@ const CAT_FORMAT_LEGACY = 'iso-visual/stencil-index@1';
 export function catRead(file) {
   const c = JSON.parse(fs.readFileSync(file, 'utf8'));
   if (c.format === CAT_FORMAT_LEGACY) c.format = CAT_FORMAT;
-  if (c.format !== CAT_FORMAT) throw new Error(`${file}: kein Stencil-Katalog (format ${c.format ?? '?'}, erwartet ${CAT_FORMAT})`);
+  if (c.format !== CAT_FORMAT) throw new Error(`${file}: not a stencil catalogue (format ${c.format ?? '?'}, expected ${CAT_FORMAT})`);
   return c;
 }
 
@@ -55,7 +56,7 @@ export function catListing(src, warn = () => {}, { all = false } = {}) {
     file = normPath(file);
     if (!file || file.endsWith('/')) return;
     if (all) { items.push({ file, bytes: bytes == null ? undefined : Number(bytes), modified: isoDate(modified) }); return; }
-    if (/\.vss$/i.test(file)) { warn(`${file}: altes Visio-Format .vss (binär), in Visio als .vssx speichern`); return; }
+    if (/\.vss$/i.test(file)) { warn(`${file}: old Visio format .vss (binary), save it as .vssx in Visio`); return; }
     if (!LIST_EXT.test(file) || path.posix.basename(file) === CAT_NAME) { skipped.push(file); return; }
     const n = bytes == null || bytes === '' ? undefined : Number(bytes);
     items.push({ file, bytes: Number.isFinite(n) ? n : undefined, modified: isoDate(modified) });
@@ -73,10 +74,10 @@ export function catListing(src, warn = () => {}, { all = false } = {}) {
   } else {
     const text = fs.readFileSync(src, 'utf8').replace(/^﻿/, '');
     let data = null;
-    if (/^\s*[[{]/.test(text)) { try { data = JSON.parse(text); } catch (e) { throw new Error(`${src}: kein gültiges JSON (${e.message})`); } }
+    if (/^\s*[[{]/.test(text)) { try { data = JSON.parse(text); } catch (e) { throw new Error(`${src}: not valid JSON (${e.message})`); } }
     if (data) {
       const list = Array.isArray(data) ? data : data.value ?? data.files ?? data.items ?? data.children;
-      if (!Array.isArray(list)) throw new Error(`${src}: Liste erwartet (Array, "value", "files" oder "items")`);
+      if (!Array.isArray(list)) throw new Error(`${src}: list expected (array, "value", "files" or "items")`);
       const decode = s => { try { return decodeURIComponent(s); } catch { return s; } };
       const parents = list.map(o => (typeof o === 'object' && o?.parentReference?.path ? decode(String(o.parentReference.path).replace(/^.*?root:/, '')) : null));
       // folder A = the deepest folder all items lie in (common prefix by path segments)
@@ -89,7 +90,7 @@ export function catListing(src, warn = () => {}, { all = false } = {}) {
         if (typeof o === 'string') return add(o);
         if (!o || typeof o !== 'object' || o.folder || o.isFolder || o.type === 'folder') return;
         let file = pick(o, 'path', 'file', 'relativePath', 'serverRelativeUrl', 'name', 'Name', 'FileLeafRef');
-        if (file == null) return warn(`${src}: Eintrag ${i + 1} ohne Namen`);
+        if (file == null) return warn(`${src}: entry ${i + 1} has no name`);
         const p = parents[i];
         if (p != null && !pick(o, 'path', 'file', 'relativePath')) file = `${p.slice(base.length)}/${file}`;
         add(file, pick(o, 'size', 'bytes', 'length', 'Length', 'File_x0020_Size'), pick(o, 'modified', 'lastModified', 'lastModifiedDateTime', 'mtime', 'mtimeMs', 'timeLastModified', 'Modified'));
@@ -106,7 +107,7 @@ export function catListing(src, warn = () => {}, { all = false } = {}) {
           else if (modified == null && /^\d{4}-\d{2}-\d{2}/.test(c)) modified = c;
           else rest.push(c);
         }
-        if (!rest.length) { warn(`${src}:${n + 1}: kein Dateiname`); continue; }
+        if (!rest.length) { warn(`${src}:${n + 1}: no file name`); continue; }
         add(rest.join(' '), bytes, modified);
       }
     }
@@ -133,7 +134,7 @@ export function catSidecars(dir, warn = () => {}) {
     try {
       const e = JSON.parse(fs.readFileSync(path.join(d, f), 'utf8'));
       if (e && typeof e.file === 'string' && Array.isArray(e.stencils)) out.push(e);
-      else warn(`${CAT_SIDECARS}/${f}: kein Katalog-Eintrag`);
+      else warn(`${CAT_SIDECARS}/${f}: not a catalogue entry`);
     } catch (e) { warn(`${CAT_SIDECARS}/${f}: ${e.message}`); }
   }
   return out;

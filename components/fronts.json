@@ -3,7 +3,7 @@
   "kind": "fronts",
   "version": 1,
   "approved": "2026-11-25",
-  "note": "Detailliert: Fronten wie die Rack-Ansicht (Ports mit LEDs, Schächte, Barcodes)",
+  "note": "Detailed: fronts like the rack view (ports with LEDs, bays, barcodes)",
   "params": {
     "style": "detail"
   }

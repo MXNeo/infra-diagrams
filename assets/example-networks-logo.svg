@@ -4,6 +4,6 @@
 <circle cx="23.2" cy="66" r="7.2" fill="#FFFFFF"/>
 <circle cx="44" cy="46.8" r="8.4" fill="#FFFFFF"/>
 <circle cx="64.8" cy="30.8" r="9.6" fill="#FFFFFF"/>
-<text x="100" y="54" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="40" font-weight="700" fill="#1F2933">Beispiel</text>
+<text x="100" y="54" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="40" font-weight="700" fill="#1F2933">Example</text>
 <text x="102" y="84" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="21" font-weight="600" letter-spacing="5" fill="#0F766E">NETWORKS</text>
 </svg>

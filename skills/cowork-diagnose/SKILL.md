@@ -1,51 +1,50 @@
 ---
 name: cowork-diagnose
-description: Prüft die Ausführungsumgebung dieser Skill-Sandbox (Node.js-Version, Module, Schreibrechte, große Dateien, Lesen einer angehängten .vssx/.zip, Speicher, Browser/Python für PNG, Netzwerk, Persistenz) und gibt einen Bericht als Text und JSON aus. Verwenden, wenn der Nutzer "Cowork-Diagnose", "Laufzeit prüfen" oder "Sandbox testen" sagt.
+description: Checks the runtime environment of this skill sandbox (Node.js version, modules, write access, large files, reading an attached .vssx/.zip, memory, browser/Python for PNG, network, persistence) and prints a report as text and JSON. Use when the user says "Cowork diagnosis", "check the runtime" or "test the sandbox".
 ---
 
 # cowork-diagnose
 
-Ein Skript, keine Abhängigkeiten: `diagnose.mjs`. Es ändert nichts außer Testdateien in Temp-Ordnern (werden
-gelöscht), je einer kleinen Markierungsdatei `.cowork-diagnose-marker.json` im Home- und Temp-Ordner (für den
-Persistenztest) und dem Bericht `cowork-diagnose.json` im Arbeitsordner.
+One script, no dependencies: `diagnose.mjs`. It changes nothing except test files in temp folders (deleted
+afterwards), one small marker file `.cowork-diagnose-marker.json` each in the home and temp folder (for the
+persistence test) and the report `cowork-diagnose.json` in the working folder.
 
-## Ablauf
+## Steps
 
-1. Hat der Nutzer eine Datei angehängt (z. B. einen Visio-Stencil `.vssx` oder eine `.zip`), sie mit den
-   Dateifunktionen in den Arbeitsordner holen und den Pfad merken.
-2. Ausführen (Arbeitsordner = aktueller Ordner):
+1. If the user attached a file (e.g. a Visio stencil `.vssx` or a `.zip`), fetch it into the working folder with
+   the file functions and note its path.
+2. Run (working folder = current folder):
    ```sh
-   node diagnose.mjs --file <pfad-der-angehängten-datei>
+   node diagnose.mjs --file <path-of-the-attached-file>
    ```
-   Ohne Anhang: `node diagnose.mjs` (sucht `.vssx`/`.zip` nur im Arbeitsordner und in typischen Upload-Ordnern).
-   Optionen: `--max-mb 256` (Schreibtest bis 256 MB, Standard 64), `--hold 120` (prüft, ob ein 2-Minuten-Lauf
-   überlebt), `--no-net` (kein Netzwerktest), `--no-browser` (kein Screenshot-Test), `--work <ordner>`
-   (zusätzlich prüfen, ob dieser Ordner beschreibbar ist), `--redact` (Home-Ordner als `~`, Benutzernamen in
-   Pfaden als `<user>`).
-3. Dem Nutzer den Textteil zeigen und den Block zwischen `----- BEGIN COWORK-DIAGNOSE JSON -----` und
-   `----- END COWORK-DIAGNOSE JSON -----` **vollständig und unverändert** ausgeben, damit er ihn zurückkopieren
-   kann. Wenn möglich zusätzlich `cowork-diagnose.json` als Datei bereitstellen (OneDrive/SharePoint).
+   Without an attachment: `node diagnose.mjs` (looks for `.vssx`/`.zip` only in the working folder and in typical
+   upload folders). Options: `--max-mb 256` (write test up to 256 MB, default 64), `--hold 120` (checks whether a
+   2-minute run survives), `--no-net` (no network test), `--no-browser` (no screenshot test), `--work <folder>`
+   (also check whether this folder is writable), `--redact` (home folder as `~`, user names in paths as `<user>`).
+3. Show the user the text part and print the block between `----- BEGIN COWORK-DIAGNOSE JSON -----` and
+   `----- END COWORK-DIAGNOSE JSON -----` **completely and unchanged**, so they can copy it back. If possible, also
+   provide `cowork-diagnose.json` as a file (OneDrive/SharePoint).
 
-   **Datenschutz:** Der Bericht enthält Benutzernamen und Pfade (Arbeitsordner, `HOME`, `USERPROFILE`, `PATH`,
-   Temp-Ordner). Den Nutzer darauf hinweisen: vor dem Veröffentlichen (Issue, Forum, Chat mit Dritten) diese Angaben
-   unkenntlich machen oder den Bericht mit `node diagnose.mjs --redact …` neu erzeugen. `"redacted"` im JSON zeigt,
-   ob das geschehen ist.
-4. Läuft `node` gar nicht: das melden, zusätzlich `node --version`, `python3 --version` und `uname -a` (bzw.
-   `ver`) ausführen und die Ausgaben zeigen.
-5. Den Lauf nach etwa einer Stunde in einer neuen Unterhaltung wiederholen: `persistence.previousRun` zeigt, ob
-   Dateien der Sandbox erhalten bleiben.
+   **Privacy:** the report contains user names and paths (working folder, `HOME`, `USERPROFILE`, `PATH`, temp
+   folder). Point this out to the user: before publishing it (issue, forum, chat with third parties), mask these
+   details or regenerate the report with `node diagnose.mjs --redact …`. `"redacted"` in the JSON shows whether
+   this was done.
+4. If `node` does not run at all: report that, and also run `node --version`, `python3 --version` and `uname -a`
+   (or `ver`) and show the output.
+5. Repeat the run after about an hour in a new conversation: `persistence.previousRun` shows whether files in the
+   sandbox are kept.
 
-## Was geprüft wird
+## What is checked
 
-| Bereich | Prüfung |
+| Area | Check |
 |---|---|
-| runtime | Node-Version (≥ 18 nötig), Plattform, root, Arbeitsordner, Namen der Umgebungsvariablen (keine Werte außer Pfaden) |
-| modules | fs, path, zlib, child_process, os, url, crypto, worker_threads, https; zlib-Roundtrip, Unterprozess, Worker |
-| filesystem / maxWrite | Temp, Arbeitsordner, Home, Skill-Ordner beschreibbar, freier Platz, große Datei schreiben |
-| binaryRead | Datei binär lesen, SHA-256, ZIP-Einträge, Visio-Master, verschachtelte `.vssx` in `.zip` |
-| performance | SHA-256, JSON, zlib; RAM, Heap-Grenze, CPUs, cgroup-Grenzen |
-| renderers | Chrome/Edge/Chromium/Playwright (mit Screenshot-Test), rsvg-convert, Inkscape, ImageMagick, Python mit Pillow/cairosvg |
-| network | ein HEAD-Request an `https://www.microsoft.com/` (8 s Zeitlimit), Fehler werden nur gemeldet |
-| persistence | Markierung eines früheren Laufs gefunden? |
+| runtime | Node version (≥ 18 required), platform, root, working folder, names of environment variables (no values except paths) |
+| modules | fs, path, zlib, child_process, os, url, crypto, worker_threads, https; zlib round trip, child process, worker |
+| filesystem / maxWrite | temp, working folder, home, skill folder writable, free space, writing a large file |
+| binaryRead | read the file as binary, SHA-256, ZIP entries, Visio masters, nested `.vssx` inside `.zip` |
+| performance | SHA-256, JSON, zlib; RAM, heap limit, CPUs, cgroup limits |
+| renderers | Chrome/Edge/Chromium/Playwright (with screenshot test), rsvg-convert, Inkscape, ImageMagick, Python with Pillow/cairosvg |
+| network | one HEAD request to `https://www.microsoft.com/` (8 s timeout); errors are only reported |
+| persistence | marker from an earlier run found? |
 
-Jede Prüfung läuft für sich; schlägt eine fehl, steht der Fehler im Bericht und die übrigen laufen weiter.
+Each check runs on its own; if one fails, the error is in the report and the others keep running.

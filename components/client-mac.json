@@ -3,7 +3,7 @@
   "extends": "client",
   "version": 1,
   "approved": "2026-10-29",
-  "note": "client v1 + macOS über brands.json: Name als Text, ein selbst hinterlegtes Logo nur intern",
+  "note": "client v1 + macOS via brands.json: name as text, a logo you add yourself only internally",
   "params": {
     "faces": {
       "front": {

@@ -1,15 +1,15 @@
-// node tools/pack-skill.mjs [--verify] [--no-build] [--install <skills-ordner>]
+// node tools/pack-skill.mjs [--verify] [--no-build] [--install <skills-folder>]
 //
-// Release-Paket der Skills, ohne Abhängigkeiten:
+// Release package of the skills, without dependencies:
 //   1. node tools/build-skill.mjs [--verify]  -> dist/skill/ (SKILL.md, infra-diagrams.mjs, infra-diagrams-data.json, *.md)
-//   2. dist/infra-diagrams-skill.zip   Ordner infra-diagrams/ mit dem Inhalt von dist/skill/ (claude.ai: hochladen;
-//                                      Cowork, Claude Code, Copilot: entpacken und den Ordner kopieren)
-//   3. dist/cowork-diagnose-skill.zip  Ordner cowork-diagnose/ mit skills/cowork-diagnose/ (Laufzeit-Test)
-// LICENSE und NOTICE der Projektwurzel (im öffentlichen Repository vorhanden) liegen in beiden ZIPs im Skill-Ordner:
-// in dist/skill/ legt sie build-skill.mjs, in cowork-diagnose/ fügt sie dieses Skript hinzu.
-// Die ZIPs sind deterministisch (feste Zeitstempel, sortierte Einträge): gleiche Eingabe, gleiche Bytes.
-// --no-build    dist/skill/ nicht neu bauen (z. B. direkt nach build-skill.mjs --verify)
-// --install <d> kopiert zusätzlich dist/skill/ nach <d>/infra-diagrams/ (ersetzt den Ordner), z. B. ~/.claude/skills
+//   2. dist/infra-diagrams-skill.zip   folder infra-diagrams/ with the content of dist/skill/ (claude.ai: upload;
+//                                      Cowork, Claude Code, Copilot: unpack and copy the folder)
+//   3. dist/cowork-diagnose-skill.zip  folder cowork-diagnose/ with skills/cowork-diagnose/ (runtime test)
+// LICENSE and NOTICE from the project root (present in the public repository) are in both ZIPs in the skill folder:
+// build-skill.mjs puts them into dist/skill/, this script adds them to cowork-diagnose/.
+// The ZIPs are deterministic (fixed timestamps, sorted entries): same input, same bytes.
+// --no-build    do not rebuild dist/skill/ (e.g. right after build-skill.mjs --verify)
+// --install <d> also copies dist/skill/ to <d>/infra-diagrams/ (replaces the folder), e.g. ~/.claude/skills
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -67,19 +67,19 @@ function pack(dir, folder, zipFile, extra = []) {
   fs.writeFileSync(zipFile, zip);
   // read back with our own reader: same names, same bytes
   const z = openZip(zip);
-  for (const { name, data } of entries) if (!z.read(name)?.equals(data)) die(`${path.basename(zipFile)}: ${name} weicht ab`);
-  if (z.names().length !== entries.length) die(`${path.basename(zipFile)}: ${z.names().length} statt ${entries.length} Einträge`);
-  console.log(`${path.relative(ROOT, zipFile).split(path.sep).join('/')}  ${entries.length} Dateien, ${(zip.length / 1024).toFixed(1)} KB (Ordner ${folder}/)`);
+  for (const { name, data } of entries) if (!z.read(name)?.equals(data)) die(`${path.basename(zipFile)}: ${name} differs`);
+  if (z.names().length !== entries.length) die(`${path.basename(zipFile)}: ${z.names().length} instead of ${entries.length} entries`);
+  console.log(`${path.relative(ROOT, zipFile).split(path.sep).join('/')}  ${entries.length} files, ${(zip.length / 1024).toFixed(1)} KB (folder ${folder}/)`);
 }
 
 if (!argv.includes('--no-build')) {
   const r = spawnSync(process.execPath, [path.join(ROOT, 'tools', 'build-skill.mjs'), ...(argv.includes('--verify') ? ['--verify'] : [])], { stdio: 'inherit' });
-  if (r.status !== 0) die('build-skill.mjs fehlgeschlagen');
+  if (r.status !== 0) die('build-skill.mjs failed');
 }
-if (!fs.existsSync(path.join(SKILL, 'SKILL.md'))) die('dist/skill/ fehlt: erst node tools/build-skill.mjs');
+if (!fs.existsSync(path.join(SKILL, 'SKILL.md'))) die('dist/skill/ missing: run node tools/build-skill.mjs first');
 pack(SKILL, 'infra-diagrams', path.join(DIST, 'infra-diagrams-skill.zip'));
 pack(path.join(ROOT, 'skills', 'cowork-diagnose'), 'cowork-diagnose', path.join(DIST, 'cowork-diagnose-skill.zip'), LEGAL);
-if (LEGAL.length < 2) console.log('Hinweis: LICENSE/NOTICE fehlen in der Projektwurzel (im öffentlichen Repository vorhanden), ZIPs ohne Lizenzdateien');
+if (LEGAL.length < 2) console.log('Note: LICENSE/NOTICE missing in the project root (present in the public repository), ZIPs without licence files');
 
 const inst = opt('--install');
 if (inst) {
@@ -87,5 +87,5 @@ if (inst) {
   fs.rmSync(dest, { recursive: true, force: true });
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   fs.cpSync(SKILL, dest, { recursive: true });
-  console.log(`installiert: ${dest}`);
+  console.log(`installed: ${dest}`);
 }

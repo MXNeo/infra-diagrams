@@ -1,13 +1,13 @@
 // Visio stencils -> asset library, on demand and platform independent (Node only, no dependencies).
 //
-//   node tools/stencil.mjs search <stencil-ordner | stencil-index.json | Datei> "<suche>" [--view front|rear|other] [--json]
-//   node tools/stencil.mjs extract <stencil-ordner | Datei> "<master>" [--lib <library>] [--vendor <hersteller>] [--slug x] [--png] [--stencil <name>] [--no-source] [--json]
-//   node tools/stencil.mjs lib "<suche>" [--lib <library>] [--json]
-//   node tools/stencil.mjs index <stencil-ordner> [--out <datei>] [--json]
+//   node tools/stencil.mjs search <stencil-folder | stencil-index.json | file> "<query>" [--view front|rear|other] [--json]
+//   node tools/stencil.mjs extract <stencil-folder | file> "<master>" [--lib <library>] [--vendor <vendor>] [--slug x] [--png] [--stencil <name>] [--no-source] [--json]
+//   node tools/stencil.mjs lib "<query>" [--lib <library>] [--json]
+//   node tools/stencil.mjs index <stencil-folder> [--out <file>] [--json]
 //   node tools/stencil.mjs reindex [--lib <library>] [--rebuild] [--prune] [--json]
-//   node tools/stencil.mjs catalog [<listing | ordner>] --workspace <B> [--partial] [--json]
+//   node tools/stencil.mjs catalog [<listing | folder>] --workspace <B> [--partial] [--json]
 // --workspace <B> (folder B, engine/workspace.mjs): library <B>/library, catalogue <B>/stencils/stencil-index.json,
-// no source copy (unless --source or "keepSources"); search "<suche>" and extract "<master>" --stencils <A-kopie>
+// no source copy (unless --source or "keepSources"); search "<query>" and extract "<master>" --stencils <A-kopie>
 // then need no source argument. --stencils <dir>: local copies of files from folder A (same relative paths).
 // The catalogue of a read-only folder A grows incrementally (tools/stencil-index.mjs): catalog records a listing
 // (names, sizes, dates) as pending, search suggests pending files by name, index/extract read their masters.
@@ -34,6 +34,7 @@ import { manifest, sha256 } from '../engine/files.mjs';
 import { CAT_NAME, CAT_NOTE, CAT_SIDECARS, catRead, catEmpty, catText, catSidecarName, catListing, catSidecars, catMerge, catCounts } from './stencil-index.mjs';
 import { wsOpen, wsTargets } from '../engine/workspace.mjs';
 
+// stored in every library entry: kept unchanged so sidecars written by different skill versions stay byte-identical
 const LICENCE = 'Herstellermaterial aus einem Visio-Stencil: es gilt die Lizenz des Herstellers (häufig nur zum Erstellen von Diagrammen, keine Weitergabe, keine öffentliche Nutzung). Nicht in öffentliche Repositories.';
 const INDEX_NAME = CAT_NAME;
 
@@ -47,21 +48,21 @@ const wsOpt = opt('--workspace'), stencilsOpt = opt('--stencils'), catalogOpt = 
 const [cmd, ...rest] = argv;
 
 const USAGE = `usage:
-  node tools/stencil.mjs search <stencil-ordner | stencil-index.json | datei> "<suche>" [--view front|rear|other] [--json]
-  node tools/stencil.mjs extract <stencil-ordner | datei> "<master>" [--lib <library>] [--vendor <id>] [--slug <name>] [--stencil <name>] [--no-source] [--png] [--json]
-  node tools/stencil.mjs lib "<suche>" [--lib <library>] [--json]
-  node tools/stencil.mjs index <stencil-ordner> [--out <datei>] [--json]
+  node tools/stencil.mjs search <stencil-folder | stencil-index.json | file> "<query>" [--view front|rear|other] [--json]
+  node tools/stencil.mjs extract <stencil-folder | file> "<master>" [--lib <library>] [--vendor <id>] [--slug <name>] [--stencil <name>] [--no-source] [--png] [--json]
+  node tools/stencil.mjs lib "<query>" [--lib <library>] [--json]
+  node tools/stencil.mjs index <stencil-folder> [--out <file>] [--json]
   node tools/stencil.mjs reindex [--lib <library>] [--rebuild] [--prune] [--json]
-  node tools/stencil.mjs catalog [<listing.json|.txt | ordner>] --workspace <B> | --catalog <datei> [--partial] [--json]
-Workspace (Ordner B): --workspace <B> statt --lib; search "<suche>", extract "<master>" --stencils <lokale Kopie von A>,
-  index <datei|ordner> --workspace <B> (Master geholter Stencils in den Katalog)`;
+  node tools/stencil.mjs catalog [<listing.json|.txt | folder>] --workspace <B> | --catalog <file> [--partial] [--json]
+Workspace (folder B): --workspace <B> instead of --lib; search "<query>", extract "<master>" --stencils <local copy of A>,
+  index <file|folder> --workspace <B> (masters of fetched stencils into the catalogue)`;
 const die = msg => {
   if (json) console.log(JSON.stringify({ ok: false, error: msg }, null, 1));
   else console.error(msg);
   process.exit(1);
 };
 const warnings = [];
-const warn = m => { warnings.push(m); if (!json) console.error(`Hinweis: ${m}`); };
+const warn = m => { warnings.push(m); if (!json) console.error(`Note: ${m}`); };
 const mb = n => `${(n / 1048576).toFixed(1)} MB`;
 
 // --workspace <B>: library, stencil catalogue and defaults from <B>/infra-diagrams.json (engine/workspace.mjs)
@@ -124,7 +125,7 @@ function buildCatalogue(dir, old) {
 
 const readCat = () => {
   if (!fs.existsSync(catPath)) return catEmpty();
-  try { return readCatalogue(catPath); } catch (e) { return die(`${e.message}; wird nicht überschrieben (Datei prüfen oder aus Ordner B neu holen)`); }
+  try { return readCatalogue(catPath); } catch (e) { return die(`${e.message}; not overwritten (check the file or fetch it again from folder B)`); }
 };
 
 // path of a local stencil file relative to folder A: below --stencils (or root), else the catalogue entry with the
@@ -165,20 +166,20 @@ function updateCatalogue(files, { listing = null, indexed = [] } = {}) {
 function catalogReport(files, r, extra = {}) {
   const counts = catCounts(r.cat);
   if (json) return console.log(JSON.stringify({ ok: true, index: catPath, ...counts, changes: r.report, ...extra, files: withTo(files.list), upload: files.changed().map(f => f.path), warnings }, null, 1));
-  console.log(`${catPath}: ${counts.files} Dateien (${counts.indexed} indiziert, ${counts.pending} offen, ${counts.stale} veraltet, ${counts.removed} entfernt), ${counts.masters} Master`);
-  for (const [k, t] of [['added', 'neu (noch nicht indiziert)'], ['changed', 'geändert'], ['removed', 'nicht mehr in A'], ['indexed', 'indiziert'], ['restored', 'aus Sidecars übernommen']]) {
+  console.log(`${catPath}: ${counts.files} files (${counts.indexed} indexed, ${counts.pending} pending, ${counts.stale} stale, ${counts.removed} removed), ${counts.masters} masters`);
+  for (const [k, t] of [['added', 'new (not indexed yet)'], ['changed', 'changed'], ['removed', 'no longer in A'], ['indexed', 'indexed'], ['restored', 'restored from sidecars']]) {
     if (r.report[k].length) console.log(`  ${t}: ${r.report[k].join(', ')}`);
   }
   const changed = files.changed();
-  console.log(changed.length ? `  hochladen: ${changed.map(f => f.path).join(', ')}` : '  unverändert');
+  console.log(changed.length ? `  upload: ${changed.map(f => f.path).join(', ')}` : '  unchanged');
 }
 
 // catalog [<listing | ordner>]: record the files of folder A (pending, stale, removed) and merge the sidecars
 function catalogCmd(src) {
-  if (!catPath) die('catalog braucht --workspace <ordner-B> oder --catalog <stencil-index.json>');
+  if (!catPath) die('catalog needs --workspace <folder-B> or --catalog <stencil-index.json>');
   let listing = null, skipped = [];
   if (src) {
-    if (!fs.existsSync(src)) die(`nicht gefunden: ${src}`);
+    if (!fs.existsSync(src)) die(`not found: ${src}`);
     try { ({ items: listing, skipped } = catListing(src, warn)); } catch (e) { die(e.message); }
   }
   const files = manifest();
@@ -191,23 +192,23 @@ function indexCmd(dir) {
   if (!dir || !fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) die(USAGE);
   const out = outOpt ? path.resolve(outOpt) : path.join(dir, INDEX_NAME);
   let old = null;
-  try { if (fs.existsSync(out)) old = readCatalogue(out); } catch (e) { warn(`${e.message}; wird neu aufgebaut`); }
+  try { if (fs.existsSync(out)) old = readCatalogue(out); } catch (e) { warn(`${e.message}; rebuilding it`); }
   const cat = buildCatalogue(dir, old);
   const files = manifest();
   files.write(out, JSON.stringify(cat, null, 1) + '\n', { role: 'stencil-index' });
   const n = cat.files.reduce((a, f) => a + f.stencils.reduce((b, s) => b + s.masters.length, 0), 0);
   if (json) return console.log(JSON.stringify({ ok: true, index: out, stencils: cat.files.reduce((a, f) => a + f.stencils.length, 0), masters: n, files: files.list, upload: files.changed().map(f => f.path), warnings }, null, 1));
-  for (const f of cat.files) console.log(`${f.file}  (${mb(f.bytes)})  ${f.stencils.map(s => `${s.name}: ${s.masters.length} Master`).join(', ')}`);
-  console.log(`\n${n} Master -> ${out} (${files.list[0].status})`);
+  for (const f of cat.files) console.log(`${f.file}  (${mb(f.bytes)})  ${f.stencils.map(s => `${s.name}: ${s.masters.length} masters`).join(', ')}`);
+  console.log(`\n${n} masters -> ${out} (${files.list[0].status})`);
 }
 
-// index <datei | ordner> --workspace: read the masters of the downloaded files into the catalogue of folder B
+// index <file | folder> --workspace: read the masters of the downloaded files into the catalogue of folder B
 function indexMerge(src) {
-  if (!src || !fs.existsSync(src)) die(src ? `nicht gefunden: ${src}` : USAGE);
+  if (!src || !fs.existsSync(src)) die(src ? `not found: ${src}` : USAGE);
   const root = fs.statSync(src).isDirectory() ? (stencilsRoot ?? path.resolve(src)) : stencilsRoot;
   const byFile = new Map();
   for (const s of stencils(src, warn)) { if (!byFile.has(s.file)) byFile.set(s.file, []); byFile.get(s.file).push(s); }
-  if (!byFile.size) die(`keine Stencils in ${src}`);
+  if (!byFile.size) die(`no stencils in ${src}`);
   const indexed = [...byFile].map(([f, list]) => freshEntry(f, list, relInA(path.resolve(f), root)));
   const files = manifest();
   catalogReport(files, updateCatalogue(files, { indexed }));
@@ -217,7 +218,7 @@ function indexMerge(src) {
 // pendingFiles: catalogue files without masters yet (pending) or changed since (stale), matched by name
 let pendingFiles = [];
 function sources(src) {
-  if (!src || !fs.existsSync(src)) die(src ? `nicht gefunden: ${src}` : USAGE);
+  if (!src || !fs.existsSync(src)) die(src ? `not found: ${src}` : USAGE);
   const st = fs.statSync(src);
   // a catalogue file: search without any stencil
   if (st.isFile() && /\.json$/i.test(src)) {
@@ -242,7 +243,7 @@ function sources(src) {
       out.push(...k.stencils.map(s => ({ name: s.name, file: r, inner: s.inner, bytes: k.bytes, local: true, masters: s.masters })));
       continue;
     }
-    if (k) warn(`${r} hat sich seit dem Katalog geändert (neu bauen: node tools/stencil.mjs index ${JSON.stringify(src)})`);
+    if (k) warn(`${r} has changed since the catalogue was built (rebuild: node tools/stencil.mjs index ${JSON.stringify(src)})`);
     try {
       out.push(...stencils(f, warn).map(s => ({ name: s.name, file: r, inner: s.inner, bytes: s0.size, local: true, masters: masters(s.zip).map(m => m.name), zip: s.zip })));
     } catch (e) { warn(e.message); }
@@ -261,7 +262,7 @@ function fileCandidates(query) {
 }
 
 function search(src0, query0) {
-  // with --workspace (or --catalog) the catalogue in folder B is the default source: search "<suche>"
+  // with --workspace (or --catalog) the catalogue in folder B is the default source: search "<query>"
   const [src, query] = query0 == null && catPath ? [catPath, src0] : [src0, query0];
   if (!src || query == null) die(USAGE);
   const hits = [];
@@ -276,18 +277,18 @@ function search(src0, query0) {
   const todo = fileCandidates(query);
   if (json) return console.log(JSON.stringify([...hits.map(({ score, ...h }) => h), ...todo], null, 1));
   if (!hits.length && !todo.length) {
-    const open = pendingFiles.length ? ` ${pendingFiles.length} Dateien aus Ordner A sind noch nicht indiziert; mit Hersteller oder Produktfamilie im Suchtext (z. B. "<hersteller> <modell>") werden passende vorgeschlagen.` : '';
-    return console.log(`keine Treffer für "${query}".${open}`);
+    const open = pendingFiles.length ? ` ${pendingFiles.length} files from folder A are not indexed yet; with a vendor or product family in the query (e.g. "<vendor> <model>") matching ones are suggested.` : '';
+    return console.log(`no hits for "${query}".${open}`);
   }
   if (hits.length) {
     const w = Math.max(...hits.map(h => h.master.length));
-    for (const h of hits) console.log(`${h.master.padEnd(w)}  ${h.view.padEnd(5)}  ${h.file}${h.local ? '' : `  (nicht lokal, ${mb(h.bytes)})`}${h.status === 'stale' ? '  (veraltet: neu indizieren)' : ''}`);
+    for (const h of hits) console.log(`${h.master.padEnd(w)}  ${h.view.padEnd(5)}  ${h.file}${h.local ? '' : `  (not local, ${mb(h.bytes)})`}${h.status === 'stale' ? '  (stale: index again)' : ''}`);
   }
-  for (const h of todo) console.log(`noch nicht indiziert: ${h.file}${h.bytes != null ? ` (${mb(h.bytes)})` : ''}${h.status === 'stale' ? ', geändert' : ''}${h.local ? '' : ', holen'}, dann: stencil index <datei> --workspace <B>`);
+  for (const h of todo) console.log(`not indexed yet: ${h.file}${h.bytes != null ? ` (${mb(h.bytes)})` : ''}${h.status === 'stale' ? ', changed' : ''}${h.local ? '' : ', fetch it'}, then: stencil index <file> --workspace <B>`);
   if (!hits.length) return;
   const top = hits[0];
-  console.log(`\n${hits.length} Treffer. Holen: node tools/stencil.mjs extract ${top.local ? JSON.stringify(src.endsWith('.json') ? (stencilsRoot ?? path.dirname(src)) : src) : `<${top.download}>`} "${top.master}" --lib <library>`);
-  if (!top.local) console.log(`Vorher die Datei ${top.download} (${mb(top.bytes)}) aus dem Stencil-Ordner holen.`);
+  console.log(`\n${hits.length} hits. Extract: node tools/stencil.mjs extract ${top.local ? JSON.stringify(src.endsWith('.json') ? (stencilsRoot ?? path.dirname(src)) : src) : `<${top.download}>`} "${top.master}" --lib <library>`);
+  if (!top.local) console.log(`First fetch the file ${top.download} (${mb(top.bytes)}) from the stencil folder.`);
 }
 
 // ---------- library ----------
@@ -331,7 +332,7 @@ function withLock(fn, dir = lib) {
     try { fs.mkdirSync(lock); break; } catch (e) {
       if (e.code !== 'EEXIST') throw e;
       try { if (Date.now() - fs.statSync(lock).mtimeMs > 60000) { fs.rmSync(lock, { recursive: true, force: true }); continue; } } catch { continue; }
-      if (Date.now() - t0 > 20000) die(`${path.basename(dir)}: Index ist gesperrt (${lock}). Läuft noch ein extract? Sonst den Ordner löschen.`);
+      if (Date.now() - t0 > 20000) die(`${path.basename(dir)}: index is locked (${lock}). Is an extract still running? If not, delete that folder.`);
       sleep(100);
     }
   }
@@ -348,15 +349,15 @@ async function extract(src1, name1) {
     const root = stencilsRoot ?? (src0 && fs.existsSync(src0) && fs.statSync(src0).isDirectory() ? src0 : path.dirname(idx));
     for (const f of readCatalogue(idx).files) for (const s of f.stencils ?? []) {
       if (f.status !== 'removed' && s.masters.some(x => x.toLowerCase() === name.toLowerCase()) && !fs.existsSync(path.join(root, f.file))) {
-        die(`Master "${name}" steht in ${f.file}${s.inner ? `!${s.inner}` : ''} (${mb(f.bytes)}), die Datei ist nicht lokal. ` +
-          (catPath ? `Aus Ordner A nach <A-kopie>/${f.file} holen, dann: node tools/stencil.mjs extract "${name}" --stencils <A-kopie> --workspace <B>`
-            : `Holen und dann: node tools/stencil.mjs extract <ordner>/${f.file} "${name}" --lib <library>`));
+        die(`Master "${name}" is in ${f.file}${s.inner ? `!${s.inner}` : ''} (${mb(f.bytes)}), the file is not local. ` +
+          (catPath ? `Fetch it from folder A to <A-copy>/${f.file}, then: node tools/stencil.mjs extract "${name}" --stencils <A-copy> --workspace <B>`
+            : `Fetch it, then: node tools/stencil.mjs extract <folder>/${f.file} "${name}" --lib <library>`));
       }
     }
   };
   if (!src0 || !fs.existsSync(src0)) {
     notLocal(catPath);
-    die(src0 ? `nicht gefunden: ${src0}` : catPath ? `Master "${name}" steht in keinem indizierten Stencil des Katalogs (${catPath}). Suchen: node tools/stencil.mjs search "${name}" --workspace <B>` : USAGE);
+    die(src0 ? `not found: ${src0}` : catPath ? `Master "${name}" is in no indexed stencil of the catalogue (${catPath}). Search: node tools/stencil.mjs search "${name}" --workspace <B>` : USAGE);
   }
   // a catalogue as source: its folder
   const src = fs.statSync(src0).isFile() && /\.json$/i.test(src0) ? path.dirname(src0) : src0;
@@ -371,14 +372,14 @@ async function extract(src1, name1) {
   }
   if (!found.length) {
     notLocal(catPath ?? (srcIsDir && path.join(src, INDEX_NAME)));
-    die(`Master "${name}" nicht gefunden. Suchen: node tools/stencil.mjs search ${JSON.stringify(src)} "${name}"`);
+    die(`Master "${name}" not found. Search: node tools/stencil.mjs search ${JSON.stringify(src)} "${name}"`);
   }
-  if (found.length > 1) warn(`"${name}" steht in ${found.length} Stencils (${found.map(f => f.s.name).join(', ')}), genommen: ${found[0].s.name} (anderer mit --stencil <name>)`);
+  if (found.length > 1) warn(`"${name}" is in ${found.length} stencils (${found.map(f => f.s.name).join(', ')}), taken: ${found[0].s.name} (pick another with --stencil <name>)`);
   const { s, m } = found[0];
   const vendor = vendorOf(s.name), key = `${vendor}/${slugOpt ?? slug(m.name)}`;
   const p = body(s.zip, m);
-  if (!p) die(`Master "${m.name}" hat kein Bild (nur Text/Geometrie in Visio-Shapes, nicht unterstützt)`);
-  if (!/\.emf$/i.test(p)) die(`Master "${m.name}": Bildformat ${path.extname(p)} wird noch nicht umgewandelt (nur EMF)`);
+  if (!p) die(`Master "${m.name}" has no image (only text/geometry in Visio shapes, not supported)`);
+  if (!/\.emf$/i.test(p)) die(`Master "${m.name}": image format ${path.extname(p)} is not converted yet (EMF only)`);
   const files = manifest();
   const bytes = s.bytes();
   const origin = path.basename(s.file) + (s.inner ? `!${s.inner}` : '');
@@ -411,7 +412,7 @@ async function extract(src1, name1) {
     const { watch } = await import('../engine/files.mjs');
     const W = 1600, H = Math.round(W / aspect), out = path.join(lib, `${key}.png`), done = watch(out);
     const b = pngBackend();
-    if (!b.name) warn(`kein PNG: ${b.reason}`);
+    if (!b.name) warn(`no PNG: ${b.reason}`);
     else {
       if (b.name === 'chrome') shot(page(`<img src="data:image/svg+xml;base64,${Buffer.from(r.svg).toString('base64')}" width="${W}" height="${H}" style="display:block">`), out, W, H, { transparent: true });
       else svgToPng(r.svg, out, W, H, { scale: W / r.width, transparent: true });
@@ -436,22 +437,22 @@ async function extract(src1, name1) {
   }
 
   if (json) return console.log(JSON.stringify({ ok: true, ref: `lib:${key}`, ...entry, ...(catalogue ? { catalogue } : {}), files: withTo(files.list), upload: files.changed().map(f => f.path), warnings }, null, 1));
-  console.log(`lib:${key}\n  ${m.name} (${view}${u ? `, ${u} HE` : ''}, ${r.width} x ${r.height}, ${Math.round(r.svg.length / 1024)} KB)\n  -> ${path.join(lib, file)}`);
+  console.log(`lib:${key}\n  ${m.name} (${view}${u ? `, ${u} U` : ''}, ${r.width} x ${r.height}, ${Math.round(r.svg.length / 1024)} KB)\n  -> ${path.join(lib, file)}`);
   if (entry.png) console.log(`  -> ${path.join(lib, entry.png)}`);
-  console.log(`  Quelle: ${stencilRef ? path.join(lib, stencilRef) : origin}`);
-  for (const w of r.warnings) console.log(`  Warnung: ${w}`);
+  console.log(`  source: ${stencilRef ? path.join(lib, stencilRef) : origin}`);
+  for (const w of r.warnings) console.log(`  warning: ${w}`);
   const changed = files.changed();
-  console.log(changed.length ? `  geändert: ${changed.map(f => rel(lib, f.path)).join(', ')}` : '  unverändert (alles schon in der Library)');
+  console.log(changed.length ? `  changed: ${changed.map(f => rel(lib, f.path)).join(', ')}` : '  unchanged (everything already in the library)');
 }
 
 // rebuild index.json: current index.json (unless --rebuild) + every sidecar; sidecars win
 function reindex() {
-  if (prune && ws) die('--prune ist im Workspace abgeschaltet: lokal liegen nur die geholten Library-Dateien, in Ordner B wird nichts gelöscht.');
+  if (prune && ws) die('--prune is disabled in a workspace: only the fetched library files are local, nothing is deleted in folder B.');
   const files = manifest();
   let report;
   withLock(() => {
     let index = {};
-    if (!rebuild) { try { index = readFresh(); } catch (e) { warn(`index.json unlesbar (${e.message}), wird aus den Sidecars neu aufgebaut`); } }
+    if (!rebuild) { try { index = readFresh(); } catch (e) { warn(`index.json unreadable (${e.message}), rebuilding it from the sidecars`); } }
     const side = sidecars();
     const added = Object.keys(side).filter(k => !index[k]);
     const merged = { ...index, ...side };
@@ -461,22 +462,22 @@ function reindex() {
     report = { entries: Object.keys(merged).length, sidecars: Object.keys(side).length, added, missing, pruned: prune ? missing : [] };
   });
   if (json) return console.log(JSON.stringify({ ok: true, index: INDEX(), ...report, files: withTo(files.list), upload: files.changed().map(f => f.path), warnings }, null, 1));
-  console.log(`${INDEX()}: ${report.entries} Einträge (${report.sidecars} Sidecars), ${files.list[0].status}`);
-  if (report.added.length) console.log(`  ergänzt: ${report.added.join(', ')}`);
-  if (report.missing.length) console.log(`  ${prune ? 'entfernt' : 'Datei fehlt (mit --prune entfernen)'}: ${report.missing.join(', ')}`);
+  console.log(`${INDEX()}: ${report.entries} entries (${report.sidecars} sidecars), ${files.list[0].status}`);
+  if (report.added.length) console.log(`  added: ${report.added.join(', ')}`);
+  if (report.missing.length) console.log(`  ${prune ? 'removed' : 'file missing (remove with --prune)'}: ${report.missing.join(', ')}`);
 }
 
 function libSearch(query) {
   if (query == null) die(USAGE);
   const index = readIndex(lib), side = sidecars();
-  if (!index && !Object.keys(side).length) die(`keine Library in ${lib} (index.json fehlt). Anlegen mit: node tools/stencil.mjs extract <stencil> "<master>" --lib ${JSON.stringify(lib)}`);
+  if (!index && !Object.keys(side).length) die(`no library in ${lib} (index.json missing). Create it with: node tools/stencil.mjs extract <stencil> "<master>" --lib ${JSON.stringify(lib)}`);
   const all = { ...side, ...(index ?? {}) };
   const hits = Object.entries(all).map(([k, e]) => ({ ref: `lib:${k}`, ...e, score: match(query, k, e.vendor ?? '', e.name ?? '', e.view ?? '') }))
     .filter(h => h.score).sort((a, b) => b.score - a.score || a.ref.localeCompare(b.ref, 'en', { numeric: true }));
   if (json) return console.log(JSON.stringify(hits.map(({ score, ...h }) => h), null, 1));
-  if (!hits.length) return console.log(`keine Treffer für "${query}" in ${lib}. Aus den Stencils holen: node tools/stencil.mjs search <stencil-ordner> "${query}"`);
+  if (!hits.length) return console.log(`no hits for "${query}" in ${lib}. Get it from the stencils: node tools/stencil.mjs search <stencil-folder> "${query}"`);
   const w = Math.max(...hits.map(h => h.ref.length));
-  for (const h of hits) console.log(`${h.ref.padEnd(w)}  ${String(h.view ?? '').padEnd(5)}  ${h.u ? `${h.u} HE` : '    '}  ${h.name}`);
+  for (const h of hits) console.log(`${h.ref.padEnd(w)}  ${String(h.view ?? '').padEnd(5)}  ${h.u ? `${String(h.u).padStart(2)} U` : '    '}  ${h.name}`);
 }
 
 if (cmd === 'search') search(rest[0], rest[1]);

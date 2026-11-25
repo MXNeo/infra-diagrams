@@ -1,20 +1,10 @@
 infra-diagrams
-Copyright 2026 Die Autorinnen und Autoren von infra-diagrams / The infra-diagrams authors
+Copyright 2026 The infra-diagrams authors
 
-Lizenz / License: Apache-2.0, siehe / see LICENSE.
+License: Apache-2.0, see LICENSE.
 
-Die Demo-Marke "Beispiel Networks" (Logo und Gerätefronten, tools/gen/beispiel-networks.mjs) ist frei erfunden
-und eine eigene Zeichnung unter der Lizenz dieses Projekts.
-The demo brand "Beispiel Networks" (logo and device fronts, tools/gen/beispiel-networks.mjs) is fictitious and an
+The demo brand "Example Networks" (logo and device fronts, tools/gen/example-networks.mjs) is fictitious and an
 original drawing under this project's licence.
-
-
-Marken und Bildrechte
----------------------
-
-Dieses Projekt ist nicht mit den genannten Herstellern verbunden und wird von ihnen weder unterstützt noch gesponsert. Herstellernamen und Produktbezeichnungen (z. B. Dell, PowerEdge, Fortinet, FortiGate, Windows, macOS, Linux, Proxmox, Ceph, VMware, Veeam, Wasabi) werden ausschließlich zur sachlichen Bezeichnung der jeweiligen Produkte verwendet. Sie sind Marken oder eingetragene Marken ihrer jeweiligen Inhaber, u. a.: Dell Technologies, Dell und andere Marken sind Marken der Dell Inc. oder ihrer Tochtergesellschaften. Fortinet und FortiGate sind eingetragene Marken der Fortinet, Inc. Windows ist eine Marke der Microsoft-Unternehmensgruppe. macOS ist eine Marke der Apple Inc., eingetragen in den USA und anderen Ländern und Regionen. Linux® ist eine eingetragene Marke von Linus Torvalds in den USA und anderen Ländern. Proxmox® ist eine eingetragene Marke der Proxmox Server Solutions GmbH.
-
-Das Repository enthält keine Herstellerlogos, Produktfotos oder Hersteller-Stencils. Alle Gerätefronten und Beispielbilder sind eigene, generische Zeichnungen; die Marke „Beispiel Networks“ in den Beispielen ist frei erfunden. Die Lizenz dieses Projekts umfasst keine Rechte an Marken Dritter. Wer eigene Logos oder Herstellerbilder einbinden möchte, legt sie lokal in `assets/local/` und `brands.local.json` ab (nicht versioniert) und ist selbst dafür verantwortlich, die Nutzungsrechte und Markenrichtlinien des jeweiligen Herstellers einzuhalten (siehe docs/logo-nutzung.md). Hersteller-Stencils (z. B. von VisioCafe) unterliegen eigenen Lizenzen, die Weitergabe, Veränderung und öffentliche Nutzung häufig untersagen.
 
 
 Trademarks and image rights
@@ -22,4 +12,12 @@ Trademarks and image rights
 
 This project is not affiliated with, endorsed or sponsored by any of the vendors mentioned. Vendor and product names (e.g. Dell, PowerEdge, Fortinet, FortiGate, Windows, macOS, Linux, Proxmox, Ceph, VMware, Veeam, Wasabi) are used solely to identify the respective products and are trademarks or registered trademarks of their respective owners, including: Dell Technologies, Dell and other trademarks are trademarks of Dell Inc. or its subsidiaries. Fortinet and FortiGate are registered trademarks of Fortinet, Inc. Windows is a trademark of the Microsoft group of companies. macOS is a trademark of Apple Inc., registered in the U.S. and other countries and regions. Linux® is the registered trademark of Linus Torvalds in the U.S. and other countries. Proxmox® is a registered trademark of Proxmox Server Solutions GmbH.
 
-This repository contains no vendor logos, product photos or vendor stencils. All device fronts and example images are our own generic drawings; the brand "Beispiel Networks" used in the examples is fictitious. The project licence grants no rights in third-party trademarks. If you add your own logos or vendor images locally (`assets/local/`, `brands.local.json`, both git-ignored), you are responsible for complying with the respective vendor's licence terms and trademark guidelines (see docs/logo-nutzung.md). Vendor stencils (e.g. from VisioCafe) are subject to their own licences, which often prohibit redistribution, modification and public use.
+This repository contains no vendor logos, product photos or vendor stencils. All device fronts and example images are our own generic drawings; the brand "Example Networks" used in the examples is fictitious. The project licence grants no rights in third-party trademarks. If you add your own logos or vendor images locally (`assets/local/`, `brands.local.json`, both git-ignored), you are responsible for complying with the respective vendor's licence terms and trademark guidelines (see docs/logo-usage.md). Vendor stencils (e.g. from VisioCafe) are subject to their own licences, which often prohibit redistribution, modification and public use.
+
+
+Marken und Bildrechte (deutsche Fassung)
+----------------------------------------
+
+Dieses Projekt ist nicht mit den genannten Herstellern verbunden und wird von ihnen weder unterstützt noch gesponsert. Herstellernamen und Produktbezeichnungen (z. B. Dell, PowerEdge, Fortinet, FortiGate, Windows, macOS, Linux, Proxmox, Ceph, VMware, Veeam, Wasabi) werden ausschließlich zur sachlichen Bezeichnung der jeweiligen Produkte verwendet. Sie sind Marken oder eingetragene Marken ihrer jeweiligen Inhaber, u. a.: Dell Technologies, Dell und andere Marken sind Marken der Dell Inc. oder ihrer Tochtergesellschaften. Fortinet und FortiGate sind eingetragene Marken der Fortinet, Inc. Windows ist eine Marke der Microsoft-Unternehmensgruppe. macOS ist eine Marke der Apple Inc., eingetragen in den USA und anderen Ländern und Regionen. Linux® ist eine eingetragene Marke von Linus Torvalds in den USA und anderen Ländern. Proxmox® ist eine eingetragene Marke der Proxmox Server Solutions GmbH.
+
+Das Repository enthält keine Herstellerlogos, Produktfotos oder Hersteller-Stencils. Alle Gerätefronten und Beispielbilder sind eigene, generische Zeichnungen; die Marke „Example Networks“ in den Beispielen ist frei erfunden. Die Lizenz dieses Projekts umfasst keine Rechte an Marken Dritter. Wer eigene Logos oder Herstellerbilder einbinden möchte, legt sie lokal in `assets/local/` und `brands.local.json` ab (nicht versioniert) und ist selbst dafür verantwortlich, die Nutzungsrechte und Markenrichtlinien des jeweiligen Herstellers einzuhalten (siehe docs/logo-usage.md). Hersteller-Stencils (z. B. von VisioCafe) unterliegen eigenen Lizenzen, die Weitergabe, Veränderung und öffentliche Nutzung häufig untersagen.

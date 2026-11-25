@@ -1,60 +1,54 @@
 # Changelog
 
-Freigaben aus dem Review (neueste unten).
+Approvals from the review (newest at the bottom). `tools/promote.mjs` appends one line per approval.
 
-- 2026-10-29 `badge` v1: Variante B freigegeben
-- 2026-10-29 `beam` v1: Variante A freigegeben
-- 2026-10-29 `glow` v1: Variante B freigegeben
-- 2026-10-29 `vm-cube` v1: Variante B freigegeben
-- 2026-10-29 `zone` v1: Variante B freigegeben
-- 2026-10-29 `firewall` v1: Variante B freigegeben – kompakte Desktop-Firewall
-- 2026-10-29 `line` v1: Variante A aus `line` freigegeben – weiß, für dunkle Hintergründe
-- 2026-10-29 `line-muted` v1: Variante B aus `line` freigegeben – gedämpft, für helle Hintergründe
-- 2026-10-29 `client` v1: Variante B aus `client` freigegeben – Graphit, cyan Kantenlicht
-- 2026-10-29 `client-windows` v1: abgeleitet von `client`
-- 2026-10-29 `client-mac` v1: abgeleitet von `client`
-- 2026-10-29 `client-linux` v1: abgeleitet von `client`
-- 2026-10-29 `chevrons` v1: Variante A aus `chevrons` freigegeben – flache Chevrons, cyan, weicher Schatten
-- 2026-10-29 `glow` v2: Variante A aus `glow` freigegeben – ein Ton, unter einem Element (under/tone)
+- 2026-10-29 `badge` v1: variant B approved
+- 2026-10-29 `beam` v1: variant A approved
+- 2026-10-29 `glow` v1: variant B approved
+- 2026-10-29 `vm-cube` v1: variant B approved
+- 2026-10-29 `zone` v1: variant B approved
+- 2026-10-29 `firewall` v1: variant B approved – compact desktop firewall
+- 2026-10-29 `line` v1: variant A from `line` approved – white, for dark backgrounds
+- 2026-10-29 `line-muted` v1: variant B from `line` approved – muted, for light backgrounds
+- 2026-10-29 `client` v1: variant B from `client` approved – graphite, cyan edge light
+- 2026-10-29 `client-windows` v1: derived from `client`
+- 2026-10-29 `client-mac` v1: derived from `client`
+- 2026-10-29 `client-linux` v1: derived from `client`
+- 2026-10-29 `chevrons` v1: variant A from `chevrons` approved – flat chevrons, cyan, soft shadow
+- 2026-10-29 `glow` v2: variant A from `glow` approved – one tone, under an element (under/tone)
 
-## 2026-10-29 Markenregister
-- Markenregister `brands.json`, Engine löst `"brand"` auf Flächen auf: intern Logo, extern Text
-- `firewall`, `client-windows`, `client-mac`, `client-linux` lesen Logo und Front über das Markenregister (Optik unverändert)
-- `render.mjs --audience`, neues `tools/audience.mjs`
-- 2026-10-29 `brand-text` v1: Variante A aus `brand-text` freigegeben – Herstellername als Text für extern
-- 2026-11-21 `firewall` v2: Variante A aus `firewall` freigegeben – neutrale helle Front mit 4+1 Ports
-- 2026-11-21 `server-1u` v1: Variante A aus `server-1u` freigegeben – 1 HE, realistische Tiefe, Markenplatz mittig
-- 2026-11-21 `server-2u` v1: Variante A aus `server-2u` freigegeben – 2 HE, realistische Tiefe, Markenplatz mittig
+## 2026-10-29 Brand register
+- Brand register `brands.json`; the engine resolves `"brand"` on faces: logo for `intern`, text for `extern`
+- `firewall`, `client-windows`, `client-mac`, `client-linux` read logo and front from the brand register (look unchanged)
+- `render.mjs --audience`, new `tools/audience.mjs`
+- 2026-10-29 `brand-text` v1: variant A from `brand-text` approved – vendor name as text for `extern`
+- 2026-11-21 `firewall` v2: variant A from `firewall` approved – neutral light front with 4+1 ports
+- 2026-11-21 `server-1u` v1: variant A from `server-1u` approved – 1U, realistic depth, brand slot in the centre
+- 2026-11-21 `server-2u` v1: variant A from `server-2u` approved – 2U, realistic depth, brand slot in the centre
 
 ## 2026-11-21 Engine
-- Boden-Strahlen in der Boden-Ebene statt nach Startpunkt sortiert (Strahl lag über Box, wenn er an deren Kante startete)
-- 2026-11-22 `crossing` v1: Variante A aus `crossing` freigegeben – Brücke mit runden Rampen
-- 2026-11-22 `tunnel` v1: Variante A aus `tunnel` freigegeben – Glasröhre, Verbindungen laufen durch
-- 2026-11-24 `platform` v1: Variante B aus `platform` freigegeben – Graphit-Stufe, Titel vorne an der Kante
-- 2026-11-24 `tag` v1: Variante A aus `tag` freigegeben – Callout über dem Gerät
-- 2026-11-24 `cloud` v1: Variante A aus `cloud` freigegeben – Schwebende Glas-Wolke
-- 2026-11-24 `bundle` v1: Variante A aus `bundle` freigegeben – Feine leuchtende Leitungen
-- 2026-11-24 `legend` v1: Variante A aus `legend` freigegeben – Glas-Karte: dunkle Karte, feiner Cyan-Rand, automatisch aus der Szene befüllt
-- 2026-11-24 `span` v1: Variante A aus `span` freigegeben – Flacher Doppelpfeil am Boden, Navy-Mitte zu Cyan-Spitzen, Text im Schaft
-- 2026-11-24 `rack` v1: Variante A aus `rack` freigegeben – Flache Frontansicht, HE-Nummern links, Beschriftung seitlich
-- 2026-11-24 `diagram-2d` v1: Variante A aus `diagram-2d` freigegeben – Dunkle Karten mit farbigem Kopfstreifen, gefüllte Knoten
-- 2026-11-24 `level` v1: Variante A aus `level` freigegeben – Graphit-Etagen, Namensschild vorne links, offene Kabeltrasse
+- Ground beams sorted within the ground layer instead of by start point (a beam was drawn over a box when it started at its edge)
+- 2026-11-22 `crossing` v1: variant A from `crossing` approved – bridge with rounded ramps
+- 2026-11-22 `tunnel` v1: variant A from `tunnel` approved – glass tube, connections run through it
+- 2026-11-24 `platform` v1: variant B from `platform` approved – graphite step, title at the front edge
+- 2026-11-24 `tag` v1: variant A from `tag` approved – callout above the device
+- 2026-11-24 `cloud` v1: variant A from `cloud` approved – floating glass cloud
+- 2026-11-24 `bundle` v1: variant A from `bundle` approved – fine glowing lines
+- 2026-11-24 `legend` v1: variant A from `legend` approved – glass card: dark card, fine cyan border, filled automatically from the scene
+- 2026-11-24 `span` v1: variant A from `span` approved – flat double arrow on the ground, navy centre to cyan tips, text in the shaft
+- 2026-11-24 `rack` v1: variant A from `rack` approved – flat front view, U numbers on the left, labels at the side
+- 2026-11-24 `diagram-2d` v1: variant A from `diagram-2d` approved – dark cards with a coloured header strip, filled nodes
+- 2026-11-24 `level` v1: variant A from `level` approved – graphite floors, name tag at the front left, open cable tray
 
 ## 2026-11-24 Designs
-- `designs/hypermodern.json` (bisheriger Stil, Standard) und Szenen-Schlüssel `design`, `colors`, `links`, `components` für Iso, 2D und Rack
-- Farbrollen in `tokens.json` (bg, surface, surfaceAlt, edge, text, textSoft, textMuted, accent, accentStrong, accentSoft, ok, warn, error, neutral) mit den bisherigen Werten; Engines und Komponenten nutzen sie statt fester Farben (Ausgabe unverändert)
-- Verbindungstypen überall (`"type"` an Iso `line`, `beam`, `span`, `tunnel`, Bündel-Adern), Standard-Tabelle mit lan, wan, san, vpn, oob, backup, replication, log, rj45, fiber
-- Bonds (`"bond"`, `"bondLabel"`) in 2D und an Iso `line`/`beam`; 2D-`zone`, Gruppen mit `"layout": "row"`
-- Review: Design-Kandidaten (`"kind": "design"`), Demos mit `"scenes"` und Vergleichszeilen (`"cells"`); promote schreibt Designs nach `designs/`
-- 2026-11-24 `klassisch` v1: Variante B aus `klassisch` freigegeben – Business-Clean: weiße Karten mit Kopfleiste, Ring-Knoten, graue Zonen
-- 2026-11-24 `diagram-2d` v2: Variante B aus `ports` freigegeben – Port-Markierungen: eigene Anschlusspunkte, Quadrate an der Kante, Portnamen
-- 2026-11-25 `switch-1u` v1: Variante A aus `basisgeraete` freigegeben – Detailliert: bisherige Rack-Fronten, neue Geräte im selben Stil
-- 2026-11-25 `switch-2u` v1: Variante A aus `basisgeraete` freigegeben – Detailliert: bisherige Rack-Fronten, neue Geräte im selben Stil
-- 2026-11-25 `patch-24` v1: Variante A aus `basisgeraete` freigegeben – Detailliert: bisherige Rack-Fronten, neue Geräte im selben Stil
-- 2026-11-25 `storage-2u` v1: Variante A aus `basisgeraete` freigegeben – Detailliert: bisherige Rack-Fronten, neue Geräte im selben Stil
-- 2026-11-25 `backup-server` v1: Variante A aus `basisgeraete` freigegeben – Detailliert: bisherige Rack-Fronten, neue Geräte im selben Stil
-- 2026-11-25 `tape-library` v1: Variante A aus `basisgeraete` freigegeben – Detailliert: bisherige Rack-Fronten, neue Geräte im selben Stil
-- 2026-11-25 `ups-2u` v1: Variante A aus `basisgeraete` freigegeben – Detailliert: bisherige Rack-Fronten, neue Geräte im selben Stil
-- 2026-11-25 `fronts` v1: Variante A aus `basisgeraete` freigegeben – Detailliert: bisherige Rack-Fronten, neue Geräte im selben Stil
-- 2026-11-25 Glow nur auf Wunsch: `rack` ohne Boden-Glow, Kurzform `"glow": "gold"` an Objekten (iso, 2d, rack), Töne `gold`, `white`, `accent`
-- 2026-11-25 Herstellerneutral als Standard: `firewall` v3, `server-1u` v2, `server-2u` v2 mit leeren Markenplätzen (`"id": null`, gezeichnete Front, kein Herstellername); Rack-Geräte `server-1u`, `server-2u`, `firewall-1u` ohne Standardmarke. Szenen, Beispiele und Demos, die die alte Vorgabe nutzten, nennen ihre Marke jetzt selbst (Bilder unverändert)
+- `designs/hypermodern.json` (the existing style, default) and the scene keys `design`, `colors`, `links`, `components` for iso, 2D and rack
+- Colour roles in `tokens.json` (bg, surface, surfaceAlt, edge, text, textSoft, textMuted, accent, accentStrong, accentSoft, ok, warn, error, neutral) with the previous values; engines and components use them instead of fixed colours (output unchanged)
+- Link types everywhere (`"type"` on iso `line`, `beam`, `span`, `tunnel`, bundle lanes), default table with lan, wan, san, vpn, oob, backup, replication, log, rj45, fiber
+- Bonds (`"bond"`, `"bondLabel"`) in 2D and on iso `line`/`beam`; 2D `zone`, groups with `"layout": "row"`
+- Review: design candidates (`"kind": "design"`), demos with `"scenes"` and comparison rows (`"cells"`); promote writes designs to `designs/`
+- 2026-11-24 `klassisch` v1 (classic design): variant B from `klassisch` approved – business clean: white cards with a header bar, ring nodes, grey zones
+- 2026-11-24 `diagram-2d` v2: variant B from `ports` approved – port markers: own connection points, squares at the edge, port names
+- 2026-11-25 `switch-1u`, `switch-2u`, `patch-24`, `storage-2u`, `backup-server`, `tape-library`, `ups-2u`, `fronts` v1: variant A from `basisgeraete` (base devices) approved – detailed: the existing rack fronts, new devices in the same style
+- 2026-11-25 Glow only on request: `rack` without ground glow, short form `"glow": "gold"` on objects (iso, 2d, rack), tones `gold`, `white`, `accent`
+- 2026-11-25 Vendor-neutral by default: `firewall` v3, `server-1u` v2, `server-2u` v2 with empty brand slots (`"id": null`, drawn front, no vendor name); rack devices `server-1u`, `server-2u`, `firewall-1u` without a default brand. Scenes, examples and demos that relied on the old default now name their brand themselves (images unchanged)
+- 1.1.0: documentation in English, README section "How to use it: operating modes" with prompt examples, `asset add` for user-supplied device images (with crop), `"design": "classic"` alias, English CLI messages, primary example 01 with English labels.

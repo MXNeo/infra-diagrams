@@ -1,6 +1,6 @@
 {
-  "_doc": "Vorlage für die private brands.local.json (nicht versioniert, steht in .gitignore). Kopieren nach brands.local.json und anpassen. Wird beim Laden rekursiv über brands.json gelegt: Objekte werden zusammengeführt, Werte und Listen ersetzt. Nur eintragen, was das eigene Unternehmen geklärt hat; Nachweise (Vertrag, Freigabe-Mail) außerhalb des Repos ablegen. Der Eintrag unten ist frei erfunden und zeigt nur das Format. Siehe docs/logo-nutzung.md.",
-  "beispiel-hersteller": { "name": "Beispiel-Hersteller", "category": "Storage (fiktiv)", "extern": true,
-                           "status": "Erfundenes Beispiel: Freigabe von <wer> am <Datum>, Nachweis unter <Ablageort>",
-                           "assets": { "mark": "assets/local/beispiel-hersteller-logo.png" } }
+  "_doc": "Template for the private brands.local.json (untracked, listed in .gitignore). Copy to brands.local.json and adapt. It is merged recursively over brands.json when loading: objects are merged, values and lists replaced. Only enter what your own organisation has cleared; keep the evidence (contract, clearance e-mail) outside the repository. The entry below is fictitious and only shows the format. See docs/logo-usage.md.",
+  "example-vendor": { "name": "Example Vendor", "category": "Storage (fictitious)", "extern": true,
+                           "status": "Fictitious example: cleared by <who> on <date>, evidence at <location>",
+                           "assets": { "mark": "assets/local/example-vendor-logo.png" } }
 }

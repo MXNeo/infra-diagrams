@@ -3,7 +3,7 @@
   "kind": "tag",
   "version": 1,
   "approved": "2026-11-24",
-  "note": "Callout: Pille schwebt über dem Gerät, Linie zum Gerät",
+  "note": "Callout: pill floats above the device, line to the device",
   "params": {
     "style": "callout",
     "lift": 1.8,

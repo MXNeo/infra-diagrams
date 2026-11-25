@@ -3,7 +3,7 @@
   "kind": "beam",
   "version": 1,
   "approved": "2026-10-29",
-  "note": "Flaches Band am Boden, Text liegt auf dem Boden",
+  "note": "Flat band on the floor, text lies on the floor",
   "params": {
     "z": 0,
     "width": 0.5,

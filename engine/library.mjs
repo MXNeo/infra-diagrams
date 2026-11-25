@@ -48,20 +48,20 @@ export function libItem(ref, dir) {
   const key = ref.slice(4), q = key.split('/').pop().replace(/-/g, ' ');
   const index = readIndex(dir), e = index?.[key] ?? sidecar(dir, key);
   if (!index && !e) {
-    throw new Error(`Asset-Library nicht gefunden: ${path.join(dir, 'index.json')} fehlt (für "${ref}"). ` +
-      `Ordner angeben mit "library" in der Szene oder INFRA_DIAGRAMS_ASSET_LIBRARY; Eintrag anlegen: ` +
-      `node tools/stencil.mjs search <stencil-ordner> "${q}", dann node tools/stencil.mjs extract <stencil> "<master>" --lib "${dir}"`);
+    throw new Error(`Asset library not found: ${path.join(dir, 'index.json')} is missing (for "${ref}"). ` +
+      `Set the folder with "library" in the scene or INFRA_DIAGRAMS_ASSET_LIBRARY; add the entry: ` +
+      `node tools/stencil.mjs search <stencil-folder> "${q}", then node tools/stencil.mjs extract <stencil> "<master>" --lib "${dir}"`);
   }
   if (!e) {
     // similar entries: share a model word of the slug (e.g. "s2"), generic words left out
     const want = words(key.split('/').pop()).filter(w => w.length > 2 && !['front', 'rear', 'other'].includes(w));
     const near = Object.keys(index).filter(k => want.some(w => k.includes(w))).slice(0, 5);
-    throw new Error(`Library-Eintrag "${ref}" nicht in ${path.join(dir, 'index.json')}.` +
-      (near.length ? ` Ähnlich: ${near.map(k => `lib:${k}`).join(', ')}.` : '') +
-      ` Suchen: node tools/stencil.mjs lib "${q}" --lib "${dir}"; aus den Stencils holen: node tools/stencil.mjs search <stencil-ordner> "${q}"`);
+    throw new Error(`Library entry "${ref}" not in ${path.join(dir, 'index.json')}.` +
+      (near.length ? ` Similar: ${near.map(k => `lib:${k}`).join(', ')}.` : '') +
+      ` Search: node tools/stencil.mjs lib "${q}" --lib "${dir}"; fetch from the stencils: node tools/stencil.mjs search <stencil-folder> "${q}"`);
   }
   const src = path.resolve(dir, e.file);
-  if (!fs.existsSync(src)) throw new Error(`Library-Eintrag "${ref}": Datei fehlt (${src}). Neu holen mit node tools/stencil.mjs extract …`);
+  if (!fs.existsSync(src)) throw new Error(`Library entry "${ref}": file missing (${src}). Extract it again with node tools/stencil.mjs extract …`);
   const [w, h] = e.size ?? [1, 1];
   return { ...e, key, vendor: e.vendor ?? libVendor(ref), src, w, h, aspect: e.aspect ?? w / h };
 }

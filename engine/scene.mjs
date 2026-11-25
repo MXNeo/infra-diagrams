@@ -72,17 +72,21 @@ function fitFront(p, ctx) {
   const { id: id0, asset = 'mark' } = typeof b === 'string' ? { id: b } : b, id = id0 ?? (isLib(asset) ? libVendor(asset) : null);
   const src = isLib(asset) ? asset : id != null ? ctx.brands[id]?.assets?.[asset] : null;
   if (!src) return;
-  const [w, d] = p.size, aspect = isLib(src) ? libItem(src, ctx.library).aspect : (([iw, ih]) => iw / ih)(imageSize(path.join(ROOT, src)));
+  const [w, d] = p.size, aspect = isLib(src) ? libItem(src, ctx.library).aspect : (([iw, ih]) => iw / ih)(imageSize(path.resolve(ROOT, src)));
   p.size = [w, d, Math.max(1, Math.round(w / aspect / 0.8)) * 0.8];
 }
 
 // ---------- designs ----------
 // designs/<name>.json: { name, label, note, tokens, links, components }; "staging:<name>/A" = design candidate
-export function design(name) {
+// English names of designs whose file keeps its original name ("design": "classic" = designs/klassisch.json)
+export const DESIGN_ALIASES = { classic: 'klassisch' };
+
+export function design(name0) {
+  const name = DESIGN_ALIASES[name0] ?? name0;
   const staged = name.match(/^staging:([\w-]+)\/([A-Z])$/);
   const f = staged ? path.join(ROOT, 'staging', staged[1], `${staged[2]}.json`) : path.join(ROOT, 'designs', `${name}.json`);
   if (!fs.existsSync(f)) {
-    const review = fs.existsSync(path.join(ROOT, 'staging', name)) ? ` - noch im Review, Kandidat mit "design": "staging:${name}/A"` : '';
+    const review = fs.existsSync(path.join(ROOT, 'staging', name)) ? ` - still in review, candidate with "design": "staging:${name}/A"` : '';
     throw new Error(`design "${name}" not found (designs/${name}.json)${review}`);
   }
   return readJSON(f);
@@ -148,9 +152,29 @@ export const brandsLocalFile = () => {
   const f = env ? path.resolve(env) : path.join(ROOT, 'brands.local.json');
   return fs.existsSync(f) ? f : null;
 };
+// Image files named in brands.local.json are relative to that file's folder (a workspace keeps its own images in
+// <B>/assets/), falling back to the project root (older files with "assets/local/…" next to another override file).
+// A role may be { "file": "<path>", "crop": [x0, y0, x1, y1] } (written by "asset add"): the engine crops at render
+// time ("<path>#crop=…", engine/iso.mjs imageRef). "lib:" references stay as they are.
+export function localAssets(local, dir) {
+  const out = {};
+  for (const [id, b] of Object.entries(local)) {
+    if (!isObj(b) || !isObj(b.assets)) { out[id] = b; continue; }
+    const assets = {};
+    for (const [role, v] of Object.entries(b.assets)) {
+      const { file, crop } = isObj(v) ? v : { file: v };
+      if (typeof file !== 'string' || !file || isLib(file)) { assets[role] = isObj(v) ? file : v; continue; }
+      const own = path.resolve(dir, file), root = path.resolve(ROOT, file);
+      const abs = path.isAbsolute(file) || fs.existsSync(own) || !fs.existsSync(root) ? own : root;
+      assets[role] = Array.isArray(crop) && crop.length === 4 ? `${abs}#crop=${crop.join(',')}` : abs;
+    }
+    out[id] = { ...b, assets };
+  }
+  return out;
+}
 export const brands = () => {
   const base = readJSON(path.join(ROOT, 'brands.json')), local = brandsLocalFile();
-  return local ? merge(base, readJSON(local)) : base;
+  return local ? merge(base, localAssets(readJSON(local), path.dirname(local))) : base;
 };
 
 // text style for brands rendered without logo, until a "brand-text" component is approved
@@ -176,7 +200,7 @@ function brandFace({ brand: ref, ...rest }, ctx) {
     src = item.src;
   }
   if (src && (ctx.audience === 'intern' || b.extern === true)) return { ...rest, image: { ...image, src } };
-  ctx.report.add(`${b.name} (${asset}): ${src ? 'extern nicht freigegeben' : 'kein Logo hinterlegt'}`);
+  ctx.report.add(`${b.name} (${asset}): ${src ? 'not cleared for extern' : 'no logo on file'}`);
   if (fallback === 'none') return rest;
   if (isObj(fallback)) return merge(rest, fallback);   // a neutral face, e.g. a generic device front
   const st = merge(ctx.text, text ?? {});
@@ -346,7 +370,8 @@ function anchors(nodes) {
 // legend entries from the scene: numbered badges with "legend", beams/tunnels/bundles by their label
 // (or "legend" text; "legend": false leaves one out), tag states, then explicit extra items
 // Connections with "type" (lines, beams, spans, tunnels) are listed once per type with the link table's "legend".
-function legendEntries(nodes, extra = [], th) {
+// states: legend texts of the tag states (legend option "states", e.g. { "active": "Active" }) over the defaults
+function legendEntries(nodes, extra = [], th, states0) {
   const out = [], seen = new Set();
   const add = (key, e) => { if (e.text && !seen.has(key)) { seen.add(key); out.push(e); } };
   const lt = p => th.links[p.type] ?? {};
@@ -365,7 +390,7 @@ function legendEntries(nodes, extra = [], th) {
     }
     if ((kind === 'line' || kind === 'span') && p.type != null) add(key(kind, p), { swatch: 'line', color: p.stroke ?? p.color, dash: p.dash, text: text(p) });
   }
-  const states = { active: 'Aktiv', passive: 'Standby', warn: 'Warnung', error: 'Störung' };
+  const states = { active: 'Aktiv', passive: 'Standby', warn: 'Warnung', error: 'Störung', ...(states0 ?? {}) };
   for (const { kind, params: p } of nodes) if (kind === 'tag' && states[p.status]) add(`tag${p.status}`, { swatch: 'dot', status: p.status, text: states[p.status] });
   return [...out, ...(extra ?? [])];
 }
@@ -467,7 +492,8 @@ export function build(scene, { candidate, audience } = {}) {
   // legend: on when the scene asks for it ("legend": true or {...}) or a legend style is under review
   const legendStyle = styleParams('legend', th, candidate);
   const legendOn = scene.legend || candidate?.kind === 'legend';
-  const legend = legendOn ? { ...merge(legendStyle, isObj(scene.legend) ? scene.legend : {}), entries: legendEntries(nodes, scene.legend?.items, th) } : null;
+  const lg = legendOn ? merge(legendStyle, isObj(scene.legend) ? scene.legend : {}) : null;
+  const legend = lg ? { ...lg, entries: legendEntries(nodes, scene.legend?.items, th, lg.states) } : null;
   const out = iso.svg({ background: scene.background ?? '$bg', pad: scene.pad ?? 24, scale: scene.scale ?? 1, legend });
   return { ...out, audience: ctx.audience, fallbacks: [...ctx.report] };
 }

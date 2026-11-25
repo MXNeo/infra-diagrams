@@ -1,31 +1,31 @@
-# Prompt-Beispiele
+# Prompt examples
 
-Jeder Ordner enthält den Prompt, den man der Skill in natürlicher Sprache gibt (`prompt.md`), die Szene, die
-daraus entsteht (`scene.json`), und das Ergebnis (`render.png` für intern, `render-extern.png`, wo extern
-Logos durch Text ersetzt werden). Ein Ordner mit einer Szene je Ansicht (`iso.json`, `2d.json`, `rack.json`
-statt `scene.json`) bekommt je Szene `render-<name>.png` und `render-<name>-extern.png`.
+Each folder contains the prompt you give the skill in plain language (`prompt.md`), the scene it produces
+(`scene.json`) and the result (`render.png` for the internal audience, `render-extern.png` where the external
+picture replaces logos with text). A folder with one scene per view (`iso.json`, `2d.json`, `rack.json` instead of
+`scene.json`) gets `render-<name>.png` and `render-<name>-extern.png` per scene.
 
-| # | Beispiel | Ansicht | zeigt | Render |
+| # | Example | View | Shows | Render |
 |---|---|---|---|---|
-| 01 | [Proxmox-Cluster mit DR-Site](01-proxmox-dr-site/) | iso | fiktives Kundenszenario: Zonen, Badges, Strahlen, VPN-Tunnel, Legende | ja |
-| 02 | [Gebäude mit Stockwerken](02-stockwerke/) | iso + Ebenen | Etagen, Steigtrasse, Strahlen über mehrere Ebenen | ja |
-| 03 | [Blockschaltbild](03-blockdiagramm-2d/) | 2d | Gruppen, Gerätefronten, Netzknoten, Leitungstypen | ja |
-| 04 | [Rack-Belegung](04-rack-ansicht/) | rack | zwei Racks, Geräte-Bibliothek, Status | ja |
-| 05 | [Logos intern vs. extern](05-logos-intern-extern/) | iso | dieselbe Szene mit und ohne Herstellerlogos | ja |
-| 06 | [Design „klassisch“](06-design-klassisch/) | 2d | `"design": "klassisch"` | nach Merge des Design-Systems |
-| 07 | [Firmenpalette](07-firmenpalette/) | iso | `"colors"`, `"components"` | nach Merge des Design-Systems |
-| 08 | [Bonds und Verbindungstypen](08-bonds-verbindungstypen/) | 2d | `"type"`, `"links"`, `"bond": 2` | nach Merge des Design-Systems |
-| 09 | [Gerätefronten aus Visio-Stencils](09-stencils/) | 2d, iso, rack | `"asset": "lib:<hersteller>/…"` aus der Asset-Library (nur Stencils, deren Lizenz die Umwandlung erlaubt) | nur lokal (Stencil-Material) |
-| 10 | [Metro-Storage-Cluster](10-metro-storage-cluster/) | iso, 2d, rack | zwei RZ und Quorum-Standort, nummerierte Datenflüsse, Basisgeräte | 2d, rack (iso nach Freigabe der Basisgeräte) |
-| 11 | [Glow auf Wunsch](11-glow-auf-wunsch/) | iso, 2d, rack | `"glow": "gold"` direkt am Objekt, sonst leuchtet nichts | ja |
+| 01 | [Proxmox cluster with DR site](01-proxmox-dr-site/) | iso | fictitious customer scenario: zones, badges, beams, VPN tunnel, legend | yes |
+| 02 | [Building with floors](02-floors/) | iso + levels | floors, riser, beams across several levels | yes |
+| 03 | [Block diagram](03-block-diagram-2d/) | 2d | groups, device fronts, network nodes, line types | yes |
+| 04 | [Rack layout](04-rack-view/) | rack | two racks, device library, status | yes |
+| 05 | [Logos internal vs. external](05-logos-internal-external/) | iso | the same scene with and without vendor logos | yes |
+| 06 | [Classic design](06-design-classic/) | 2d | `"design": "klassisch"` | yes |
+| 07 | [Company palette](07-company-palette/) | iso | `"colors"`, `"components"` | yes |
+| 08 | [Bonds and link types](08-bonds-link-types/) | 2d | `"type"`, `"links"`, `"bond": 2` | yes |
+| 09 | [Device fronts from Visio stencils](09-stencils/) | 2d, iso, rack | `"asset": "lib:<vendor>/…"` from the asset library (only stencils whose licence allows conversion) | local only (stencil material) |
+| 10 | [Metro storage cluster](10-metro-storage-cluster/) | iso, 2d, rack | two data centres and a quorum site, numbered data flows, base devices | yes |
+| 11 | [Glow on request](11-glow-on-request/) | iso, 2d, rack | `"glow": "gold"` directly on the object, nothing else glows | yes |
 
-Alle Bilder neu erzeugen (braucht Chrome oder Edge):
+Regenerate all images (needs Chrome or Edge):
 
 ```sh
-node tools/examples.mjs                 # alle
-node tools/examples.mjs 04-rack-ansicht # einzelne
-node tools/examples.mjs --scale 2       # doppelte Pixeldichte
+node tools/examples.mjs                 # all
+node tools/examples.mjs 04-rack-view    # a single one
+node tools/examples.mjs --scale 2       # double pixel density
 ```
 
-Szenen mit Schlüsseln des Design-Systems (`design`, `colors`, `components`, `bond`) werden übersprungen, solange
-`docs/designs.md` fehlt; `--force` rendert sie trotzdem (die Schlüssel werden dann ignoriert).
+Scenes with keys of the design system (`design`, `colors`, `components`, `bond`) are skipped as long as
+`docs/designs.md` is missing; `--force` renders them anyway (the keys are then ignored).

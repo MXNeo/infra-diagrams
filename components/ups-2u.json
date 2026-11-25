@@ -3,7 +3,7 @@
   "extends": "server-2u",
   "version": 1,
   "approved": "2026-11-25",
-  "note": "USV 2 HE: Lüftung, Display mit Ladestand, Tasten",
+  "note": "UPS 2U: ventilation, display with charge level, buttons",
   "params": {
     "size": [
       9,

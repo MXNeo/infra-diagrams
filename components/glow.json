@@ -3,7 +3,7 @@
   "kind": "glow",
   "version": 2,
   "approved": "2026-10-29",
-  "note": "Ein Ton, rund und kompakt direkt unter dem Element",
+  "note": "One tone, round and compact directly under the element",
   "params": {
     "tone": "blue",
     "spread": 2.2,

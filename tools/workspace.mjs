@@ -1,8 +1,8 @@
 // Workspace in folder B (SharePoint, read + write), set up by the skill itself on the first call.
 //
-//   node tools/workspace.mjs init --workspace <B> [--stencils <listing | ordner von A>] [--listing <listing von B>]
-//        [--stencil-folder "<Ort von A>"] [--workspace-folder "<Ort von B>"] [--json]
-//   node tools/workspace.mjs status --workspace <B> [--listing <listing von B>] [--json]
+//   node tools/workspace.mjs init --workspace <B> [--stencils <listing | folder of A>] [--listing <listing of B>]
+//        [--stencil-folder "<location of A>"] [--workspace-folder "<location of B>"] [--json]
+//   node tools/workspace.mjs status --workspace <B> [--listing <listing of B>] [--json]
 //
 // <B> is the local mirror of folder B (the agent fetched what exists; on the first call an empty folder).
 // init creates only what is missing and never overwrites: existing files stay untouched, infra-diagrams.json gets
@@ -30,15 +30,15 @@ const folderA = opt('--stencil-folder'), folderB = opt('--workspace-folder');
 const [cmd, extra] = argv;
 
 const USAGE = `usage:
-  node tools/workspace.mjs init --workspace <B> [--stencils <listing | ordner von A>] [--listing <listing von B>] [--stencil-folder "<Ort von A>"] [--workspace-folder "<Ort von B>"] [--json]
-  node tools/workspace.mjs status --workspace <B> [--listing <listing von B>] [--json]`;
+  node tools/workspace.mjs init --workspace <B> [--stencils <listing | folder of A>] [--listing <listing of B>] [--stencil-folder "<location of A>"] [--workspace-folder "<location of B>"] [--json]
+  node tools/workspace.mjs status --workspace <B> [--listing <listing of B>] [--json]`;
 const die = msg => {
   if (json) console.log(JSON.stringify({ ok: false, error: msg }, null, 1));
   else console.error(msg);
   process.exit(1);
 };
 const warnings = [];
-const warn = m => { warnings.push(m); if (!json) console.error(`Hinweis: ${m}`); };
+const warn = m => { warnings.push(m); if (!json) console.error(`Note: ${m}`); };
 
 const dir = path.resolve(wsOpt ?? extra ?? '');
 if (!wsOpt && !extra) die(USAGE);
@@ -47,33 +47,33 @@ const today = new Date().toISOString().slice(0, 10);
 // files already in folder B that were not fetched (from --listing): never create those, fetch them
 let remote = new Set();
 if (listingOpt) {
-  if (!fs.existsSync(listingOpt)) die(`nicht gefunden: ${listingOpt}`);
+  if (!fs.existsSync(listingOpt)) die(`not found: ${listingOpt}`);
   try { remote = new Set(catListing(listingOpt, warn, { all: true }).items.map(i => i.file)); } catch (e) { die(e.message); }
 }
 const inB = rel => remote.has(rel);
 
-const README = `# infra-diagrams: Arbeitsbereich
+const README = `# infra-diagrams: workspace
 
-Dieser Ordner gehört zur Skill **infra-diagrams** (IT-Architektur-Diagramme aus Szenen, Gerätefronten aus
-Visio-Stencils). Die Skill hat ihn beim ersten Aufruf selbst eingerichtet und ergänzt ihn bei Bedarf. Bitte nichts
-umbenennen oder löschen; die Skill löscht hier selbst nie etwas.
+This folder belongs to the **infra-diagrams** skill (IT architecture diagrams from scenes, device fronts from
+Visio stencils). The skill set it up itself on its first call and adds to it when needed. Please do not rename or
+delete anything; the skill itself never deletes anything here.
 
-| Pfad | Inhalt | von Hand ändern? |
+| Path | Content | Edit by hand? |
 |---|---|---|
-| \`infra-diagrams.json\` | Einstellungen: Standard-Design, Firmenfarben, Verbindungstypen, Legende, Zielgruppe, Ort der Stencils | ja, \`defaults\` |
-| \`brands.local.json\` | eigene Logo-Freigaben (\`"extern": true\` je Marke, nur nach Prüfung) | ja |
-| \`library/\` | umgewandelte Gerätefronten (\`<hersteller>/<gerät>.svg\` + \`.json\`), \`index.json\` | nein |
-| \`stencils/stencil-index.json\` | Katalog des Stencil-Ordners: welche Dateien es gibt, welche Geräte darin stehen | nein |
-| \`stencils/indexed/\` | je gelesenem Stencil die Geräteliste (stellt den Katalog wieder her) | nein |
-| \`scenes/\` | gespeicherte Szenen (JSON) je Diagramm: zum erneuten Rendern und Ändern | ja |
-| \`out/\` | fertige Bilder (SVG, PNG) | nein, werden neu erzeugt |
+| \`infra-diagrams.json\` | Settings: default design, company colours, link types, legend, audience, location of the stencils | yes, \`defaults\` |
+| \`brands.local.json\` | Your own logo clearances (\`"extern": true\` per brand, only after checking) | yes |
+| \`library/\` | Converted device fronts (\`<vendor>/<device>.svg\` + \`.json\`), \`index.json\` | no |
+| \`stencils/stencil-index.json\` | Catalogue of the stencil folder: which files exist, which devices they contain | no |
+| \`stencils/indexed/\` | Device list per stencil read (restores the catalogue) | no |
+| \`scenes/\` | Saved scenes (JSON) per diagram: for re-rendering and changes | yes |
+| \`out/\` | Finished images (SVG, PNG) | no, they are regenerated |
 
-Die Visio-Stencils selbst liegen in einem eigenen, schreibgeschützten Ordner; die Skill liest dort nur.
-Bilder in \`library/\` stammen aus Herstellermaterial: es gilt die Lizenz des Herstellers (häufig nur zum Erstellen von Diagrammen, keine Weitergabe, keine öffentliche Nutzung).
+The Visio stencils themselves are in a separate, read-only folder; the skill only reads there.
+Images in \`library/\` come from vendor material: the vendor's licence applies (often only for creating diagrams, no redistribution, no public use).
 `;
 
 const BRANDS_LOCAL = JSON.stringify({
-  _doc: 'Eigene Logo-Freigaben des Hauses, werden über die Markenliste der Skill gelegt. Leer = keine Freigabe: extern erscheinen Herstellernamen als Text. Nur eintragen, was das eigene Unternehmen geklärt hat (Vertrag, schriftliche Freigabe), z. B. "<marke>": { "extern": true, "status": "Freigabe von <wer> am JJJJ-MM-TT, Nachweis unter <Ablageort>" }. Schlüssel mit "_" werden ignoriert. Siehe logo-nutzung.md der Skill.',
+  _doc: 'Your organisation\'s own logo clearances, laid over the skill\'s brand list. Empty = no clearance: external pictures show vendor names as text. Only enter what your organisation has cleared (contract, written permission), e.g. "<brand>": { "extern": true, "status": "Cleared by <who> on YYYY-MM-DD, evidence at <location>" }. Keys starting with "_" are ignored. See logo-usage.md in the skill.',
 }, null, 1) + '\n';
 
 // ---------- init ----------
@@ -83,16 +83,16 @@ function init() {
   const cfgFile = path.join(dir, WS_CONFIG), legacyFile = path.join(dir, WS_CONFIG_LEGACY);
   let migrated = [], fresh = false, legacy = null;
   const hasCfg = fs.existsSync(cfgFile), hasLegacy = fs.existsSync(legacyFile);
-  if (hasCfg && hasLegacy) warn(`${WS_CONFIG_LEGACY} (früherer Name) wird nicht mehr gelesen, es gilt ${WS_CONFIG}; die alte Datei bleibt, löschen nur von Hand`);
+  if (hasCfg && hasLegacy) warn(`${WS_CONFIG_LEGACY} (former name) is no longer read, ${WS_CONFIG} applies; the old file stays, delete it by hand only`);
 
   // 1. infra-diagrams.json: create, or merge missing keys (existing values stay); a workspace of the former name
   //    (only iso-visual.json, local) is taken over: its settings are written as infra-diagrams.json, the old file stays
   if (hasCfg || (hasLegacy && !inB(WS_CONFIG))) {
     const src = hasCfg ? cfgFile : legacyFile;
-    if (!hasCfg) legacy = { from: WS_CONFIG_LEGACY, to: WS_CONFIG, note: `${WS_CONFIG_LEGACY} bleibt unverändert (wird nicht gelöscht); ${WS_CONFIG} hochladen` };
+    if (!hasCfg) legacy = { from: WS_CONFIG_LEGACY, to: WS_CONFIG, note: `${WS_CONFIG_LEGACY} stays unchanged (not deleted); upload ${WS_CONFIG}` };
     let raw;
-    try { raw = JSON.parse(fs.readFileSync(src, 'utf8')); } catch (e) { die(`${src}: kein gültiges JSON (${e.message}); wird nicht überschrieben`); }
-    if ((raw.schema ?? 0) > WS_SCHEMA) die(`${src}: Schema ${raw.schema} ist neuer als diese Skill (${WS_SCHEMA}); Skill aktualisieren`);
+    try { raw = JSON.parse(fs.readFileSync(src, 'utf8')); } catch (e) { die(`${src}: not valid JSON (${e.message}); not overwritten`); }
+    if ((raw.schema ?? 0) > WS_SCHEMA) die(`${src}: schema ${raw.schema} is newer than this skill (${WS_SCHEMA}); update the skill`);
     const m = wsMigrate(raw);
     migrated = m.steps;
     let next = wsFillMissing(m.config, wsDefaultConfig(today));
@@ -100,7 +100,7 @@ function init() {
     for (const [k, v] of [['stencils', folderA], ['workspace', folderB]]) {
       if (v == null) continue;
       if (!next.folders[k]) next.folders[k] = v;
-      else if (next.folders[k] !== v) warn(`folders.${k} bleibt "${next.folders[k]}" (angegeben: "${v}"); ändern in ${WS_CONFIG}`);
+      else if (next.folders[k] !== v) warn(`folders.${k} stays "${next.folders[k]}" (given: "${v}"); change it in ${WS_CONFIG}`);
     }
     if (JSON.stringify(next) !== JSON.stringify(raw)) { next.updated = today; next.skill = INFRA_DIAGRAMS_VERSION; }
     if (legacy) files.write(cfgFile, wsConfigText(next), { role: 'config', from: WS_CONFIG_LEGACY });
@@ -117,7 +117,7 @@ function init() {
     fresh = true;
   }
   if (fetch.length) {
-    return report(files, { fetch, folders, migrated, note: `${fetch[0]} liegt schon in Ordner B: erst holen, dann init erneut` });
+    return report(files, { fetch, folders, migrated, note: `${fetch[0]} is already in folder B: fetch it first, then run init again` });
   }
   const ws = wsOpen(dir);
 
@@ -146,12 +146,12 @@ function init() {
   let catalogue = null;
   if (!fs.existsSync(catFile) && (inB(catRel) || !mayCreate)) {
     (inB(catRel) ? fetch : unknown).push(catRel);
-    if (stencilsOpt) warn(`${catRel} ist nicht lokal: erst aus Ordner B holen, dann "stencil catalog <listing> --workspace <B>" (Liste von A nicht eingetragen)`);
+    if (stencilsOpt) warn(`${catRel} is not local: fetch it from folder B first, then "stencil catalog <listing> --workspace <B>" (listing of A not recorded)`);
   } else {
     let cat = catEmpty();
-    if (fs.existsSync(catFile)) { try { cat = catRead(catFile); } catch (e) { die(`${e.message}; wird nicht überschrieben`); } }
+    if (fs.existsSync(catFile)) { try { cat = catRead(catFile); } catch (e) { die(`${e.message}; not overwritten`); } }
     if (stencilsOpt) {
-      if (!fs.existsSync(stencilsOpt)) die(`nicht gefunden: ${stencilsOpt}`);
+      if (!fs.existsSync(stencilsOpt)) die(`not found: ${stencilsOpt}`);
       let items;
       try { ({ items } = catListing(stencilsOpt, warn)); } catch (e) { die(e.message); }
       const r = catMerge(cat, { listing: items });
@@ -173,18 +173,18 @@ function report(files, { fetch, unknown = [], folders, migrated, catalogue = nul
     ok: true, workspace: dir, skill: INFRA_DIAGRAMS_VERSION, schema: WS_SCHEMA, initialised: true,
     created: by('created'), updated: by('updated'), unchanged: by('unchanged'), fetch, unknown, folders: folders.filter(f => f.status === 'created').map(f => f.path),
     ...(migrated.length ? { migrated } : {}), ...(legacy ? { legacy } : {}), ...(catalogue ? { catalogue } : {}),
-    ...(note ? { note } : unknown.length ? { note: `nicht lokal und nicht angelegt: ${unknown.join(', ')}. Aus Ordner B holen; fehlen sie dort: init mit --listing <listing von B> (legt sie dann an)` } : {}),
+    ...(note ? { note } : unknown.length ? { note: `not local and not created: ${unknown.join(', ')}. Fetch them from folder B; if they are missing there: init with --listing <listing of B> (then creates them)` } : {}),
     files: list, upload, warnings,
   };
   if (json) return console.log(JSON.stringify(out, null, 1));
   if (out.note) console.log(out.note);
-  if (legacy) console.log(`übernommen: ${legacy.from} -> ${legacy.to} (${legacy.note})`);
-  for (const [k, t] of [['created', 'angelegt'], ['updated', 'ergänzt'], ['unchanged', 'unverändert'], ['fetch', 'in B vorhanden, erst holen'], ['unknown', 'nicht lokal (nicht angelegt)']]) {
+  if (legacy) console.log(`taken over: ${legacy.from} -> ${legacy.to} (${legacy.note})`);
+  for (const [k, t] of [['created', 'created'], ['updated', 'updated'], ['unchanged', 'unchanged'], ['fetch', 'exists in B, fetch first'], ['unknown', 'not local (not created)']]) {
     if (out[k].length) console.log(`${t}: ${out[k].join(', ')}`);
   }
-  if (out.folders.length) console.log(`Ordner in B anlegen: ${out.folders.join(', ')}`);
-  if (catalogue) console.log(`Stencil-Katalog: ${catalogue.listed} Dateien aus A gelistet, ${catalogue.pending} offen, ${catalogue.indexed} indiziert`);
-  console.log(upload.length ? `hochladen: ${upload.join(', ')}` : 'nichts hochzuladen');
+  if (out.folders.length) console.log(`create folders in B: ${out.folders.join(', ')}`);
+  if (catalogue) console.log(`stencil catalogue: ${catalogue.listed} files listed from A, ${catalogue.pending} pending, ${catalogue.indexed} indexed`);
+  console.log(upload.length ? `upload: ${upload.join(', ')}` : 'nothing to upload');
 }
 
 // ---------- status ----------
@@ -195,8 +195,8 @@ function status() {
   const legacyInB = !hasCfg && !inB(WS_CONFIG) && !legacyLocal && inB(WS_CONFIG_LEGACY);
   const local = hasCfg || legacyLocal, initialised = local || inB(WS_CONFIG) || legacyInB;
   const out = { ok: true, workspace: dir, skill: INFRA_DIAGRAMS_VERSION, schema: WS_SCHEMA, initialised, config: null, present: [], missing: [], fetch: [], needsInit: !hasCfg && !inB(WS_CONFIG), warnings };
-  if (legacyLocal || legacyInB) out.legacy = { file: WS_CONFIG_LEGACY, local: legacyLocal, note: `Einstellungen unter dem früheren Namen ${WS_CONFIG_LEGACY}: init übernimmt sie als ${WS_CONFIG} (alte Datei bleibt)` };
-  else if (hasCfg && fs.existsSync(legacyFile)) warn(`${WS_CONFIG_LEGACY} (früherer Name) wird nicht mehr gelesen, es gilt ${WS_CONFIG}`);
+  if (legacyLocal || legacyInB) out.legacy = { file: WS_CONFIG_LEGACY, local: legacyLocal, note: `settings under the former name ${WS_CONFIG_LEGACY}: init takes them over as ${WS_CONFIG} (the old file stays)` };
+  else if (hasCfg && fs.existsSync(legacyFile)) warn(`${WS_CONFIG_LEGACY} (former name) is no longer read, ${WS_CONFIG} applies`);
   let paths = Object.fromEntries(Object.entries(WS_PATHS).map(([k, r]) => [k, path.join(dir, r)]));
   if (local) {
     const file = hasCfg ? cfgFile : legacyFile;
@@ -232,24 +232,24 @@ function status() {
   const count = (d, re) => (fs.existsSync(d) ? fs.readdirSync(d).filter(f => re.test(f)).length : 0);
   out.scenes = count(paths.scenes, /\.json$/i);
   out.out = count(paths.out, /\.(svg|png)$/i);
-  out.next = !out.initialised ? 'init --workspace <B> (und hochladen, was unter "upload" steht)'
-    : !local ? `aus Ordner B holen: ${cfgName}`
-    : out.fetch.length ? `aus Ordner B holen: ${out.fetch.join(', ')}${listingOpt ? '' : ' (fehlt eine Datei dort: init --listing <listing von B>)'}`
-    : legacyLocal ? `init --workspace <B> (übernimmt ${WS_CONFIG_LEGACY} als ${WS_CONFIG}, die alte Datei bleibt; dann ${WS_CONFIG} hochladen)`
-    : out.needsInit ? 'init --workspace <B> (ergänzt Fehlendes, überschreibt nichts)'
-    : out.stencils && out.stencils.files === 0 ? 'stencil catalog <listing von A> --workspace <B>'
-    : 'bereit';
+  out.next = !out.initialised ? 'init --workspace <B> (and upload what is listed under "upload")'
+    : !local ? `fetch from folder B: ${cfgName}`
+    : out.fetch.length ? `fetch from folder B: ${out.fetch.join(', ')}${listingOpt ? '' : ' (if a file is missing there: init --listing <listing of B>)'}`
+    : legacyLocal ? `init --workspace <B> (takes over ${WS_CONFIG_LEGACY} as ${WS_CONFIG}, the old file stays; then upload ${WS_CONFIG})`
+    : out.needsInit ? 'init --workspace <B> (adds what is missing, overwrites nothing)'
+    : out.stencils && out.stencils.files === 0 ? 'stencil catalog <listing of A> --workspace <B>'
+    : 'ready';
   if (json) return console.log(JSON.stringify(out, null, 1));
-  if (out.error) console.log(`Fehler: ${out.error}`);
-  if (out.legacy) console.log(`Hinweis: ${out.legacy.note}`);
-  console.log(`Workspace ${dir}: ${out.initialised ? 'eingerichtet' : 'nicht eingerichtet'} · Skill ${INFRA_DIAGRAMS_VERSION} (Workspace: ${out.config?.skill ?? '–'}) · Schema ${out.config?.schema ?? '–'}/${WS_SCHEMA}`);
-  if (out.present.length) console.log(`vorhanden: ${out.present.join(', ')}`);
-  if (out.missing.length) console.log(`fehlt: ${out.missing.join(', ')}`);
-  if (out.fetch.length) console.log(`nicht geholt: ${out.fetch.join(', ')}`);
-  if (out.library) console.log(`Library: ${out.library.entries} Einträge`);
-  if (out.stencils) console.log(`Stencil-Katalog: ${out.stencils.files} Dateien (${out.stencils.indexed} indiziert, ${out.stencils.pending} offen, ${out.stencils.stale} veraltet), ${out.stencils.masters} Master`);
-  if (out.brandsLocal) console.log(`Logo-Freigaben: ${out.brandsLocal.cleared.join(', ') || 'keine'}`);
-  console.log(`Szenen: ${out.scenes} · Bilder: ${out.out} · nächster Schritt: ${out.next}`);
+  if (out.error) console.log(`Error: ${out.error}`);
+  if (out.legacy) console.log(`Note: ${out.legacy.note}`);
+  console.log(`Workspace ${dir}: ${out.initialised ? 'set up' : 'not set up'} · skill ${INFRA_DIAGRAMS_VERSION} (workspace: ${out.config?.skill ?? '–'}) · schema ${out.config?.schema ?? '–'}/${WS_SCHEMA}`);
+  if (out.present.length) console.log(`present: ${out.present.join(', ')}`);
+  if (out.missing.length) console.log(`missing: ${out.missing.join(', ')}`);
+  if (out.fetch.length) console.log(`not fetched: ${out.fetch.join(', ')}`);
+  if (out.library) console.log(`Library: ${out.library.entries} entries`);
+  if (out.stencils) console.log(`stencil catalogue: ${out.stencils.files} files (${out.stencils.indexed} indexed, ${out.stencils.pending} pending, ${out.stencils.stale} stale), ${out.stencils.masters} masters`);
+  if (out.brandsLocal) console.log(`logo clearances: ${out.brandsLocal.cleared.join(', ') || 'none'}`);
+  console.log(`scenes: ${out.scenes} · images: ${out.out} · next step: ${out.next}`);
 }
 
 if (cmd === 'init') init();

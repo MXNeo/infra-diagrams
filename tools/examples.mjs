@@ -26,7 +26,7 @@ const EX = path.join(ROOT, 'examples');
 const scenesOf = d => fs.existsSync(path.join(EX, d, 'scene.json')) ? ['scene.json']
   : fs.statSync(path.join(EX, d)).isDirectory() ? fs.readdirSync(path.join(EX, d)).filter(f => f.endsWith('.json')).sort() : [];
 const dirs = fs.readdirSync(EX).filter(d => scenesOf(d).length && (!only.length || only.includes(d))).sort();
-if (!dirs.length) { console.error('keine Szenen in examples/*/ gefunden'); process.exit(1); }
+if (!dirs.length) { console.error('no scenes found in examples/*/'); process.exit(1); }
 
 const designSystem = fs.existsSync(path.join(ROOT, 'docs', 'designs.md'));
 const DS_KEYS = ['design', 'colors', 'components'];
@@ -47,7 +47,7 @@ for (const d of dirs) for (const f of scenesOf(d)) {
     const scene = readJSON(file);
     const keys = needsDesignSystem(scene);
     if (keys.length && !designSystem && !force) {
-      skipped.push(`${id}: wartet auf den Merge des Design-Systems (benutzt ${keys.map(k => `"${k}"`).join(', ')}; docs/designs.md fehlt). Mit --force trotzdem rendern.`);
+      skipped.push(`${id}: waiting for the design system merge (uses ${keys.map(k => `"${k}"`).join(', ')}; docs/designs.md missing). Use --force to render anyway.`);
       continue;
     }
     // intern and extern differ only where a logo is replaced by text; compare the SVGs before rendering
@@ -59,8 +59,8 @@ for (const d of dirs) for (const f of scenesOf(d)) {
     console.log(`${id}: render${name}.png${differ ? ` + render${name}-extern.png` : ''}`);
     ok++;
   } catch (e) {
-    skipped.push(`${id}: Fehler, übersprungen: ${e.message}`);
+    skipped.push(`${id}: error, skipped: ${e.message}`);
   }
 }
-for (const s of skipped) console.log(`  übersprungen  ${s}`);
-console.log(`${ok} gerendert, ${skipped.length} übersprungen`);
+for (const s of skipped) console.log(`  skipped  ${s}`);
+console.log(`${ok} rendered, ${skipped.length} skipped`);

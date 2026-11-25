@@ -3,7 +3,7 @@
   "kind": "zone",
   "version": 1,
   "approved": "2026-10-29",
-  "note": "Graublaue Strichlinie + zarte Fläche, auch auf Weiß sichtbar",
+  "note": "Grey-blue dashed line + faint fill, visible on white too",
   "params": {
     "stroke": "$accentMuted",
     "width": 2.5,

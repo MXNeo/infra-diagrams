@@ -3,7 +3,7 @@
   "kind": "rack",
   "version": 1,
   "approved": "2026-11-24",
-  "note": "Flache Front-Ansicht wie ein Rack-Plan, HE-Nummern links, Beschriftung seitlich mit Führungslinien",
+  "note": "Flat front view like a rack plan, U numbers on the left, labels at the side with leader lines",
   "params": {
     "style": "flat",
     "labels": "side",

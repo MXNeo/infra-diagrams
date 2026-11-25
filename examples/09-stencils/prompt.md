@@ -1,38 +1,37 @@
-# 09 · Gerätefronten aus Visio-Stencils
+# 09 · Device fronts from Visio stencils
 
-> Zeichne unseren Proxmox-Cluster mit drei Servern S2 (24 × 2,5"), dem Backup-Server S2X und einem S1 fürs
-> Monitoring, mit den Gerätefronten aus unseren lizenzierten Stencils auf SharePoint (die Lizenz erlaubt die
-> Umwandlung). Einmal als Blockschaltbild (unser Standard und klassisch), einmal isometrisch und als Rack mit
-> Vorder- und Rückseite.
+> Draw our Proxmox cluster with three S2 servers (24 × 2.5"), the S2X backup server and an S1 for monitoring, using
+> the device fronts from our licensed stencils on SharePoint (the licence allows conversion). Once as a block
+> diagram (our default style and the classic style), once isometric and as a rack with front and rear view.
 
-**Was es zeigt:** Die Skill sucht die Master im Stencil-Ordner (`node tools/stencil.mjs search`), wandelt nur die
-benötigten in SVG um (`extract`, ohne Windows) und legt sie in der Asset-Library ab. Die Szenen verweisen mit
-`"asset": "lib:<hersteller>/<slug>"` darauf. Hersteller und Modelle sind frei erfunden („Beispiel“, Stencil
-`Beispiel-Server.vssx`); das Beispiel gilt nur für eigene oder lizenzierte Stencils, deren Lizenz Umwandlung und
-Kopie erlaubt. Viele Hersteller-Stencils erlauben das nicht (häufig nur das Erstellen von Diagrammen, keine
-Weitergabe, keine öffentliche Nutzung).
+**What it shows:** the skill searches the masters in the stencil folder (`node tools/stencil.mjs search`), converts
+only the ones it needs to SVG (`extract`, no Windows needed) and stores them in the asset library. The scenes refer
+to them with `"asset": "lib:<vendor>/<slug>"`. Vendor and models are fictitious ("Beispiel", German for "example";
+stencil `Beispiel-Server.vssx`); the example applies only to your own or licensed stencils whose licence allows
+conversion and copying. Many vendor stencils do not allow this (often only creating diagrams, no redistribution, no
+public use).
 
-| Datei | Ansicht | Verwendung |
+| File | View | Usage |
 |---|---|---|
-| `scene.json` | 2d, hypermodern | Gerät mit `"asset": "lib:…"`, Höhe aus dem Seitenverhältnis, Rückansicht als eigenes Gerät |
-| `2d-klassisch.json` | 2d, klassisch | dieselbe Szene mit `"design": "klassisch"` |
-| `iso.json` | iso | `server-2u`/`server-1u` unverändert, Marke per Szene über `"components"`, Fronten über `"brands"` (Wiederverwendung) und eine Fläche direkt |
-| `rack.json` | rack | Rack-Einträge mit `"asset": "lib:…"`, ohne `"use"` Höhe aus der Library (G6 = 6 HE) |
+| `scene.json` | 2d, hypermodern | device with `"asset": "lib:…"`, height from the aspect ratio, rear view as a separate device |
+| `2d-classic.json` | 2d, classic | the same scene with `"design": "klassisch"` |
+| `iso.json` | iso | `server-2u`/`server-1u` unchanged, brand per scene via `"components"`, fronts via `"brands"` (reuse) and one face directly |
+| `rack.json` | rack | rack entries with `"asset": "lib:…"`, without `"use"` the height comes from the library (G6 = 6U) |
 
-Vorher (einmal je Gerät, nur wenn die Lizenz Umwandlung und Kopie erlaubt):
+Beforehand (once per device, only if the licence allows conversion and copying):
 
 ```sh
-node tools/stencil.mjs search <stencil-ordner> "S2 front"
-node tools/stencil.mjs extract <stencil-ordner> "S2 24D 2.5 Front"      # -> lib:beispiel/s2-24d-2-5-front
-node tools/stencil.mjs extract <stencil-ordner> "S2X 24D 3.5 Front"
-node tools/stencil.mjs extract <stencil-ordner> "S1 10D 2.5 Front"
-node tools/stencil.mjs extract <stencil-ordner> "S2 8xPCI Rear"
-node tools/stencil.mjs extract <stencil-ordner> "G6 Front"
+node tools/stencil.mjs search <stencil-folder> "S2 front"
+node tools/stencil.mjs extract <stencil-folder> "S2 24D 2.5 Front"      # -> lib:beispiel/s2-24d-2-5-front
+node tools/stencil.mjs extract <stencil-folder> "S2X 24D 3.5 Front"
+node tools/stencil.mjs extract <stencil-folder> "S1 10D 2.5 Front"
+node tools/stencil.mjs extract <stencil-folder> "S2 8xPCI Rear"
+node tools/stencil.mjs extract <stencil-folder> "G6 Front"
 ```
 
-Bilder aus Stencils werden **nicht** mitgeliefert (kein `render.png` in diesem Ordner, `*.png` ist hier
-ignoriert). Intern rendern: `node engine/render.mjs examples/09-stencils/scene.json --audience intern`.
-Extern (Standard) zeigt eine neutrale Front mit dem Herstellernamen, solange die Marke nicht freigegeben ist.
-Ablauf und Lizenzhinweis: [docs/stencils.md](../../docs/stencils.md).
+Images from stencils are **not** shipped (no `render.png` in this folder, `*.png` is ignored here). Render
+internally: `node engine/render.mjs examples/09-stencils/scene.json --audience intern`. The external picture
+(default) shows a neutral front with the vendor name as long as the brand is not cleared. Workflow and licence note:
+[docs/stencils.md](../../docs/stencils.md).
 
-Ansicht: 2d, iso, rack
+View: 2d, iso, rack

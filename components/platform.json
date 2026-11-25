@@ -3,7 +3,7 @@
   "kind": "box",
   "version": 1,
   "approved": "2026-11-24",
-  "note": "Graphit-Stufe, etwas höher, Titel vorne an der Kante",
+  "note": "Graphite step, slightly higher, title at the front edge",
   "params": {
     "layer": "floor",
     "size": [

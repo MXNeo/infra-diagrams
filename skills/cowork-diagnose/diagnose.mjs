@@ -1,14 +1,14 @@
-// Laufzeit-Diagnose für Skills mit Node.js (z. B. Microsoft 365 Copilot Cowork). Keine Abhängigkeiten, schreibt nur
-// in Temp-Ordner (Testdateien werden gelöscht) und auf Wunsch einen Bericht.
+// Runtime diagnosis for skills with Node.js (e.g. Microsoft 365 Copilot Cowork). No dependencies, writes only
+// to temp folders (test files are deleted) and, if asked, a report.
 //
-//   node diagnose.mjs [--file <datei> ...] [--work <ordner>] [--max-mb 64] [--hold <sekunden>] [--no-net] [--no-browser] [--out <bericht.json>] [--redact]
+//   node diagnose.mjs [--file <file> ...] [--work <folder>] [--max-mb 64] [--hold <seconds>] [--no-net] [--no-browser] [--out <report.json>] [--redact]
 //
-// --redact: Home-Ordner (HOME, USERPROFILE) durch ~ ersetzen und Benutzernamen in Pfaden durch <user>, in Text und
-// JSON. Ohne --redact enthält der Bericht Benutzernamen und Pfade (Arbeitsordner, HOME, USERPROFILE, PATH): vor dem
-// öffentlichen Teilen unkenntlich machen.
+// --redact: replace home folders (HOME, USERPROFILE) with ~ and user names in paths with <user>, in text and
+// JSON. Without --redact the report contains user names and paths (working folder, HOME, USERPROFILE, PATH):
+// anonymise it before sharing publicly.
 //
-// Jede Prüfung läuft für sich in try/catch: ein Fehler ist ein Ergebnis, kein Abbruch. Ausgabe: lesbarer Text und
-// ein JSON-Block zwischen den Markierungen BEGIN/END zum Zurückkopieren.
+// Every check runs on its own in try/catch: an error is a result, not an abort. Output: readable text and
+// a JSON block between the BEGIN/END markers to copy back.
 const T0 = Date.now();
 const argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf(k); return i < 0 ? d : argv[i + 1]; };
@@ -63,7 +63,7 @@ const sh = (cmd, args, timeout = 15000) => {
 const isFile = p => { try { return fs.statSync(p).isFile(); } catch { return false; } };
 const win = process.platform === 'win32';
 
-// ---------- 1. Laufzeit ----------
+// ---------- 1. Runtime ----------
 await check('runtime', () => {
   const major = +process.versions.node.split('.')[0];
   return {
@@ -80,30 +80,30 @@ await check('runtime', () => {
   };
 });
 
-// ---------- 2. Module ----------
+// ---------- 2. Modules ----------
 await check('modules', async () => {
   const out = {};
   for (const n of ['fs', 'path', 'zlib', 'child_process', 'os', 'url', 'crypto', 'worker_threads', 'https']) out[n] = !!mods[n];
   const t = {};
-  try { const b = Buffer.from('infra-diagrams '.repeat(1000)); t.zlibInflateRaw = zlib.inflateRawSync(zlib.deflateRawSync(b)).equals(b); } catch (e) { t.zlibInflateRaw = `Fehler: ${e.message}`; }
-  try { t.sha256 = crypto.createHash('sha256').update('x').digest('hex').length === 64; } catch (e) { t.sha256 = `Fehler: ${e.message}`; }
-  try { const r = sh(process.execPath, ['-e', 'process.stdout.write("ok")']); t.spawnNode = r.out === 'ok' ? true : `status ${r.status} ${r.err}`; } catch (e) { t.spawnNode = `Fehler: ${e.code ?? e.message}`; }
-  try { const r = win ? sh('cmd', ['/c', 'echo ok']) : sh('sh', ['-c', 'echo ok']); t.spawnShell = r.out === 'ok' ? true : `status ${r.status}`; } catch (e) { t.spawnShell = `Fehler: ${e.code ?? e.message}`; }
-  try { t.readdirRecursive = Array.isArray(fs.readdirSync(path.dirname(process.execPath), { recursive: true })); } catch (e) { t.readdirRecursive = `Fehler: ${e.message}`; }
+  try { const b = Buffer.from('infra-diagrams '.repeat(1000)); t.zlibInflateRaw = zlib.inflateRawSync(zlib.deflateRawSync(b)).equals(b); } catch (e) { t.zlibInflateRaw = `error: ${e.message}`; }
+  try { t.sha256 = crypto.createHash('sha256').update('x').digest('hex').length === 64; } catch (e) { t.sha256 = `error: ${e.message}`; }
+  try { const r = sh(process.execPath, ['-e', 'process.stdout.write("ok")']); t.spawnNode = r.out === 'ok' ? true : `status ${r.status} ${r.err}`; } catch (e) { t.spawnNode = `error: ${e.code ?? e.message}`; }
+  try { const r = win ? sh('cmd', ['/c', 'echo ok']) : sh('sh', ['-c', 'echo ok']); t.spawnShell = r.out === 'ok' ? true : `status ${r.status}`; } catch (e) { t.spawnShell = `error: ${e.code ?? e.message}`; }
+  try { t.readdirRecursive = Array.isArray(fs.readdirSync(path.dirname(process.execPath), { recursive: true })); } catch (e) { t.readdirRecursive = `error: ${e.message}`; }
   t.statfs = typeof fs.statfsSync === 'function';
   try {
     const { Worker } = mods.worker_threads;
     t.worker = await new Promise((res) => {
       const w = new Worker('require("worker_threads").parentPort.postMessage(21 * 2)', { eval: true });
-      const to = setTimeout(() => { w.terminate(); res('Zeitüberschreitung'); }, 5000);
+      const to = setTimeout(() => { w.terminate(); res('timeout'); }, 5000);
       w.on('message', m => { clearTimeout(to); w.terminate(); res(m === 42); });
-      w.on('error', e => { clearTimeout(to); res(`Fehler: ${e.message}`); });
+      w.on('error', e => { clearTimeout(to); res(`error: ${e.message}`); });
     });
-  } catch (e) { t.worker = `Fehler: ${e.message}`; }
+  } catch (e) { t.worker = `error: ${e.message}`; }
   return { available: out, tests: t };
 });
 
-// ---------- 3. Dateisystem ----------
+// ---------- 3. File system ----------
 function writeTest(dir) {
   const f = path.join(dir, `.diagnose-${process.pid}-${Date.now()}.tmp`);
   fs.writeFileSync(f, 'ok');
@@ -121,13 +121,13 @@ await check('filesystem', () => {
   for (const [k, d] of Object.entries(dirs)) {
     if (!d) continue;
     let writable;
-    try { if (k === 'work') fs.mkdirSync(d, { recursive: true }); writable = writeTest(d); } catch (e) { writable = `Fehler: ${e.code ?? e.message}`; }
+    try { if (k === 'work') fs.mkdirSync(d, { recursive: true }); writable = writeTest(d); } catch (e) { writable = `error: ${e.code ?? e.message}`; }
     out[k] = { dir: d, writable, space: freeSpace(d) };
   }
   // the skill folder itself (where this script lies): read-only?
   try {
     const here = path.dirname(mods.url.fileURLToPath(import.meta.url));
-    let writable; try { writable = writeTest(here); } catch (e) { writable = `Fehler: ${e.code ?? e.message}`; }
+    let writable; try { writable = writeTest(here); } catch (e) { writable = `error: ${e.code ?? e.message}`; }
     out.skill = { dir: here, writable, files: fs.readdirSync(here) };
   } catch (e) { out.skill = { error: e.message }; }
   return out;
@@ -150,18 +150,18 @@ await check('maxWrite', () => {
   return { dir, limitTested: MAX_MB, maxOkMB: okMB, steps };
 });
 
-// ---------- 4. Binärdatei / ZIP ----------
+// ---------- 4. Binary file / ZIP ----------
 function openZip(buf) {
   let eocd = -1;
   for (let i = buf.length - 22; i >= Math.max(0, buf.length - 22 - 0xffff); i--) if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
-  if (eocd < 0) throw new Error('kein ZIP (Ende des Zentralverzeichnisses fehlt)');
+  if (eocd < 0) throw new Error('not a ZIP (end of central directory missing)');
   let count = buf.readUInt16LE(eocd + 10), cd = buf.readUInt32LE(eocd + 16);
   if ((cd === 0xffffffff || count === 0xffff) && eocd >= 20 && buf.readUInt32LE(eocd - 20) === 0x07064b50) {
     const z = Number(buf.readBigUInt64LE(eocd - 12)); count = Number(buf.readBigUInt64LE(z + 32)); cd = Number(buf.readBigUInt64LE(z + 48));
   }
   const entries = [];
   for (let i = 0, p = cd; i < count; i++) {
-    if (buf.readUInt32LE(p) !== 0x02014b50) throw new Error('Zentralverzeichnis beschädigt');
+    if (buf.readUInt32LE(p) !== 0x02014b50) throw new Error('central directory damaged');
     const flags = buf.readUInt16LE(p + 8), method = buf.readUInt16LE(p + 10), csize = buf.readUInt32LE(p + 20), usize = buf.readUInt32LE(p + 24);
     const nl = buf.readUInt16LE(p + 28), xl = buf.readUInt16LE(p + 30), cl = buf.readUInt16LE(p + 32), off = buf.readUInt32LE(p + 42);
     entries.push({ name: buf.toString(flags & 0x800 ? 'utf8' : 'latin1', p + 46, p + 46 + nl), method, csize, usize, off });
@@ -210,12 +210,12 @@ await check('binaryRead', () => {
     for (const r of roots) scan(r, 2);
     files = [...found];
   }
-  if (!files.length) return { auto, note: 'keine .vssx/.zip gefunden; mit --file <pfad> angeben oder eine Datei anhängen' };
+  if (!files.length) return { auto, note: 'no .vssx/.zip found; pass one with --file <path> or attach a file' };
   // entry names only for files named with --file; found files report counts and Visio masters only
   return { auto, files: files.map(f => { try { const r = inspect(f); if (auto) delete r.first; return r; } catch (e) { return { file: f, error: e.message }; } }) };
 });
 
-// ---------- 5. Leistung, Speicher ----------
+// ---------- 5. Performance, memory ----------
 await check('performance', () => {
   const t1 = Date.now();
   crypto.createHash('sha256').update(Buffer.alloc(64 * MB, 1)).digest();
@@ -234,7 +234,7 @@ await check('performance', () => {
   };
 });
 
-// ---------- 6. PNG-Renderer ----------
+// ---------- 6. PNG renderers ----------
 function onPath(...names) {
   const exts = win ? ['.exe', '.cmd', '.bat', ''] : [''];
   return (process.env.PATH ?? process.env.Path ?? '').split(path.delimiter).filter(Boolean).flatMap(d => names.flatMap(n => exts.map(x => path.join(d, n + x))));
@@ -290,7 +290,7 @@ await check('renderers', () => {
   return { ...out, pngBackend: png };
 });
 
-// ---------- 7. Netzwerk ----------
+// ---------- 7. Network ----------
 await check('network', async () => {
   if (has('--no-net')) return { skipped: true };
   const url = 'https://www.microsoft.com/', t = Date.now();
@@ -302,14 +302,14 @@ await check('network', async () => {
       return { url, reachable: true, status: r.status, ms: Date.now() - t };
     }
     const https = mods.https.default ?? mods.https;
-    const status = await new Promise((res, rej) => { const q = https.request(url, { method: 'HEAD', timeout: 8000 }, r => { res(r.statusCode); r.resume(); }); q.on('timeout', () => q.destroy(new Error('Zeitüberschreitung'))); q.on('error', rej); q.end(); });
+    const status = await new Promise((res, rej) => { const q = https.request(url, { method: 'HEAD', timeout: 8000 }, r => { res(r.statusCode); r.resume(); }); q.on('timeout', () => q.destroy(new Error('timeout'))); q.on('error', rej); q.end(); });
     return { url, reachable: true, status, ms: Date.now() - t };
   } catch (e) {
-    return { url, reachable: false, error: e.name === 'AbortError' ? 'Zeitüberschreitung (8 s)' : String(e.cause?.code ?? e.code ?? e.message), ms: Date.now() - t };
+    return { url, reachable: false, error: e.name === 'AbortError' ? 'timeout (8 s)' : String(e.cause?.code ?? e.code ?? e.message), ms: Date.now() - t };
   }
 });
 
-// ---------- 8. Persistenz ----------
+// ---------- 8. Persistence ----------
 await check('persistence', () => {
   const out = {};
   for (const [k, d] of [['home', os.homedir?.()], ['tmp', os.tmpdir()]]) {
@@ -321,53 +321,53 @@ await check('persistence', () => {
     try { fs.writeFileSync(f, JSON.stringify({ at: report.startedAt, pid: process.pid })); written = true; } catch {}
     out[k] = { marker: f, previousRun: previous?.at ?? null, written };
   }
-  out.note = 'previousRun gesetzt = Dateien eines früheren Laufs sind noch da (Sandbox bleibt bestehen)';
+  out.note = 'previousRun set = files of an earlier run are still there (the sandbox persists)';
   return out;
 });
 
-// ---------- 9. Laufzeitgrenze (optional) ----------
+// ---------- 9. Run time limit (optional) ----------
 if (HOLD) {
-  say(`Halte ${HOLD} s (Test der maximalen Laufzeit). Bricht der Lauf hier ab, liegt die Grenze darunter.`);
+  say(`Holding ${HOLD} s (test of the maximum run time). If the run stops here, the limit is below that.`);
   await check('hold', async () => { await new Promise(r => setTimeout(r, HOLD * 1000)); return { seconds: HOLD, survived: true }; });
 }
 
-// ---------- Bericht ----------
+// ---------- Report ----------
 report.totalMs = Date.now() - T0;
-const c = report.checks, yes = v => (v === true ? 'ja' : v === false ? 'nein' : v == null ? '–' : String(v));
+const c = report.checks, yes = v => (v === true ? 'yes' : v === false ? 'no' : v == null ? '–' : String(v));
 say('');
-say('== Cowork-Diagnose ==');
-say(`Node ${c.runtime?.node ?? '?'} (${c.runtime?.nodeOk ? 'ok, >= 18' : 'ZU ALT oder unbekannt'}) · ${c.runtime?.platform}-${c.runtime?.arch} · ${c.runtime?.osType ?? ''} ${c.runtime?.osRelease ?? ''} · root: ${yes(c.runtime?.root)}`);
-say(`Arbeitsordner: ${c.runtime?.cwd}`);
+say('== Cowork diagnosis ==');
+say(`Node ${c.runtime?.node ?? '?'} (${c.runtime?.nodeOk ? 'ok, >= 18' : 'TOO OLD or unknown'}) · ${c.runtime?.platform}-${c.runtime?.arch} · ${c.runtime?.osType ?? ''} ${c.runtime?.osRelease ?? ''} · root: ${yes(c.runtime?.root)}`);
+say(`Working folder: ${c.runtime?.cwd}`);
 if (c.modules?.ok) {
-  say(`Module: ${Object.entries(c.modules.available).map(([k, v]) => `${k} ${v ? 'ja' : 'NEIN'}`).join(', ')}`);
+  say(`Modules: ${Object.entries(c.modules.available).map(([k, v]) => `${k} ${v ? 'yes' : 'NO'}`).join(', ')}`);
   say(`Tests: ${Object.entries(c.modules.tests).map(([k, v]) => `${k} ${yes(v)}`).join(', ')}`);
 }
-if (c.filesystem?.ok) for (const [k, v] of Object.entries(c.filesystem).filter(([k]) => !['ok', 'ms'].includes(k))) say(`Ordner ${k}: ${v.dir} · beschreibbar: ${yes(v.writable)}${v.space ? ` · frei ${fmt(v.space.free)} von ${fmt(v.space.total)}` : ''}`);
-if (c.maxWrite) say(`Große Datei: ${c.maxWrite.maxOkMB ?? 0} MB geschrieben (getestet bis ${MAX_MB} MB)${c.maxWrite.steps?.slice(-1)[0]?.error ? `, Fehler: ${c.maxWrite.steps.slice(-1)[0].error}` : ''}`);
-if (c.binaryRead?.files) for (const f of c.binaryRead.files) say(`Datei ${f.file}: ${f.error ?? `${fmt(f.bytes)}, ZIP ${yes(f.zip)}${f.zip ? `, ${f.entries} Einträge, Visio-Master ${f.visioMasters ?? '–'}${f.nested?.length ? `, darin ${f.nested.map(n => `${n.name}: ${n.visioMasters ?? n.error ?? '–'} Master`).join(', ')}` : ''}` : ''}`}`);
-else if (c.binaryRead) say(`Binärdatei: ${c.binaryRead.note ?? c.binaryRead.error}`);
-if (c.performance?.ok) say(`Leistung: SHA-256 64 MB ${c.performance.sha256_64MB_ms} ms, zlib 16 MB ${c.performance.zlib_16MB_ms} ms · ${c.performance.cpus} CPU · RAM ${fmt(c.performance.memory.totalmem)} (frei ${fmt(c.performance.memory.freemem)}) · Heap-Grenze ${fmt(c.performance.memory.heapLimit)}`);
+if (c.filesystem?.ok) for (const [k, v] of Object.entries(c.filesystem).filter(([k]) => !['ok', 'ms'].includes(k))) say(`Folder ${k}: ${v.dir} · writable: ${yes(v.writable)}${v.space ? ` · free ${fmt(v.space.free)} of ${fmt(v.space.total)}` : ''}`);
+if (c.maxWrite) say(`Large file: ${c.maxWrite.maxOkMB ?? 0} MB written (tested up to ${MAX_MB} MB)${c.maxWrite.steps?.slice(-1)[0]?.error ? `, error: ${c.maxWrite.steps.slice(-1)[0].error}` : ''}`);
+if (c.binaryRead?.files) for (const f of c.binaryRead.files) say(`File ${f.file}: ${f.error ?? `${fmt(f.bytes)}, ZIP ${yes(f.zip)}${f.zip ? `, ${f.entries} entries, Visio masters ${f.visioMasters ?? '–'}${f.nested?.length ? `, inside ${f.nested.map(n => `${n.name}: ${n.visioMasters ?? n.error ?? '–'} masters`).join(', ')}` : ''}` : ''}`}`);
+else if (c.binaryRead) say(`Binary file: ${c.binaryRead.note ?? c.binaryRead.error}`);
+if (c.performance?.ok) say(`Performance: SHA-256 64 MB ${c.performance.sha256_64MB_ms} ms, zlib 16 MB ${c.performance.zlib_16MB_ms} ms · ${c.performance.cpus} CPU · RAM ${fmt(c.performance.memory.totalmem)} (free ${fmt(c.performance.memory.freemem)}) · heap limit ${fmt(c.performance.memory.heapLimit)}`);
 if (c.renderers?.ok) {
   const r = c.renderers;
-  say(`Browser: ${r.browsers.length ? r.browsers[0] : 'keiner'}${r.screenshot ? ` · Screenshot ${r.screenshot.ok ? `ok (${r.screenshot.ms} ms)` : `FEHLER ${r.screenshot.error ?? r.screenshot.stderr ?? ''}`}` : ''}`);
-  say(`rsvg-convert: ${r.rsvgConvert?.version ?? 'nein'} · Python: ${r.python.map(p => `${p.version} [${Object.entries(p.modules ?? {}).map(([k, v]) => `${k} ${v ?? 'nein'}`).join(', ')}]`).join('; ') || 'nein'}`);
-  say(`PNG für infra-diagrams: ${r.pngBackend ?? 'nicht möglich – nur SVG'}`);
+  say(`Browser: ${r.browsers.length ? r.browsers[0] : 'none'}${r.screenshot ? ` · screenshot ${r.screenshot.ok ? `ok (${r.screenshot.ms} ms)` : `ERROR ${r.screenshot.error ?? r.screenshot.stderr ?? ''}`}` : ''}`);
+  say(`rsvg-convert: ${r.rsvgConvert?.version ?? 'no'} · Python: ${r.python.map(p => `${p.version} [${Object.entries(p.modules ?? {}).map(([k, v]) => `${k} ${v ?? 'no'}`).join(', ')}]`).join('; ') || 'no'}`);
+  say(`PNG for infra-diagrams: ${r.pngBackend ?? 'not possible – SVG only'}`);
 }
-if (c.network) say(`Netzwerk: ${c.network.skipped ? 'übersprungen' : c.network.reachable ? `ja (HTTP ${c.network.status}, ${c.network.ms} ms)` : `nein (${c.network.error})`}`);
-if (c.persistence?.ok) say(`Persistenz: ${Object.entries(c.persistence).filter(([k, v]) => v?.marker).map(([k, v]) => `${k} ${v.previousRun ? `früherer Lauf ${v.previousRun}` : 'neu'}`).join(', ')}`);
-if (c.hold) say(`Haltetest: ${c.hold.ok ? `${HOLD} s überstanden` : c.hold.error}`);
+if (c.network) say(`Network: ${c.network.skipped ? 'skipped' : c.network.reachable ? `yes (HTTP ${c.network.status}, ${c.network.ms} ms)` : `no (${c.network.error})`}`);
+if (c.persistence?.ok) say(`Persistence: ${Object.entries(c.persistence).filter(([k, v]) => v?.marker).map(([k, v]) => `${k} ${v.previousRun ? `earlier run ${v.previousRun}` : 'new'}`).join(', ')}`);
+if (c.hold) say(`Hold test: ${c.hold.ok ? `${HOLD} s survived` : c.hold.error}`);
 const failed = Object.entries(c).filter(([, v]) => !v.ok).map(([k, v]) => `${k}: ${v.error}`);
-if (failed.length) say(`Fehlgeschlagene Prüfungen: ${failed.join(' · ')}`);
-say(`Dauer: ${report.totalMs} ms`);
+if (failed.length) say(`Failed checks: ${failed.join(' · ')}`);
+say(`Duration: ${report.totalMs} ms`);
 
 report.redacted = REDACT;
 report.privacy = REDACT
-  ? 'Mit --redact erzeugt: Home-Ordner als ~, Benutzernamen in Pfaden als <user>. Vor dem Teilen trotzdem kurz durchsehen.'
-  : 'Enthält Benutzernamen und Pfade (Arbeitsordner, HOME, USERPROFILE, PATH, Temp). Vor dem öffentlichen Teilen unkenntlich machen oder mit --redact neu erzeugen.';
-if (!REDACT) say('Hinweis: Der Bericht enthält Benutzernamen und Pfade (HOME, USERPROFILE, PATH, Arbeitsordner). Vor dem öffentlichen Teilen unkenntlich machen oder mit --redact neu erzeugen.');
+  ? 'Created with --redact: home folders as ~, user names in paths as <user>. Still look through it briefly before sharing.'
+  : 'Contains user names and paths (working folder, HOME, USERPROFILE, PATH, temp). Anonymise before sharing publicly or regenerate with --redact.';
+if (!REDACT) say('Note: the report contains user names and paths (HOME, USERPROFILE, PATH, working folder). Anonymise before sharing publicly or regenerate with --redact.');
 const json = JSON.stringify(report, (k, v) => (typeof v === 'string' ? redact(v) : v), 1);
 const out = opt('--out') ?? path.join(process.cwd(), 'cowork-diagnose.json');
-try { fs.writeFileSync(out, json + '\n'); say(`Bericht: ${out}`); } catch (e) { say(`Bericht nicht geschrieben (${e.code ?? e.message})`); }
+try { fs.writeFileSync(out, json + '\n'); say(`Report: ${out}`); } catch (e) { say(`Report not written (${e.code ?? e.message})`); }
 console.log('\n----- BEGIN COWORK-DIAGNOSE JSON -----');
 console.log(json);
 console.log('----- END COWORK-DIAGNOSE JSON -----');

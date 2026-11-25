@@ -3,7 +3,7 @@
   "kind": "box",
   "version": 1,
   "approved": "2026-10-29",
-  "note": "Verläufe pro Fläche + weicher Bodenschatten",
+  "note": "Gradients per face + soft floor shadow",
   "params": {
     "size": [
       2,

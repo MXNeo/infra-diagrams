@@ -3,7 +3,7 @@
   "kind": "box",
   "version": 1,
   "approved": "2026-10-29",
-  "note": "Graphit für dunkle Hintergründe, cyan Kantenlicht",
+  "note": "Graphite for dark backgrounds, cyan edge light",
   "params": {
     "size": [
       2.2,

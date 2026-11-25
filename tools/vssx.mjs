@@ -134,8 +134,8 @@ function collect(z, bytes, chain, out, warn, depth = 0) {
 export function stencilsOf(file, warn) {
   const buf = fs.readFileSync(file);
   if (!zipMagic(buf)) {
-    throw new Error(/\.vss$/i.test(file) ? `${path.basename(file)}: altes Visio-Format .vss (binär) wird nicht gelesen; in Visio als .vssx speichern`
-      : `${path.basename(file)}: weder Stencil (.vssx) noch ZIP`);
+    throw new Error(/\.vss$/i.test(file) ? `${path.basename(file)}: old Visio format .vss (binary) is not read; save it as .vssx in Visio`
+      : `${path.basename(file)}: neither a stencil (.vssx) nor a ZIP`);
   }
   const out = [];
   collect(openZip(buf), () => buf, [], out, warn);
@@ -144,7 +144,7 @@ export function stencilsOf(file, warn) {
 }
 
 // all stencils in a file or folder: [{ file, inner, name, zip, bytes }] (.vssx directly, ZIPs with stencils inside)
-export function stencils(src, warn = m => console.error(`Hinweis: ${m}`)) {
+export function stencils(src, warn = m => console.error(`Note: ${m}`)) {
   if (!fs.statSync(src).isDirectory()) return stencilsOf(src, warn);
   const out = [];
   for (const r of stencilFiles(src)) {

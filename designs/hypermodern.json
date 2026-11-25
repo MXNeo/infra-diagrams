@@ -1,7 +1,7 @@
 {
   "name": "hypermodern",
   "label": "Hypermodern",
-  "note": "Dunkler Hintergrund, Glows, Verläufe, Bahnschrift schmal: der bisherige Stil der Library. Basis sind die Werte aus tokens.json.",
+  "note": "Dark background, glows, gradients, Bahnschrift condensed: the original style of the library. Based on the values in tokens.json.",
   "tokens": {},
   "links": {
     "lan": { "color": "$accent", "legend": "LAN" },

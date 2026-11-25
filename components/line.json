@@ -3,7 +3,7 @@
   "kind": "line",
   "version": 1,
   "approved": "2026-10-29",
-  "note": "Weiße Volllinie für dunkle Hintergründe (lebt vom Glow dahinter)",
+  "note": "White solid line for dark backgrounds (relies on the glow behind it)",
   "params": {
     "stroke": "#ffffff",
     "width": 3.5

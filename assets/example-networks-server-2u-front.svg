@@ -43,6 +43,6 @@
 <circle cx="256.6" cy="50" r="3.6" fill="#FFFFFF"/>
 <circle cx="267" cy="40.4" r="4.2" fill="#FFFFFF"/>
 <circle cx="277.4" cy="32.4" r="4.8" fill="#FFFFFF"/>
-<text x="267" y="75" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="8" font-weight="600" letter-spacing="1.5" text-anchor="middle" fill="#E5E7EB">BN-R2</text>
+<text x="267" y="75" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="8" font-weight="600" letter-spacing="1.5" text-anchor="middle" fill="#E5E7EB">EN-R2</text>
 <circle cx="521" cy="48" r="4.5" fill="#2B3440"/><circle cx="521" cy="48" r="2" fill="#14B8A6"/>
 </svg>

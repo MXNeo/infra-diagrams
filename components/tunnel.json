@@ -3,7 +3,7 @@
   "kind": "tunnel",
   "version": 1,
   "approved": "2026-11-22",
-  "note": "Glasröhre: Verbindungen laufen sichtbar durch den Tunnel",
+  "note": "Glass tube: connections run visibly through the tunnel",
   "params": {
     "style": "tube",
     "r": 0.9,

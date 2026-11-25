@@ -3,7 +3,7 @@
   "extends": "server-2u",
   "version": 1,
   "approved": "2026-11-25",
-  "note": "Patchfeld 1 HE, 24 Ports, geringe Bautiefe",
+  "note": "Patch panel 1U, 24 ports, shallow depth",
   "params": {
     "size": [
       9,
