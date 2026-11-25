@@ -81,11 +81,12 @@ if (pngMode !== 'off') {
 
 if (json) {
   console.log(JSON.stringify({ ok: true, scene: path.resolve(file), audience: out.audience, width: out.width, height: out.height, scale,
-    png, fallbacks: out.fallbacks, files: wsTargets(ws, files.list), upload: files.changed().map(f => f.path) }, null, 1));
+    png, fallbacks: out.fallbacks, warnings: out.warnings ?? [], files: wsTargets(ws, files.list), upload: files.changed().map(f => f.path) }, null, 1));
 } else {
   console.log(`${base}.svg`);
   if (png?.backend && !png.error) console.log(`${base}.png  (${out.width}x${out.height} @${scale}x, ${out.audience}${png.backend !== 'chrome' ? `, ${png.backend}` : ''})`);
   else if (pngMode !== 'off') console.log(`  no PNG: ${png.error ?? png.skipped}  (${out.width}x${out.height}, ${out.audience})`);
   if (png?.note) console.log(`  note: ${png.note}`);
   for (const f of out.fallbacks) console.log(`  text instead of logo: ${f}`);
+  for (const w of out.warnings ?? []) console.log(`  warning: ${w}`);
 }

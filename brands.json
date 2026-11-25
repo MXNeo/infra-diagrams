@@ -10,5 +10,6 @@
   "veeam":        { "name": "Veeam",         "category": "Backup",         "status": "Check the vendor's trademark guidelines", "extern": false, "assets": {} },
   "vmware":       { "name": "VMware",        "category": "Virtualisation","status": "Check the vendor's trademark guidelines", "extern": false, "assets": {} },
   "wasabi":       { "name": "Wasabi",        "category": "S3 cloud",       "status": "Check the vendor's trademark guidelines", "extern": false, "assets": {} },
+  "cisco":        { "name": "Cisco",         "category": "Network",        "status": "Check the vendor's trademark guidelines", "extern": false, "assets": {} },
   "example-networks": { "name": "Example Networks", "category": "Network (fictitious)", "status": "Fictitious demo brand, own drawing (tools/gen/example-networks.mjs), same licence as the project", "extern": false, "assets": {"mark": "assets/example-networks-logo.svg", "front": "assets/example-networks-firewall-front.svg", "front-2u": "assets/example-networks-server-2u-front.svg"} }
 }

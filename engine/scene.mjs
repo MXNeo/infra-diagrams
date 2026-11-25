@@ -34,16 +34,44 @@ export function resolve(comp, th) {
 
 const override = (comp, th, name) => (th?.components?.[name] ? { ...comp, params: merge(comp.params, th.components[name]) } : comp);
 
+// ---------- error messages: name the close matches ----------
+function editDistance(a, b) {
+  const d = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = d[0];
+    d[0] = i;
+    for (let j = 1; j <= b.length; j++) { const t = d[j]; d[j] = Math.min(d[j] + 1, d[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = t; }
+  }
+  return d[b.length];
+}
+// up to five names of list close to name (typo distance, or one contains the other), closest first
+export function closeMatches(name, list, max = 5) {
+  const n = String(name).toLowerCase();
+  return [...new Set(list)].map(x => ({ x, d: editDistance(n, x.toLowerCase()) - (x.toLowerCase().includes(n) || n.includes(x.toLowerCase()) ? 2 : 0) }))
+    .filter(({ x, d }) => d <= Math.max(2, Math.floor(x.length / 3))).sort((a, b) => a.d - b.d || a.x.localeCompare(b.x)).slice(0, max).map(({ x }) => x);
+}
+export const similar = (name, list) => { const c = closeMatches(name, list); return c.length ? ` Did you mean: ${c.map(x => `"${x}"`).join(', ')}?` : ''; };
+// a node in error messages: its id, else its position in the scene, plus what it uses
+export const nodeLabel = (n, i) => `${n.id != null ? `"${n.id}"` : `#${i + 1}`}${n.use ? ` ("use": "${n.use}")` : n.kind ? ` ("kind": "${n.kind}")` : ''}`;
+
+export const componentNames = () => fs.readdirSync(path.join(ROOT, 'components')).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5)).sort();
+// primitives of the 2D view (engine/flat.mjs), for the hint on "use": "<primitive>"
+export const KINDS_2D = ['group', 'device', 'hub', 'cloud', 'zone', 'text', 'link', 'glow'];
+
 // "name" = approved component, "staging:name/A" = candidate still in review.
 // self = false leaves out the override for the component's own name (the caller merges it after the kind override)
-export function component(name, th, self = true) {
+// kinds: primitives of the calling view; "use" with one of them (and no component of that name) gets the hint "kind"
+export function component(name, th, self = true, kinds = KINDS) {
   const staged = name.match(/^staging:([\w-]+)\/([A-Z])$/);
   if (staged) {
     const c = resolve(readJSON(path.join(ROOT, 'staging', staged[1], `${staged[2]}.json`)), th);
     return self ? override(c, th, staged[1]) : c;
   }
   const f = path.join(ROOT, 'components', `${name}.json`);
-  if (!fs.existsSync(f)) throw new Error(`component "${name}" not in library (components/${name}.json)`);
+  if (!fs.existsSync(f)) {
+    if (kinds.includes(name)) throw new Error(`"${name}" is a primitive, not a component: write "kind": "${name}" instead of "use": "${name}" (parameters: catalog.md, primitives).`);
+    throw new Error(`component "${name}" not in library (components/${name}.json).${similar(name, [...componentNames(), ...kinds])} All components: catalog.md.`);
+  }
   const c = resolve(readJSON(f), th);
   return self ? override(c, th, name) : c;
 }
@@ -87,7 +115,8 @@ export function design(name0) {
   const f = staged ? path.join(ROOT, 'staging', staged[1], `${staged[2]}.json`) : path.join(ROOT, 'designs', `${name}.json`);
   if (!fs.existsSync(f)) {
     const review = fs.existsSync(path.join(ROOT, 'staging', name)) ? ` - still in review, candidate with "design": "staging:${name}/A"` : '';
-    throw new Error(`design "${name}" not found (designs/${name}.json)${review}`);
+    const names = [...fs.readdirSync(path.join(ROOT, 'designs')).filter(x => x.endsWith('.json')).map(x => x.slice(0, -5)), ...Object.keys(DESIGN_ALIASES)].sort();
+    throw new Error(`design "${name}" not found (designs/${name}.json)${review}.${similar(name, names)} Designs: ${names.join(', ')}.`);
   }
   return readJSON(f);
 }
@@ -183,6 +212,21 @@ const BRAND_TEXT = { show: 'name', size: 0.5, fit: 0.8, color: '#ffffff', opacit
 // a brand for a library vendor that brands.json does not know (never cleared for extern)
 const libBrand = id => ({ name: id.charAt(0).toUpperCase() + id.slice(1), category: '', extern: false, assets: {} });
 
+// display name of a brand id that no register knows: as given when it has capitals ("NetApp"), else title case
+// ("cisco" -> "Cisco", "example-networks" -> "Example Networks")
+export const brandName = id => (/[A-Z]/.test(id) ? id : String(id).split(/[-_\s]+/).filter(Boolean).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' '));
+
+// A brand id that is neither in brands.json, brands.local.json nor the scene's "brands" never stops the render: it is
+// shown as text (its name, no logo, not cleared) with a warning, in every view. Library vendors are not reported
+// (libBrand). Registered once per scene in ctx.brands, so every later lookup sees the same entry.
+export function unknownBrand(ctx, id) {
+  const b = { name: brandName(String(id)), category: '', extern: false, assets: {} };
+  ctx.brands[id] = b;
+  ctx.warnings?.add(`brand "${id}" is not in brands.json or brands.local.json: shown as text "${b.name}" (no logo). ` +
+    'For another name or a logo add it to brands.local.json (or to "brands" in the scene).');
+  return b;
+}
+
 // "brand" on a face: the logo for audience "intern" (or a brand cleared with "extern": true), otherwise text.
 // "asset" is a role in brands.json or a library reference ("lib:<hersteller>/<slug>", engine/library.mjs; the brand
 // then defaults to its vendor); a role in brands.json may point into the library as well.
@@ -191,8 +235,7 @@ function brandFace({ brand: ref, ...rest }, ctx) {
   const id = id0 ?? (isLib(asset) ? libVendor(asset) : undefined);
   // a brand slot without a brand ("id": null, generic base devices): the neutral fallback face, nothing reported
   if (id == null) return isObj(fallback) ? merge(rest, fallback) : rest;
-  const b = ctx.brands[id] ?? (isLib(asset) || ctx.libVendors?.has(id) ? libBrand(id) : null);
-  if (!b) throw new Error(`brand "${id}" not in brands.json`);
+  const b = ctx.brands[id] ?? (isLib(asset) || ctx.libVendors?.has(id) ? libBrand(id) : unknownBrand(ctx, id));
   let src = isLib(asset) ? asset : b.assets?.[asset];
   if (isLib(src)) {
     const item = libItem(src, ctx.library);
@@ -339,7 +382,7 @@ function placeOn(nodes) {
   for (const { kind, params } of nodes) {
     if (!params.on) continue;
     const t = byId[params.on];
-    if (!t) throw new Error(`"on": no node with id "${params.on}"`);
+    if (!t) throw new Error(`"on": no node with id "${params.on}".${similar(params.on, Object.keys(byId))}`);
     const top = (t.params.at?.[2] ?? 0) + (t.params.size?.[2] ?? 0);
     if (kind === 'beam' || kind === 'line' || kind === 'zone' || kind === 'tunnel' || kind === 'bundle' || kind === 'span') {
       params.z = (params.z ?? 0) + top;
@@ -358,7 +401,7 @@ function anchors(nodes) {
   const byId = Object.fromEntries(nodes.filter(n => n.id).map(n => [n.id, n]));
   const edge = s => {
     const [id, side = 'front', t0] = s.split(':'), n = byId[id], t = t0 == null ? 0.5 : +t0;
-    if (!n) throw new Error(`path point "${s}": no node with id "${id}"`);
+    if (!n) throw new Error(`path point "${s}": no node with id "${id}".${similar(id, Object.keys(byId))}`);
     const [x, y] = n.params.at ?? [0, 0], [w, d] = n.params.size ?? [1, 1];
     const p = { front: [x + w * t, y + d], back: [x + w * t, y], right: [x + w, y + d * t], left: [x, y + d * t] }[side];
     if (!p || Number.isNaN(t)) throw new Error(`path point "${s}": side front|back|left|right, share 0..1`);
@@ -404,6 +447,7 @@ export function brandContext(scene, { candidate, audience, th } = {}) {
     audience: audience ?? scene.audience ?? 'extern',
     text: merge(merge(BRAND_TEXT, style), scene.brandText ?? {}),
     report: new Set(),
+    warnings: new Set(),   // things the user should fix (unknown brand ids), rendered anyway
     library: libraryDir(scene),   // asset library for "lib:" references
     libVendors: new Set(),
   };
@@ -448,7 +492,15 @@ export function build(scene, { candidate, audience } = {}) {
   const ov = name => th.components[name] ?? {};
   // "glow" on a node (opt-in): a glow node under it, the same as { "use": "glow", "under": "<id>", ... }
   const req = glowRequests(scene.nodes, (g, id) => ({ use: 'glow', ...g, under: id }));
-  const nodes = [...req.glows, ...req.nodes].map(node => {
+  const nodes = [...req.glows, ...req.nodes].map((node, i) => {
+    try { return isoNode(node); }
+    catch (e) {
+      // name the node (id, else its position in the scene) so it can be found in a long scene
+      if (!/^node /.test(e.message)) e.message = `node ${nodeLabel(node, i)}: ${e.message}`;
+      throw e;
+    }
+  });
+  function isoNode(node) {
     const { use, kind: k, id, ...own } = node;
     let kind = k, params;
     if (use) {
@@ -460,11 +512,12 @@ export function build(scene, { candidate, audience } = {}) {
       kind = comp.kind;
       params = merge(merge(merge(comp.params, name === kind ? {} : ov(kind)), ov(name)), own);
     } else params = merge(ov(kind), own);
-    if (!KINDS.includes(kind)) throw new Error(`unknown kind "${kind}" in node ${id ?? use}`);
+    if (kind == null) throw new Error(`needs "use": "<component>" (catalog.md) or "kind": "<primitive>" (${KINDS.join(', ')})`);
+    if (!KINDS.includes(kind)) throw new Error(`unknown kind "${kind}".${similar(kind, KINDS)} Primitives: ${KINDS.join(', ')}; components go with "use" (catalog.md).`);
     applyType(kind, own, params, th, iso);
     if (kind === 'box' && params.fitFront) fitFront(params, ctx);
     return { id, kind, params: brandify(params, ctx) };
-  });
+  }
   anchors(nodes);       // path points like "srv:front:0.3" (a point on a box's footprint edge)
   levels(nodes, iso);   // stacked levels (opt-in): slabs, risers, per-level draw order
   const crossing = styleParams('crossing', th, candidate);
@@ -475,7 +528,7 @@ export function build(scene, { candidate, audience } = {}) {
   for (const { kind, params } of nodes) {
     // "under": "<id>" (or a list of ids) centres the node (e.g. a glow) on the footprint of other nodes
     if (params.under) {
-      const ts = [].concat(params.under).map(u => byId[u] ?? (() => { throw new Error(`"under": no node with id "${u}"`); })());
+      const ts = [].concat(params.under).map(u => byId[u] ?? (() => { throw new Error(`"under": no node with id "${u}".${similar(u, Object.keys(byId))}`); })());
       const fp = ts.map(footprint), x0 = Math.min(...fp.map(f => f[0])), y0 = Math.min(...fp.map(f => f[1]));
       const w = Math.max(...fp.map(f => f[0] + f[2])) - x0, d = Math.max(...fp.map(f => f[1] + f[3])) - y0;
       params.at = [x0 + w / 2, y0 + d / 2];
@@ -484,7 +537,7 @@ export function build(scene, { candidate, audience } = {}) {
     // "for": "<id>" attaches a tag to a box (after "on", so it follows the box onto a platform)
     if (params.for) {
       const t = byId[params.for];
-      if (!t) throw new Error(`"for": no node with id "${params.for}"`);
+      if (!t) throw new Error(`"for": no node with id "${params.for}".${similar(params.for, Object.keys(byId))}`);
       params.box = { at: t.params.at ?? [0, 0, 0], size: t.params.size ?? [1, 1, 1] };
     }
     iso[kind](params);
@@ -495,5 +548,5 @@ export function build(scene, { candidate, audience } = {}) {
   const lg = legendOn ? merge(legendStyle, isObj(scene.legend) ? scene.legend : {}) : null;
   const legend = lg ? { ...lg, entries: legendEntries(nodes, scene.legend?.items, th, lg.states) } : null;
   const out = iso.svg({ background: scene.background ?? '$bg', pad: scene.pad ?? 24, scale: scene.scale ?? 1, legend });
-  return { ...out, audience: ctx.audience, fallbacks: [...ctx.report] };
+  return { ...out, audience: ctx.audience, fallbacks: [...ctx.report], warnings: [...ctx.warnings] };
 }

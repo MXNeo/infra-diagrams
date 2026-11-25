@@ -404,8 +404,51 @@ A minimal iso scene:
   content stands on them with `"on": "og1"` (local z). `{ "use": "level", "riser": { "at": [x, y], "from": "eg", "to": "og2" } }`
   is a riser; beam points `[x, y, "eg"]` take the height of a level.
 - Brands on faces with `"brand": "<id>"` from `brands.json` (image internally, text externally as long as the brand
-  is not cleared).
+  is not cleared). An id that no register knows is drawn as text (its name) with a warning; it never stops a render.
 - `"legend": true` fills the legend automatically; glow only on request.
+
+### Iso coordinates and axes (`nodes`)
+
+Iso scenes place everything on a grid with three axes; the engine projects it at 30° (`engine/iso.mjs`, `P`):
+
+| Axis | On screen | In the scene |
+|---|---|---|
+| `x` | to the lower right | `at[0]`, width `size[0]`; rows of devices usually run along x |
+| `y` | to the lower left | `at[1]`, depth `size[1]`; a larger y is closer to the viewer |
+| `z` | straight up | `at[2]`, height `size[2]`; level heights (`"z"` of a `level`) |
+
+Footprint of a box with `"at": [x, y, z]` and `"size": [w, d, h]` as it appears on screen:
+
+```
+                 (x, y)
+                   ◆
+          left   ╱   ╲   back
+               ╱       ╲
+     (x, y+d) ◆         ◆ (x+w, y)
+               ╲       ╱
+         front   ╲   ╱   right ("side" face)
+                   ◆
+               (x+w, y+d)
+
+      x ↘ lower right     y ↙ lower left     z ↑ up
+```
+
+- `at` is the corner with the smallest x, y and z (top of the diamond, on the floor); `size` = [along x, along y, up].
+- Visible faces: `front` (plane y + d, faces +y, lower left), `side` (plane x + w, faces +x, lower right) and `top`.
+  Device fronts (drawn fronts, brand and `lib:` images) sit on `front`, so they face +y.
+- Draw order: by depth, the centre's x + y + z (larger = in front). Place devices that must not be hidden at a larger
+  x + y.
+- Path points on a box edge, `"id:side:t"`: `front` = y + d (t along x), `back` = y, `right` = x + w (t along y),
+  `left` = x.
+- Zone labels: `"edge": i` is the side from `poly[i]` to `poly[i + 1]`, so the numbering follows the point order.
+  With the usual order from the back corner, `[[x0, y0], [x1, y0], [x1, y1], [x0, y1]]`: **0 back, 1 right, 2 front,
+  3 left**; a positive `offset` moves the label inwards, a negative one outwards. (Starting at the front-left corner,
+  `[[x0, y1], [x1, y1], [x1, y0], [x0, y0]]`, gives 0 front, 1 right, 2 back, 3 left, and a positive offset points
+  outwards.)
+- Units: grid units, scaled by the scene's `"unit"` (px per grid unit, default 40). A step of 1 along x moves
+  0.87 × unit px to the right and 0.5 × unit px down, along y 0.87 × unit px to the left and 0.5 × unit px down,
+  along z 1 × unit px up. Devices are to scale: 1 U is 0.8 high, a 19" front about 9 wide (`server-1u`:
+  `[9, 7, 0.8]`, `server-2u`: `[9, 7, 1.6]`).
 
 ### Rack view
 
@@ -457,7 +500,7 @@ Apache-2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). The licence grants no r
 
 ## Trademarks and image rights
 
-This project is not affiliated with, endorsed or sponsored by any of the vendors mentioned. Vendor and product names (e.g. Dell, PowerEdge, Fortinet, FortiGate, Windows, macOS, Linux, Proxmox, Ceph, VMware, Veeam, Wasabi) are used solely to identify the respective products and are trademarks or registered trademarks of their respective owners, including: Dell Technologies, Dell and other trademarks are trademarks of Dell Inc. or its subsidiaries. Fortinet and FortiGate are registered trademarks of Fortinet, Inc. Windows is a trademark of the Microsoft group of companies. macOS is a trademark of Apple Inc., registered in the U.S. and other countries and regions. Linux® is the registered trademark of Linus Torvalds in the U.S. and other countries. Proxmox® is a registered trademark of Proxmox Server Solutions GmbH.
+This project is not affiliated with, endorsed or sponsored by any of the vendors mentioned. Vendor and product names (e.g. Dell, PowerEdge, Fortinet, FortiGate, Cisco, Windows, macOS, Linux, Proxmox, Ceph, VMware, Veeam, Wasabi) are used solely to identify the respective products and are trademarks or registered trademarks of their respective owners, including: Dell Technologies, Dell and other trademarks are trademarks of Dell Inc. or its subsidiaries. Fortinet and FortiGate are registered trademarks of Fortinet, Inc. Cisco is a registered trademark of Cisco Systems, Inc. and/or its affiliates in the U.S. and certain other countries. Windows is a trademark of the Microsoft group of companies. macOS is a trademark of Apple Inc., registered in the U.S. and other countries and regions. Linux® is the registered trademark of Linus Torvalds in the U.S. and other countries. Proxmox® is a registered trademark of Proxmox Server Solutions GmbH.
 
 This repository contains no vendor logos, product photos or vendor stencils. All device fronts and example images are our own generic drawings; the brand "Example Networks" used in the examples is fictitious. The project licence grants no rights in third-party trademarks. If you add your own logos or vendor images locally (`assets/local/`, `brands.local.json`, both git-ignored), you are responsible for complying with the respective vendor's licence terms and trademark guidelines (see [docs/logo-usage.md](docs/logo-usage.md)). Vendor stencils (e.g. from VisioCafe) are subject to their own licences, which often prohibit redistribution, modification and public use.
 

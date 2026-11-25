@@ -5,6 +5,8 @@
 //   rsvg      rsvg-convert (librsvg), close to Chrome incl. blur filters; fonts may differ
 //   cairosvg  Python module cairosvg; filters (glow blur) are not supported, glows look harder
 // No backend: SVG only, with a message (Office, browsers and Teams display SVG directly).
+// Agent sandboxes (Linux containers with a preinstalled Playwright Chromium) need no variables: the browser root is
+// found (browserRoots) and --no-sandbox is added inside containers and as root (sandboxHints).
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -25,23 +27,45 @@ function onPath(...names) {
   return out;
 }
 
-// browsers downloaded by Playwright (npx playwright install chromium) or Puppeteer
-function downloaded() {
-  const home = os.homedir(), out = [];
-  const roots = [env.PLAYWRIGHT_BROWSERS_PATH, path.join(home, '.cache', 'ms-playwright'), env.LOCALAPPDATA && path.join(env.LOCALAPPDATA, 'ms-playwright'),
-    path.join(home, 'Library', 'Caches', 'ms-playwright'), path.join(home, '.cache', 'puppeteer', 'chrome')].filter(Boolean);
-  const inner = ['chrome-linux/chrome', 'chrome-linux64/chrome', 'chrome-win/chrome.exe', 'chrome-win64/chrome.exe',
-    'chrome-mac/Chromium.app/Contents/MacOS/Chromium', 'chrome-linux/headless_shell', 'chrome-headless-shell-linux64/chrome-headless-shell'];
-  for (const r of roots) {
-    let dirs = [];
-    try { dirs = fs.readdirSync(r).filter(d => /^(chromium|chrome)/i.test(d)).sort().reverse(); } catch { continue; }
-    for (const d of dirs) for (const i of inner) out.push(path.join(r, d, i));
+const BROWSER_DIR = /^(chromium|chrome)/i;
+const readdir = d => { try { return fs.readdirSync(d); } catch { return []; } };
+
+// Browser roots of Playwright (npx playwright install chromium, or a sandbox image with preinstalled browsers) and
+// Puppeteer: PLAYWRIGHT_BROWSERS_PATH ("0" = inside node_modules, not searched), the per-user caches, and on Linux
+// the usual image locations (/ms-playwright, /opt/ms-playwright, /opt/docgen-browsers) plus every folder directly
+// below /opt that holds a chromium-* folder. Injectable (env, home, platform, list) for the detection checks.
+export function browserRoots({ env: e = env, home = os.homedir(), platform = process.platform, list = readdir } = {}) {
+  const pw = e.PLAYWRIGHT_BROWSERS_PATH && e.PLAYWRIGHT_BROWSERS_PATH !== '0' ? e.PLAYWRIGHT_BROWSERS_PATH : null;
+  const roots = [pw, path.join(home, '.cache', 'ms-playwright'), e.LOCALAPPDATA && path.join(e.LOCALAPPDATA, 'ms-playwright'),
+    path.join(home, 'Library', 'Caches', 'ms-playwright'), path.join(home, '.cache', 'puppeteer', 'chrome')];
+  if (platform === 'linux') {
+    roots.push('/ms-playwright', '/opt/ms-playwright', '/opt/docgen-browsers');
+    for (const d of list('/opt')) {
+      const r = path.posix.join('/opt', d);
+      if (list(r).some(x => BROWSER_DIR.test(x))) roots.push(r);
+    }
+  }
+  return [...new Set(roots.filter(Boolean))];
+}
+
+// executables inside a browser root: newest version first, a full Chromium before a headless shell
+const INNER = ['chrome-linux/chrome', 'chrome-linux64/chrome', 'chrome-win/chrome.exe', 'chrome-win64/chrome.exe',
+  'chrome-mac/Chromium.app/Contents/MacOS/Chromium', 'chrome-mac-arm64/Chromium.app/Contents/MacOS/Chromium',
+  'chrome-linux/headless_shell', 'chrome-headless-shell-linux64/chrome-headless-shell'];
+export function downloadedBrowsers({ list = readdir, join = path.join, ...o } = {}) {
+  const out = [];
+  for (const r of browserRoots({ list, ...o })) {
+    // Playwright: <root>/chromium-<rev>/…, Puppeteer: <root>/<platform>-<version>/…
+    const dirs = list(r).filter(d => BROWSER_DIR.test(d) || /^(linux|mac|win)/i.test(d))
+      .sort((a, b) => (/headless/i.test(a) - /headless/i.test(b)) || (a < b ? 1 : a > b ? -1 : 0));
+    for (const d of dirs) for (const i of INNER) out.push(join(r, d, i));
   }
   return out;
 }
 
 const candidates = () => [
   env.CHROME,
+  envVar('CHROME'),
   env.PUPPETEER_EXECUTABLE_PATH,
   'C:/Program Files/Google/Chrome/Application/chrome.exe',
   'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
@@ -58,10 +82,12 @@ const candidates = () => [
   '/usr/bin/microsoft-edge',
   '/snap/bin/chromium',
   ...onPath('chrome', 'google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser', 'msedge', 'microsoft-edge', 'headless_shell', 'chrome-headless-shell'),
-  ...downloaded(),
+  ...downloadedBrowsers(),
 ].filter(Boolean);
 
 const isFile = p => { try { return fs.statSync(p).isFile(); } catch { return false; } };
+const isPath = p => { try { fs.statSync(p); return true; } catch { return false; } };
+const readText = f => { try { return fs.readFileSync(f, 'utf8'); } catch { return null; } };
 
 // path of a Chrome/Edge/Chromium, or null
 export function findBrowser() {
@@ -70,27 +96,58 @@ export function findBrowser() {
 
 export function browser() {
   const b = findBrowser();
-  if (!b) throw new Error('no Chrome/Edge found; set CHROME=<path>');
+  if (!b) throw new Error('no Chrome/Edge/Chromium found; set CHROME=<path> or PLAYWRIGHT_BROWSERS_PATH=<folder with chromium-*>');
   return b;
 }
 
+// Does Chrome need --no-sandbox here? Only on Linux: as root, inside a container (Docker, Podman, Kubernetes,
+// containerd/LXC cgroups) or without user namespaces, Chrome's own sandbox cannot start. INFRA_DIAGRAMS_CHROME_NO_SANDBOX
+// overrides the detection: 1/true/on = always, 0/false/off = never. Injectable (platform, uid, env, exists, read)
+// for the detection checks. -> { noSandbox, reasons: [...], forced }
+export function sandboxHints({ platform = process.platform, uid = process.getuid?.(), env: e = env, exists = isPath, read = readText } = {}) {
+  if (platform !== 'linux') return { noSandbox: false, reasons: [], forced: false };
+  const v = envVar('CHROME_NO_SANDBOX', e);
+  if (v != null && v !== '') return { noSandbox: !/^(0|false|off|no)$/i.test(v), reasons: [`INFRA_DIAGRAMS_CHROME_NO_SANDBOX=${v}`], forced: true };
+  const reasons = [];
+  if (uid === 0) reasons.push('root');
+  if (exists('/.dockerenv')) reasons.push('container (/.dockerenv)');
+  if (exists('/run/.containerenv')) reasons.push('container (/run/.containerenv)');
+  if (e.container) reasons.push(`container (container=${e.container})`);
+  if (e.KUBERNETES_SERVICE_HOST) reasons.push('container (Kubernetes)');
+  if (/docker|kubepods|containerd|libpod|podman|lxc/i.test(read('/proc/1/cgroup') ?? '')) reasons.push('container (cgroup)');
+  if ((read('/proc/sys/kernel/unprivileged_userns_clone') ?? '').trim() === '0' || (read('/proc/sys/user/max_user_namespaces') ?? '').trim() === '0') reasons.push('no user namespaces');
+  return { noSandbox: reasons.length > 0, reasons, forced: false };
+}
+
+// Chrome's message when its sandbox cannot start (then one retry with --no-sandbox, unless the variable says 0)
+export const sandboxFailure = text => /sandbox|namespace|zygote|setuid/i.test(String(text ?? ''));
+
+let sandboxRetried = false;
 export function shot(html, outPng, width, height, { scale = 1, transparent = false } = {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'infra-diagrams-shot-'));
   const page = path.join(tmp, 'page.html');
   fs.writeFileSync(page, html);
   fs.mkdirSync(path.dirname(outPng), { recursive: true });
   // Linux containers (cloud sandboxes) often run as root and have a tiny /dev/shm: Chrome needs these two there
-  const linux = process.platform === 'linux' ? ['--disable-dev-shm-usage', ...(process.getuid?.() === 0 || envVar('CHROME_NO_SANDBOX') ? ['--no-sandbox'] : [])] : [];
+  const linux = process.platform === 'linux', sb = sandboxHints();
+  const run = noSandbox => execFileSync(browser(), [
+    '--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check',
+    ...(linux ? ['--disable-dev-shm-usage', ...(noSandbox ? ['--no-sandbox'] : [])] : []),
+    `--user-data-dir=${path.join(tmp, 'profile')}`,
+    `--force-device-scale-factor=${scale}`,
+    `--window-size=${Math.ceil(width)},${Math.ceil(height)}`,
+    ...(transparent ? ['--default-background-color=00000000'] : []),
+    `--screenshot=${path.resolve(outPng)}`,
+    pathToFileURL(page).href,
+  ], { stdio: 'pipe', timeout: 180000 });
   try {
-    execFileSync(browser(), [
-      '--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check', ...linux,
-      `--user-data-dir=${path.join(tmp, 'profile')}`,
-      `--force-device-scale-factor=${scale}`,
-      `--window-size=${Math.ceil(width)},${Math.ceil(height)}`,
-      ...(transparent ? ['--default-background-color=00000000'] : []),
-      `--screenshot=${path.resolve(outPng)}`,
-      pathToFileURL(page).href,
-    ], { stdio: 'pipe', timeout: 180000 });
+    try { run(sb.noSandbox || sandboxRetried); }
+    catch (e) {
+      // not detected, but Chrome reports that its sandbox cannot start: once more without it (kept for this process)
+      if (!linux || sb.noSandbox || sb.forced || sandboxRetried || !sandboxFailure(`${e.stderr ?? ''} ${e.message}`)) throw e;
+      sandboxRetried = true;
+      run(true);
+    }
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -130,8 +187,16 @@ export function pngBackend() {
   return (backendCache = {
     name: null,
     reason: found[want] ? `INFRA_DIAGRAMS_PNG=${want}: not found` : 'no PNG renderer found (Chrome/Edge/Chromium, rsvg-convert or Python with cairosvg); ' +
-      'set CHROME=<path> or use the SVG (Office, Teams and browsers display SVG directly)',
+      'set CHROME=<path> or PLAYWRIGHT_BROWSERS_PATH=<folder>, or use the SVG (Office, Teams and browsers display SVG directly)',
   });
+}
+
+// what "check" reports about PNG: backend, browser path, whether --no-sandbox is used and why
+export function pngReport() {
+  const b = pngBackend(), sb = sandboxHints();
+  return b.name ? { backend: b.name, exact: b.exact, cmd: b.cmd, ...(b.note ? { note: b.note } : {}),
+    ...(b.name === 'chrome' ? { browser: b.cmd, noSandbox: sb.noSandbox, ...(sb.reasons.length ? { noSandboxReason: sb.reasons.join(', ') } : {}) } : {}) }
+    : { backend: null, reason: b.reason };
 }
 
 // SVG string -> PNG file with the first available backend; returns the backend name, throws without one

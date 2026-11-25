@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Iso, color, bondPaths, imageSize } from './iso.mjs';
-import { ROOT, merge, component, brandContext, brandify, theme, styleParams, frontStyle, glowRequests } from './scene.mjs';
+import { ROOT, merge, component, brandContext, brandify, theme, styleParams, frontStyle, glowRequests, unknownBrand, similar, nodeLabel, KINDS_2D } from './scene.mjs';
 import { DEVICES, unitsOf } from './fronts.mjs';
 import { isLib, libItem } from './library.mjs';
 
@@ -99,6 +99,8 @@ export function build2d(scene, { candidate, audience } = {}) {
     let spec;
     if (d.brand) {
       const [id, asset] = brandOf(d), lib = isLib(asset) ? libItem(asset, ctx.library) : null;
+      // a brand id no register knows: its name as text on the neutral front, with a warning (never an abort)
+      if (id != null && !ctx.brands[id] && !lib && !ctx.libVendors?.has(id)) unknownBrand(ctx, id);
       const dl = drawnLook(d), fb = dl ? drawn(dl, w, h, ctx.brands[id]?.name ?? id) : FRONTS[asset] ?? (lib ? libFront(lib) : FRONTS.server);
       const name = { value: ctx.brands[id]?.name ?? (lib ? id.charAt(0).toUpperCase() + id.slice(1) : undefined), x: 0.11, size: Math.min(h * 0.42, 13) / u, color: '#3A3F46', weight: 700 };
       spec = brandify({ fill: fb.fill, brand: { id, asset, pad: 0, fit: 'stretch', fallback: d.fallback ?? (dl ? fb : { ...fb, text: name }) } }, ctx);
@@ -553,15 +555,21 @@ export function build2d(scene, { candidate, audience } = {}) {
     return sub.glows.length ? { ...n, devices: sub.nodes } : n;
   });
   // nodes: component params (with the theme's override for that name) < own; glows also take the "glow" override
-  const nodes = [...req.glows, ...hosts].map(({ use, ...own }) => use ? merge(component(use, th).params, own)
-    : own.kind === 'glow' && th.components.glow ? merge(th.components.glow, own) : own);
+  const nodes = [...req.glows, ...hosts].map(({ use, ...own }, i) => {
+    try {
+      return use ? merge(component(use, th, true, KINDS_2D).params, own) : own.kind === 'glow' && th.components.glow ? merge(th.components.glow, own) : own;
+    } catch (e) { e.message = `2d: node ${nodeLabel({ ...own, use }, i)}: ${e.message}`; throw e; }
+  });
   const kindOf = n => n.kind ?? (n.from ? 'link' : undefined);
   // zones first (they lie under everything), then the other elements in scene order
   for (const n of nodes) if (kindOf(n) === 'zone') zone(n);
   for (const n of nodes) {
     const k = kindOf(n);
     if (k === 'link' || k === 'glow' || k === 'zone') continue;
-    if (!DRAW[k]) throw new Error(`2d: unknown kind "${k}" in node ${n.id ?? ''}`);
+    if (!DRAW[k]) {
+      throw new Error(k == null ? `2d: node ${n.id != null ? `"${n.id}"` : ''} needs "kind" (${KINDS_2D.join(', ')}) or "from"/"to" for a line`
+        : `2d: unknown kind "${k}" in node ${n.id ?? ''}.${similar(k, KINDS_2D)} 2D kinds: ${KINDS_2D.join(', ')}.`);
+    }
     DRAW[k](n);
   }
   for (const n of nodes) if (kindOf(n) === 'glow') glow(n);
@@ -586,5 +594,5 @@ export function build2d(scene, { candidate, audience } = {}) {
     } else legend = { ...style, entries };
   }
   const out = iso.svg({ background: scene.background ?? '$bg', pad: scene.pad ?? 32, scale: scene.scale ?? 1, legend });
-  return { ...out, audience: ctx.audience, fallbacks: [...ctx.report] };
+  return { ...out, audience: ctx.audience, fallbacks: [...ctx.report], warnings: [...ctx.warnings] };
 }

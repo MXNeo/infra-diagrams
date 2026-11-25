@@ -206,6 +206,27 @@ format: converted without warnings; in the image comparison (fronts, rears, 1/2/
 the differences come only from anti-aliasing and hairlines: GDI draws lines under 1 px at least 1 px wide, the SVG
 draws them thinner, true to scale.
 
+**Photo bodies (JPEG, PNG, BMP, GIF, WebP):** some masters carry a photo instead of an EMF (in the field: tape
+library fronts as JPEG, about 738 × 200 px → 3 U, and rears as PNG with transparency). Every medium competes by its
+native frame (EMF in 0.01 mm, rasters by their pixel size from the file header at 96 dpi), so with several images in
+one master the largest is the body; media the library can take win over TIFF/WMF. `tools/vssx.mjs` (`rasterToSvg`)
+wraps the body unchanged in an SVG of its pixel size (`<image href="data:image/jpeg;base64,…">`): JPEG stays JPEG,
+PNG stays PNG (transparency kept), GIF and WebP as they are, an uncompressed BMP is stored as PNG (some SVG viewers
+cannot show BMP; a compressed BMP stays `image/bmp` with a warning). The library keeps one file type, so `lib:`
+references, rack units from the name or aspect ratio, 2D, rack and iso work as for an EMF front, and extern still
+shows the neutral front. The sidecar notes `"converter": "raster"` and `"format": "jpeg"` (an EMF front:
+`"converter": "emf"`). Nothing is redrawn or scaled down: the photo looks as the vendor shot it, in its resolution.
+
+**Not taken over, with a clear message (exit code 1):** TIFF (browsers cannot show it: convert it to PNG),
+WMF, and geometry-only masters (Visio shapes without any image, e.g. rack enclosures: use a generic component or the
+rack view). Old binary `.vss` files are reported as before.
+
+**Formats in the catalogue:** `stencil index` (and `extract`/`catalog` in a workspace) records per stencil a
+`"formats"` map with the body format of every master that is not an EMF (`jpeg`, `png`, `gif`, `bmp`, `webp`,
+`tiff`, `wmf`, `geometry`); a master not listed has an EMF body. `stencil search` shows it per hit (`"fmt"`; `null`
+for catalogues of older versions) and, at the same score, lists masters with a convertible front first, so an agent
+picks a stencil that works before downloading it.
+
 ## Windows batch route
 
 `tools/stencil_import.py` (Python with Pillow, Windows only) converts whole stencils into PNGs in one go and writes an
@@ -214,8 +235,10 @@ is the way.
 
 ## Limits
 
-- Only EMF media are converted; PNG/JPG/WMF in stencils not yet.
+- EMF media are converted to vector SVG; JPEG, PNG, BMP, GIF and WebP bodies are embedded as raster images (see
+  above). TIFF and WMF are not supported (`extract` says so).
 - Masters that consist only of Visio geometry (no embedded image) are not supported.
+- The image crop a Visio shape may set (`ImgOffsetX/Y`, `ImgWidth/Height`) is ignored; the whole medium is taken.
 - The front shows the device as the vendor draws it (e.g. white gaps between the bays); the library SVGs are
   50–700 KB and are embedded once per scene, even when used several times.
 - Images shown externally still need the brand clearance (`"extern": true` in `brands.json`).

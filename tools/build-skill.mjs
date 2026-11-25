@@ -224,22 +224,22 @@ if (process.argv[1] && __same(__n_path.default.resolve(process.argv[1]), __self)
   } else if (cmd === 'asset') {
     process.argv = [process.argv[0], __self, ...rest];
     await __main_asset();
-  } else if (cmd === 'asset') {
-    process.argv = [process.argv[0], __self, ...rest];
-    await __main_asset();
   } else if (cmd === 'init' || cmd === 'status') {
     process.argv = [process.argv[0], __self, cmd, ...rest];
     await __main_workspace();
   } else if (cmd === 'check') {
-    const files = __data(), b = pngBackend(), major = +process.versions.node.split('.')[0];
+    // the PNG route as render uses it: backend, the browser found (incl. Playwright roots such as /opt/<folder>/chromium-*)
+    // and whether --no-sandbox is added (Linux container or root, or INFRA_DIAGRAMS_CHROME_NO_SANDBOX)
+    const files = __data(), b = pngBackend(), png = pngReport(), major = +process.versions.node.split('.')[0];
     const info = { node: process.versions.node, nodeOk: major >= 18, platform: \`\${process.platform}-\${process.arch}\`, bundle: __self,
-      data: { file: __DATA_FILE, files: files.size }, png: b.name ? { backend: b.name, exact: b.exact, cmd: b.cmd, note: b.note } : { backend: null, reason: b.reason },
+      data: { file: __DATA_FILE, files: files.size }, png,
       version: INFRA_DIAGRAMS_VERSION, workspaceSchema: WS_SCHEMA, library: envVar('ASSET_LIBRARY') ?? null, brandsLocal: brandsLocalFile() };
     if (rest.includes('--json')) console.log(JSON.stringify(info, null, 1));
     else {
       console.log(\`infra-diagrams \${info.version} · Node \${info.node} \${info.nodeOk ? 'ok' : '(too old, at least 18)'} · \${info.platform}\`);
       console.log(\`Data: \${info.data.files} files from \${info.data.file}\`);
       console.log(b.name ? \`PNG: \${b.name} (\${b.cmd})\${b.note ? ' · ' + b.note : ''}\` : \`PNG: not available – \${b.reason}\`);
+      if (png.browser) console.log(\`Browser: \${png.browser} · --no-sandbox: \${png.noSandbox ? \`on (\${png.noSandboxReason})\` : 'off'}\`);
       console.log(\`Asset-Library (INFRA_DIAGRAMS_ASSET_LIBRARY): \${info.library ?? '–'} · brands.local.json: \${info.brandsLocal ?? '–'}\`);
     }
   } else { console.error(USAGE); process.exit(cmd ? 1 : 0); }
@@ -368,6 +368,69 @@ function testPng(w, h) {
   return Buffer.concat([Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
 }
 
+// a minimal stencil (.vssx = OPC ZIP, entries stored) whose masters have no EMF body, like the tape library masters
+// seen in the field: JPEG fronts (headers with their size only, enough for the extraction), a master with a small GIF
+// plus a larger JPEG (the larger one is the body), a PNG rear, an uncompressed 24-bit BMP, a TIFF (not taken over)
+// and a geometry-only master (no image). No vendor material.
+const TEST_MASTERS = [
+  ['Tape Library 4U Front', ['jpeg:480x177']],
+  ['Switch 1U Front', ['bmp:6x2']],
+  ['Tape Library Front', ['gif:10x10', 'jpeg:738x200']],
+  ['Tape Library Rear', ['png:1200x357']],
+  ['Scanner Front', ['tiff:100x30']],
+  ['Rack 42U', []],
+];
+function testStencil() {
+  const crcT = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+  const crc = b => { let c = 0xFFFFFFFF; for (const x of b) c = crcT[(c ^ x) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  const image = spec => {
+    const [type, size] = spec.split(':'), [w, h] = size.split('x').map(Number);
+    if (type === 'jpeg') return Buffer.from([0xFF, 0xD8, 0xFF, 0xE0, 0, 16, 0x4A, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0,
+      0xFF, 0xC0, 0, 17, 8, h >> 8, h & 255, w >> 8, w & 255, 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1, 0xFF, 0xD9]);
+    if (type === 'gif') { const g = Buffer.alloc(14); g.write('GIF89a', 0, 'ascii'); g.writeUInt16LE(w, 6); g.writeUInt16LE(h, 8); g[13] = 0x3B; return g; }
+    if (type === 'png') return testPng(w, h);
+    if (type === 'tiff') {
+      const t = Buffer.alloc(8 + 2 + 2 * 12 + 4);
+      t.write('II*\0', 0, 'ascii'); t.writeUInt32LE(8, 4); t.writeUInt16LE(2, 8);
+      [[256, w], [257, h]].forEach(([tag, v], i) => { const e = 10 + i * 12; t.writeUInt16LE(tag, e); t.writeUInt16LE(3, e + 2); t.writeUInt32LE(1, e + 4); t.writeUInt16LE(v, e + 8); });
+      return t;
+    }
+    const stride = Math.ceil(w * 3 / 4) * 4, bmp = Buffer.alloc(54 + h * stride);   // 24 bit, bottom-up
+    bmp.write('BM', 0, 'ascii'); bmp.writeUInt32LE(bmp.length, 2); bmp.writeUInt32LE(54, 10); bmp.writeUInt32LE(40, 14);
+    bmp.writeInt32LE(w, 18); bmp.writeInt32LE(h, 22); bmp.writeUInt16LE(1, 26); bmp.writeUInt16LE(24, 28);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) bmp.set(x % 2 ? [40, 40, 40] : [200, 200, 200], 54 + y * stride + x * 3);
+    return bmp;
+  };
+  const rel = (id, t) => `<Relationship Id='${id}' Type='http://schemas.microsoft.com/visio/2010/relationships/master' Target='${t}'/>`;
+  const rels = r => `<?xml version='1.0' encoding='utf-8'?><Relationships xmlns='http://schemas.openxmlformats.org/package/2006/relationships'>${r}</Relationships>`;
+  const master = (id, name, n) => `<Master ID='${id}' NameU='${name}' Name='${name}'><Rel r:id='rId${n}'/></Master>`;
+  const entries = [
+    ['visio/masters/masters.xml', `<?xml version='1.0' encoding='utf-8'?><Masters xmlns='http://schemas.microsoft.com/office/visio/2012/main' xmlns:r='http://schemas.openxmlformats.org/officeDocument/2006/relationships'>${TEST_MASTERS.map(([name], i) => master(i + 2, name, i + 1)).join('')}</Masters>`],
+    ['visio/masters/_rels/masters.xml.rels', rels(TEST_MASTERS.map((_, i) => rel(`rId${i + 1}`, `master${i + 1}.xml`)).join(''))],
+  ];
+  let k = 0;
+  TEST_MASTERS.forEach(([, media], i) => {
+    entries.push([`visio/masters/master${i + 1}.xml`, '<MasterContents/>']);
+    if (!media.length) return;   // geometry only: no relationships to media
+    const names = media.map(spec => `image${++k}.${spec.split(':')[0]}`);
+    entries.push([`visio/masters/_rels/master${i + 1}.xml.rels`, rels(names.map((n, j) => rel(`rId${j + 1}`, `../media/${n}`)).join(''))]);
+    media.forEach((spec, j) => entries.push([`visio/media/${names[j]}`, image(spec)]));
+  });
+  const parts = [], central = [];
+  let off = 0;
+  for (const [name, d0] of entries) {
+    const data = Buffer.isBuffer(d0) ? d0 : Buffer.from(d0, 'utf8'), n = Buffer.from(name, 'utf8'), c = crc(data);
+    const h = Buffer.alloc(30), e = Buffer.alloc(46);
+    h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(20, 4); h.writeUInt32LE(c, 14); h.writeUInt32LE(data.length, 18); h.writeUInt32LE(data.length, 22); h.writeUInt16LE(n.length, 26);
+    e.writeUInt32LE(0x02014b50, 0); e.writeUInt16LE(20, 4); e.writeUInt16LE(20, 6); e.writeUInt32LE(c, 16); e.writeUInt32LE(data.length, 20); e.writeUInt32LE(data.length, 24); e.writeUInt16LE(n.length, 28); e.writeUInt32LE(off, 42);
+    parts.push(h, n, data); central.push(e, n);
+    off += 30 + n.length + data.length;
+  }
+  const cd = Buffer.concat(central), end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(entries.length, 8); end.writeUInt16LE(entries.length, 10); end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(off, 16);
+  return Buffer.concat([...parts, cd, end]);
+}
+
 function verifyBuild() {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'infra-diagrams-verify-'));
   const skill = path.join(tmp, 'skill');
@@ -452,10 +515,28 @@ for (const [name, f] of files) for (const audience of ['intern', 'extern']) {
   const wsDir = path.join(tmp, 'ws');
   const i1 = run([B, 'init', '--workspace', wsDir, '--json']), i2 = run([B, 'init', '--workspace', wsDir, '--json']);
   const j1 = i1.status === 0 && JSON.parse(i1.out), j2 = i2.status === 0 && JSON.parse(i2.out);
-  report(j1 && j2 && j1.created.length === 5 && !j2.upload.length && j2.unchanged.length === 5,
-    `workspace init: ${j1 ? j1.created.length : '?'} files created, second run ${j2 ? `${j2.upload.length} to upload` : `error ${i2.err.trim()}`}`);
+  const KN = ['README.md', 'sandbox.md', 'workflow.md', 'lessons.md', 'scenes.md', 'journal/TEMPLATE.md'].map(f => `knowledge/${f}`);
+  report(j1 && j2 && j1.created.length === 11 && KN.every(k => j1.created.includes(k)) && !j2.upload.length && j2.unchanged.length === 11,
+    `workspace init: ${j1 ? j1.created.length : '?'} files created (${KN.length} of them in knowledge/), second run ${j2 ? `${j2.upload.length} to upload` : `error ${i2.err.trim()}`}`);
   const s1 = run([B, 'status', '--workspace', wsDir, '--json']), js = s1.status === 0 && JSON.parse(s1.out);
-  report(js && js.initialised && !js.missing.length && !js.needsInit, `workspace status: ${js ? (js.initialised ? 'set up' : 'not set up') : s1.err.trim()}`);
+  report(js && js.initialised && !js.missing.length && !js.needsInit && js.knowledge?.local.length === KN.length, `workspace status: ${js ? `${js.initialised ? 'set up' : 'not set up'}, knowledge/ ${js.knowledge?.local.length} local` : s1.err.trim()}`);
+  // knowledge/ is never replaced: a changed file stays, init uploads nothing; a workspace without knowledge/ and
+  // without a listing of B gets nothing created (it may exist in B), with a listing that lacks it they are created
+  {
+    const kf = path.join(wsDir, 'knowledge', 'scenes.md');
+    fs.writeFileSync(kf, '# Scenes\n\nedited by a session\n');
+    const k1 = run([B, 'init', '--workspace', wsDir, '--json']), jk1 = k1.status === 0 && JSON.parse(k1.out);
+    const kept = fs.readFileSync(kf, 'utf8') === '# Scenes\n\nedited by a session\n';
+    const old = path.join(tmp, 'ws-old');
+    run([B, 'init', '--workspace', old, '--json']);
+    fs.rmSync(path.join(old, 'knowledge'), { recursive: true, force: true });
+    const k2 = run([B, 'init', '--workspace', old, '--json']), jk2 = k2.status === 0 && JSON.parse(k2.out);
+    const listing = path.join(tmp, 'listing-old.txt');
+    fs.writeFileSync(listing, ['infra-diagrams.json', 'README.md', 'brands.local.json', 'library/index.json', 'stencils/stencil-index.json', 'scenes/a.json', 'out/a.svg'].map(f => `${f} | 10 | 2026-01-01`).join('\n') + '\n');
+    const k3 = run([B, 'init', '--workspace', old, '--listing', listing, '--json']), jk3 = k3.status === 0 && JSON.parse(k3.out);
+    const ok = jk1 && kept && !jk1.upload.length && jk2 && !jk2.created.length && KN.every(k => jk2.unknown.includes(k)) && jk3 && KN.every(k => jk3.created.includes(k)) && jk3.folders.includes('knowledge/journal');
+    report(ok, `workspace knowledge/: edited file kept, ${jk2 ? `older workspace without listing: ${jk2.created.length} created` : k2.err.trim()}, ${jk3 ? `with listing: ${jk3.created.length} created` : k3.err.trim()}`);
+  }
   const plain = scenes.find(s => !read(s).includes('"lib:'));
   if (plain) {
     const a = run([B, 'render', path.join(ROOT, plain), '--out', path.join(tmp, 'ws-plain'), '--name', 'w', '--png', 'off']);
@@ -476,6 +557,110 @@ for (const [name, f] of files) for (const audience of ['intern', 'extern']) {
   const svgA = ra.status === 0 && fs.readFileSync(path.join(wsDir, 'out', 'own-image-intern.svg'), 'utf8');
   const okA = ja && ja.upload.length === 2 && ja.files.every(f => f.to) && svgA && svgA.includes('viewBox="20 0 220 40"') && svgA.includes('data:image/png;base64');
   report(okA, `asset add + render: ${okA ? `${ja.files.map(f => f.to).join(', ')}; cropped image in the SVG` : `${aa.err.trim()} ${ra.err?.trim() ?? ''}`}`);
+
+  // 6. unknown brand ids never stop a render: iso, 2D and rack show the name as text and report a warning
+  {
+    const scenesU = {
+      iso: { components: { 'server-2u': { faces: { top: { brand: { id: 'unknown-vendor' } } } } }, nodes: [{ use: 'server-2u', id: 's', at: [0, 0, 0] }] },
+      '2d': { view: '2d', nodes: [{ kind: 'group', id: 'g', at: [1, 1], size: [12], title: 'G', devices: [{ id: 'd', brand: 'unknown-vendor', asset: 'front-2u', label: 'srv' }] }] },
+      rack: { view: 'rack', racks: [{ title: 'R', units: 6, items: [{ u: 2, use: 'server-2u', brand: 'unknown-vendor', label: 'srv' }] }] },
+    };
+    const res = [];
+    for (const [v, sc] of Object.entries(scenesU)) {
+      const f = path.join(tmp, `unknown-${v}.json`);
+      fs.writeFileSync(f, JSON.stringify(sc));
+      const a = run([path.join(ROOT, 'engine', 'render.mjs'), f, '--out', path.join(tmp, 'u-src'), '--png', 'off']);
+      const b = run([B, 'render', f, '--out', path.join(tmp, 'u-bundle'), '--png', 'off', '--json']), jb = b.status === 0 && JSON.parse(b.out);
+      const fa = path.join(tmp, 'u-src', `unknown-${v}-extern.svg`), fb = path.join(tmp, 'u-bundle', `unknown-${v}-extern.svg`);
+      const ok = a.status === 0 && jb && jb.warnings.some(w => w.includes('"unknown-vendor"')) && hash(fa) === hash(fb) && fs.readFileSync(fb, 'utf8').includes('>Unknown Vendor<');
+      res.push(`${v} ${ok ? 'ok' : `failed ${a.err.trim()} ${b.err.trim()}`}`);
+      if (!ok) fails++;
+    }
+    console.log(`${res.every(r => r.endsWith('ok')) ? 'ok   ' : 'ERROR'}  unknown brand as text with a warning: ${res.join(', ')}`);
+  }
+
+  // 7. stencil masters whose body is a raster image (JPEG, BMP) instead of an EMF: a synthetic .vssx, extracted with
+  //    tools/stencil.mjs and the bundle (identical), the SVG embeds the image in its pixel size, a 2D scene uses it
+  {
+    const vssx = path.join(tmp, 'stencils', 'Example-Raster.vssx');
+    fs.mkdirSync(path.dirname(vssx), { recursive: true });
+    fs.writeFileSync(vssx, testStencil());
+    const out = [];
+    for (const [master, mime, size, u] of [['Tape Library 4U Front', 'image/jpeg', [480, 177], 4], ['Switch 1U Front', 'image/png', [6, 2], 1],
+      ['Tape Library Front', 'image/jpeg', [738, 200], 3], ['Tape Library Rear', 'image/png', [1200, 357], 3]]) {
+      const la = path.join(tmp, 'rlib-src'), lb = path.join(tmp, 'rlib-bundle');
+      const ea = run([path.join(ROOT, 'tools', 'stencil.mjs'), 'extract', vssx, master, '--lib', la, '--no-source', '--json']);
+      const eb = run([B, 'stencil', 'extract', vssx, master, '--lib', lb, '--no-source', '--json']);
+      const ja2 = ea.status === 0 && JSON.parse(ea.out), jb2 = eb.status === 0 && JSON.parse(eb.out);
+      const svg = jb2 && fs.readFileSync(path.join(lb, jb2.file), 'utf8');
+      const ok = ja2 && jb2 && hash(path.join(la, ja2.file)) === hash(path.join(lb, jb2.file)) && svg.includes(`data:${mime};base64,`) &&
+        svg.includes(`viewBox="0 0 ${size[0]} ${size[1]}"`) && jb2.converter === 'raster' && jb2.size.join('x') === size.join('x') && jb2.u === u;
+      out.push(`${master} ${ok ? `${jb2.format} -> ${mime} ${size.join('x')} ${u} U` : `failed ${ea.err.trim()} ${eb.err.trim()} ${jb2 ? JSON.stringify([jb2.size, jb2.u, jb2.converter]) : ''}`}`);
+      if (!ok) fails++;
+    }
+    // no front to take over: TIFF and geometry-only masters stop with a clear message (and exit code 1)
+    for (const [master, want] of [['Scanner Front', /TIFF.*convert it to PNG/i], ['Rack 42U', /geometry-only master.*generic component/i]]) {
+      const eb = run([B, 'stencil', 'extract', vssx, master, '--lib', path.join(tmp, 'rlib-bundle'), '--no-source', '--json']);
+      const msg = (() => { try { return JSON.parse(eb.out).error; } catch { return eb.err; } })() ?? '';
+      const ok = eb.status === 1 && want.test(msg);
+      out.push(`${master} ${ok ? 'refused clearly' : `unexpected: ${eb.status} ${msg}`}`);
+      if (!ok) fails++;
+    }
+    // the catalogue records the body format per master, search shows it (source and package identical)
+    const catA = path.join(tmp, 'cat-src.json'), catB = path.join(tmp, 'cat-bundle.json');
+    const ia = run([path.join(ROOT, 'tools', 'stencil.mjs'), 'index', path.dirname(vssx), '--out', catA, '--json']);
+    const ib = run([B, 'stencil', 'index', path.dirname(vssx), '--out', catB, '--json']);
+    const sa = run([path.join(ROOT, 'tools', 'stencil.mjs'), 'search', catA, 'front', '--json']), sb = run([B, 'stencil', 'search', catB, 'front', '--json']);
+    const fm = ib.status === 0 && JSON.parse(fs.readFileSync(catB, 'utf8')).files[0]?.stencils[0]?.formats;
+    const hitsF = sb.status === 0 && Object.fromEntries(JSON.parse(sb.out).map(h => [h.master, h.fmt]));
+    const want = { 'Tape Library 4U Front': 'jpeg', 'Switch 1U Front': 'bmp', 'Tape Library Front': 'jpeg', 'Tape Library Rear': 'png', 'Scanner Front': 'tiff', 'Rack 42U': 'geometry' };
+    const okF = ia.status === 0 && fm && Object.entries(want).every(([k, v]) => fm[k] === v) && hitsF && hitsF['Scanner Front'] === 'tiff' && hitsF['Tape Library Front'] === 'jpeg' &&
+      hash(catA) === hash(catB) && sa.out === sb.out;
+    out.push(`catalogue formats ${okF ? Object.values(want).join('/') : `failed ${ia.err.trim()} ${ib.err.trim()} ${JSON.stringify(fm)}`}`);
+    if (!okF) fails++;
+    const scR = path.join(tmp, 'raster-2d.json');
+    fs.writeFileSync(scR, JSON.stringify({ view: '2d', nodes: [{ kind: 'device', id: 't', at: [1, 1], w: 12, asset: 'lib:example/tape-library-4u-front', label: 'tape' }] }));
+    const rr = run([B, 'render', scR, '--lib', path.join(tmp, 'rlib-bundle'), '--audience', 'intern', '--out', path.join(tmp, 'r-out'), '--png', 'off']);
+    const svgR = rr.status === 0 && fs.readFileSync(path.join(tmp, 'r-out', 'raster-2d-intern.svg'), 'utf8');
+    const okR = svgR && svgR.includes('data:image/svg+xml;base64,');
+    if (!okR) fails++;
+    console.log(`${out.every(o => !o.includes('failed')) && okR ? 'ok   ' : 'ERROR'}  raster stencil media: ${out.join('; ')}; 2D render ${okR ? 'ok' : `failed ${rr.err.trim()}`}`);
+  }
+
+  // 8. PNG in Linux sandboxes without variables, simulated (this may run on Windows/macOS): Playwright roots incl.
+  //    /opt/<folder>/chromium-*, --no-sandbox in containers and as root, the variable as override, Windows unchanged
+  {
+    const runner = path.join(tmp, 'detect.mjs');
+    fs.writeFileSync(runner, `
+import path from 'node:path'; import { pathToFileURL } from 'node:url';
+const m = await import(pathToFileURL(process.argv[2]).href);
+const tree = { '/opt': ['docgen-browsers', 'other'], '/opt/docgen-browsers': ['chromium-1208', 'chromium_headless_shell-1208', 'ffmpeg-1011'], '/opt/other': ['bin'], '/pw': ['chromium-1100'] };
+const list = d => tree[d.replace(/\\\\/g, '/')] ?? [];
+const cand = m.downloadedBrowsers({ list, join: path.posix.join, env: {}, home: '/root', platform: 'linux' });
+const pw = m.downloadedBrowsers({ list, join: path.posix.join, env: { PLAYWRIGHT_BROWSERS_PATH: '/pw' }, home: '/root', platform: 'linux' });
+const files = new Set(['/.dockerenv']);
+const sb = o => m.sandboxHints({ platform: 'linux', uid: 1000, env: {}, exists: p => files.has(p), read: () => null, ...o }).noSandbox;
+const r = {
+  opt: cand.indexOf('/opt/docgen-browsers/chromium-1208/chrome-linux64/chrome') >= 0 && cand.indexOf('/opt/docgen-browsers/chromium-1208/chrome-linux/chrome') < cand.indexOf('/opt/docgen-browsers/chromium_headless_shell-1208/chrome-linux/headless_shell'),
+  playwrightPath: pw[0] === '/pw/chromium-1100/chrome-linux/chrome',
+  container: sb() === true,
+  root: sb({ exists: () => false, uid: 0 }) === true,
+  cgroup: sb({ exists: () => false, read: f => (f === '/proc/1/cgroup' ? '0::/kubepods/besteffort/pod1' : null) }) === true,
+  host: sb({ exists: () => false }) === false,
+  overrideOff: sb({ env: { INFRA_DIAGRAMS_CHROME_NO_SANDBOX: '0' } }) === false,
+  overrideOn: sb({ exists: () => false, env: { INFRA_DIAGRAMS_CHROME_NO_SANDBOX: '1' } }) === true,
+  windows: m.sandboxHints({ platform: 'win32', uid: 0, env: { INFRA_DIAGRAMS_CHROME_NO_SANDBOX: '1' }, exists: () => true }).noSandbox === false,
+  noLinuxRootsElsewhere: !m.browserRoots({ list, env: {}, home: 'D:/home', platform: 'win32' }).some(x => x.startsWith('/opt')),
+  failureText: m.sandboxFailure('[0101/000000.0:FATAL:zygote_host_impl_linux.cc(127)] No usable sandbox!') && !m.sandboxFailure('net::ERR_FILE_NOT_FOUND'),
+};
+console.log(JSON.stringify(r));
+`);
+    const d = run([runner, B]);
+    let r = null;
+    try { r = JSON.parse(d.out); } catch { /* reported below */ }
+    const bad = r ? Object.entries(r).filter(([, v]) => !v).map(([k]) => k) : ['runner failed'];
+    report(!bad.length, `PNG detection (simulated Linux): ${r ? Object.keys(r).length - bad.length : 0}/${r ? Object.keys(r).length : '?'} cases${bad.length ? `, failed: ${bad.join(', ')} ${d.err.trim()}` : ''}`);
+  }
 
   const c = run([B, 'check']);
   report(c.status === 0, `check: ${c.out.trim().split('\n').join(' · ')}`);

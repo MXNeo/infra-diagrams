@@ -11,6 +11,8 @@
 // --stencils records the files of folder A (listing: names, sizes, dates) in stencils/stencil-index.json as
 // pending; their masters come later on demand (tools/stencil.mjs index/extract --workspace).
 // status: what exists, what is missing, versions, counts; "initialised" needs only infra-diagrams.json (or the listing).
+// knowledge/ (tools/knowledge.mjs): the shared memory of the sessions, created like every other file only when B is new
+// or its listing lacks it, never replaced; status reports it under "knowledge" (local, inB, unknown, missing).
 // Former name: a workspace with iso-visual.json (and no infra-diagrams.json) counts as set up; status reports it
 // ("legacy", next step init), init writes its settings as infra-diagrams.json (upload) and leaves iso-visual.json
 // as it is (never deleted).
@@ -20,6 +22,7 @@ import path from 'node:path';
 import { manifest } from '../engine/files.mjs';
 import { INFRA_DIAGRAMS_VERSION, WS_SCHEMA, WS_CONFIG, WS_CONFIG_LEGACY, WS_PATHS, wsDefaultConfig, wsMigrate, wsFillMissing, wsConfigText, wsOpen, wsTargets, wsRel } from '../engine/workspace.mjs';
 import { catEmpty, catText, catRead, catListing, catMerge, catCounts } from './stencil-index.mjs';
+import { KNOWLEDGE_DIR, KNOWLEDGE_JOURNAL, KNOWLEDGE_FILES } from './knowledge.mjs';
 
 const argv = process.argv.slice(2);
 const opt = k => { const i = argv.indexOf(k); return i < 0 ? undefined : argv.splice(i, 2)[1]; };
@@ -67,6 +70,7 @@ delete anything; the skill itself never deletes anything here.
 | \`stencils/indexed/\` | Device list per stencil read (restores the catalogue) | no |
 | \`scenes/\` | Saved scenes (JSON) per diagram: for re-rendering and changes | yes |
 | \`out/\` | Finished images (SVG, PNG) | no, they are regenerated |
+| \`knowledge/\` | Shared memory of the sessions: sandbox facts, workflow, verified lessons, scene catalogue, one journal file per session (rules in \`knowledge/README.md\`) | yes, by its rules |
 
 The Visio stencils themselves are in a separate, read-only folder; the skill only reads there.
 Images in \`library/\` come from vendor material: the vendor's licence applies (often only for creating diagrams, no redistribution, no public use).
@@ -128,7 +132,8 @@ function init() {
   const ensure = (abs, data, role) => {
     const rel = wsRel(ws, abs);
     if (fs.existsSync(abs)) return files.add(abs, 'unchanged', { role });
-    if (inB(rel)) { if (role !== 'readme') fetch.push(rel); return 'fetch'; }
+    // README and knowledge/ in B: nothing to do for init (the session reads knowledge/ itself)
+    if (inB(rel)) { if (role !== 'readme' && role !== 'knowledge') fetch.push(rel); return 'fetch'; }
     if (!mayCreate) { if (role !== 'readme') unknown.push(rel); return 'unknown'; }
     return files.write(abs, data, { role });
   };
@@ -138,8 +143,15 @@ function init() {
     folders.push({ path: wsRel(ws, p), status: folderNeeded(wsRel(ws, p)) ? 'created' : 'exists' });
     if (p !== path.dirname(ws.paths.stencilIndex)) fs.mkdirSync(p, { recursive: true });
   }
+  // shared knowledge of the sessions (tools/knowledge.mjs): created once when missing, never replaced
+  for (const rel of [KNOWLEDGE_DIR, KNOWLEDGE_JOURNAL]) folders.push({ path: rel, status: folderNeeded(rel) ? 'created' : 'exists' });
   ensure(path.join(dir, 'README.md'), README, 'readme');
   ensure(ws.paths.brandsLocal, BRANDS_LOCAL, 'brands-local');
+  for (const [rel, text] of Object.entries(KNOWLEDGE_FILES)) {
+    const abs = path.join(dir, ...rel.split('/'));
+    if (mayCreate && !inB(rel)) fs.mkdirSync(path.dirname(abs), { recursive: true });
+    ensure(abs, text, 'knowledge');
+  }
   ensure(path.join(ws.paths.library, 'index.json'), '{}\n', 'index');
   // 3. stencil catalogue; with --stencils the files of folder A (listing) as "pending" entries
   const catFile = ws.paths.stencilIndex, catRel = wsRel(ws, catFile);
@@ -222,6 +234,15 @@ function status() {
     else if (out.initialised && !listingOpt) { if (r !== 'README.md') out.fetch.push(r); }
     else { out.missing.push(r); out.needsInit = true; }
   }
+  // shared knowledge (knowledge/): local = fetched, inB = in folder B (fetch to read it), unknown = not local and no
+  // listing, missing = known to be absent (init --listing creates it); missing ones make init necessary
+  out.knowledge = { local: [], inB: [], unknown: [], missing: [] };
+  for (const r of Object.keys(KNOWLEDGE_FILES)) {
+    if (fs.existsSync(path.join(dir, ...r.split('/')))) out.knowledge.local.push(r);
+    else if (inB(r)) out.knowledge.inB.push(r);
+    else if (out.initialised && !listingOpt) out.knowledge.unknown.push(r);
+    else { out.knowledge.missing.push(r); out.needsInit = true; }
+  }
   const idx = path.join(paths.library, 'index.json');
   if (fs.existsSync(idx)) { try { const raw = JSON.parse(fs.readFileSync(idx, 'utf8')); out.library = { entries: Object.keys(raw.items ?? raw).length }; } catch (e) { warn(`library/index.json: ${e.message}`); } }
   if (fs.existsSync(paths.stencilIndex)) { try { out.stencils = catCounts(catRead(paths.stencilIndex)); } catch (e) { warn(e.message); } }
@@ -249,6 +270,8 @@ function status() {
   if (out.library) console.log(`Library: ${out.library.entries} entries`);
   if (out.stencils) console.log(`stencil catalogue: ${out.stencils.files} files (${out.stencils.indexed} indexed, ${out.stencils.pending} pending, ${out.stencils.stale} stale), ${out.stencils.masters} masters`);
   if (out.brandsLocal) console.log(`logo clearances: ${out.brandsLocal.cleared.join(', ') || 'none'}`);
+  const k = out.knowledge;
+  console.log(`knowledge/: ${k.local.length} local, ${k.inB.length} in B not fetched${k.unknown.length ? `, ${k.unknown.length} not known (list B)` : ''}${k.missing.length ? `, missing: ${k.missing.join(', ')}` : ''}`);
   console.log(`scenes: ${out.scenes} · images: ${out.out} · next step: ${out.next}`);
 }
 

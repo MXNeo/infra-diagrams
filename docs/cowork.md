@@ -5,18 +5,18 @@ receives a scene, renders it in its sandbox and stores the image in SharePoint/O
 the Visio stencils when needed ([stencils.md](stencils.md)).
 
 > **State of knowledge:** Custom Skills with `SKILL.md`, extra files and executable scripts are confirmed, as is
-> an isolated cloud environment with a working folder. Whether Cowork provides exactly the documented JavaScript
-> runtime (ES modules) with Node ≥ 18 is still open; the diagnosis skill (below) settles this. Nothing here
-> requires a Python port or new infrastructure.
+> an isolated cloud environment with a working folder. A real Cowork run (2026-11-25, see "Measurements") confirmed
+> Node 24 (the engine runs as is), binary access to stencils and PNG export with the preinstalled Chromium. Nothing
+> here requires a Python port or new infrastructure.
 
 ## Limits and how the skill fits
 
 | Limit (Cowork) | Value | infra-diagrams |
 |---|---|---|
-| Extra files per skill | 20 | 13 (including `LICENSE` and `NOTICE` from the public repository) |
-| Size per file | 5 MB | largest: `infra-diagrams-data.json` ≈ 460 KB |
-| Extra files in total | 10 MB | ≈ 970 KB |
-| `SKILL.md` | 1 MB | ≈ 8 KB |
+| Extra files per skill | 20 | 12, 14 with `LICENSE` and `NOTICE` from the public repository |
+| Size per file | 5 MB | largest: `infra-diagrams-data.json` ≈ 465 KB, `infra-diagrams.mjs` ≈ 370 KB |
+| Extra files in total | 10 MB | ≈ 1.1 MB |
+| `SKILL.md` | 1 MB | ≈ 15 KB |
 | Personal skills | 50 | 2 (infra-diagrams, cowork-diagnose) |
 | Attachment in general | 200 MB | a large vendor stencil ≈ 40 MB (not part of the skill) |
 
@@ -31,7 +31,7 @@ Personal skills live in OneDrive under `/Documents/Cowork/skills/<name>/`: copy 
 | `SKILL.md` | Workflow for the agent (source: `skills/infra-diagrams/SKILL.md`) |
 | `infra-diagrams.mjs` | Engine and runtime tools as **one** ES module, CLI `init`, `status`, `render`, `stencil`, `check`; also importable (`build`, `theme`, …) |
 | `infra-diagrams-data.json` | `components/*.json`, `designs/*.json`, `tokens.json`, `brands.json`, the referenced brand images (Base64) |
-| `README.md`, `catalog.md`, `examples.md`, `LESSONS.md`, `designs.md`, `stencils.md`, `logo-usage.md`, `building-components.md`, `cowork.md` | Reference for writing scenes; `examples.md` is generated from `examples/*/prompt.md` + scenes; links to files outside the package become plain text |
+| `README.md`, `catalog.md`, `examples.md`, `LESSONS.md`, `designs.md`, `stencils.md`, `logo-usage.md`, `building-components.md`, `cowork.md`, `custom-images.md` | Reference for writing scenes; `examples.md` is generated from `examples/*/prompt.md` + scenes; links to files outside the package become plain text |
 | `LICENSE`, `NOTICE` | Licence and notices, if present in the project root (public repository) |
 
 **Why it is built this way:** the source modules stay unchanged. The bundler (no dependencies, inside the script
@@ -60,8 +60,18 @@ package to a temp folder outside the project and compares
 2. the CLI: every scene from `scenes/` and `examples/` with `engine/render.mjs` against `infra-diagrams.mjs render`
    (with `--lib` also the scenes using `lib:` images; 42 SVGs),
 3. with `--stencils`: `stencil search` (output) and `stencil extract` (SVG, sidecar, `index.json`),
-4. the workspace: `init` creates 5 files, a second `init` has nothing to upload, `status` sees it as set up,
-   `render --workspace` gives the same SVG as `render --out` and stores the scene in `scenes/`.
+4. the workspace: `init` creates 11 files (6 of them in `knowledge/`), a second `init` has nothing to upload,
+   `status` sees it as set up, an edited `knowledge/` file is never replaced, an older workspace gets `knowledge/`
+   only when the listing of B proves it missing, `render --workspace` gives the same SVG as `render --out` and stores
+   the scene in `scenes/`,
+5. `asset add` with a synthetic photo and a 2D scene using it,
+6. unknown brand ids in iso, 2D and rack: rendered as text with a warning (source and package identical),
+7. a synthetic stencil whose masters have no EMF body (JPEG fronts, GIF + larger JPEG, PNG rear, BMP, TIFF,
+   geometry only): `stencil extract` (source and package identical) embeds the largest image in its pixel size with
+   the right rack units, refuses TIFF and geometry-only masters with a clear message, `stencil index`/`search`
+   record and show the body format per master, a 2D scene uses an extracted front,
+8. the PNG detection for Linux sandboxes, simulated with mocked paths and environment (Playwright roots under
+   `/opt`, `--no-sandbox` in containers and as root, the variable as override, Windows unchanged).
 
 All comparisons are byte-identical.
 
@@ -106,6 +116,13 @@ should be kept lives in B.
     indexed/<file-slug>.json    sidecar per stencil read (restores the catalogue)
   scenes/<name>.json            one scene per diagram
   out/<name>-<audience>.svg|png images
+  knowledge/                    shared memory of the sessions (created once, then only the sessions write)
+    README.md                   reading order and write rules
+    sandbox.md                  sandbox facts with check dates
+    workflow.md                 fetch → process → upload, file store specifics
+    lessons.md                  verified rules with dates
+    scenes.md                   catalogue of scenes (templates for new ones)
+    journal/TEMPLATE.md         journal: one new file per session, YYYY-MM-DD-<initials>-<topic>.md
 ```
 
 `infra-diagrams.json` (created by `init`, afterwards only extended):
@@ -201,7 +218,33 @@ Switches:
 | `stencil catalog` | add a listing of A to the catalogue in B, or without a listing just merge in the sidecars; `--partial` (partial listing: mark nothing as `removed`), `--catalog <file>` instead of a workspace |
 | `stencil index` | without a workspace: build the catalogue of a folder; with `--workspace`/`--catalog`: read fetched files into the catalogue of B (`--stencils <copy of A>` for the paths) |
 | `stencil reindex` | merge `index.json` again from the sidecars (`--rebuild`; `--prune` not in a workspace), `--json` |
-| `check` | version, Node version, data bundle, PNG renderer |
+| `check` | version, Node version, data bundle, PNG renderer, browser found, whether `--no-sandbox` is used |
+
+### Shared knowledge (`knowledge/`)
+
+So that a new session starts without exploring again, folder B holds the common memory of all sessions. `init`
+creates the files (from `tools/knowledge.mjs`) only when they are missing, with the same rule as every other file:
+locally missing is not enough, B must be new or its listing must lack them; an existing file is never replaced.
+After that only the sessions write there.
+
+| File | Content | How it changes |
+|---|---|---|
+| `knowledge/README.md` | reading order, write rules | curated |
+| `knowledge/sandbox.md` | what the sandbox can do (example values of a Linux sandbox, each with a check date) | curated, dates updated |
+| `knowledge/workflow.md` | fetch → process → upload, file store specifics (uploads cannot replace, indexes last) | curated |
+| `knowledge/lessons.md` | verified rules, each with date and how it was checked | curated, only verified rules |
+| `knowledge/scenes.md` | table: date, scene file, views, description, reusable as template | one line per new scene |
+| `knowledge/journal/` | `TEMPLATE.md`; one new file per session `YYYY-MM-DD-<initials>-<topic>.md` | new file, never edited |
+
+Write rules (also in `knowledge/README.md`): journals are conflict-free because every session writes its own new
+file; curated files change only by download → modify → write back in place, downloaded right before, and on a
+conflict downloaded again and merged; nothing is deleted, renamed or overwritten blindly; assumptions go into the
+journal, only verified rules with a date into `lessons.md`. What proves itself in several journals moves into
+`lessons.md`, and what holds for every workspace into the skill.
+
+`status` reports them under `knowledge` (`local`, `inB`, `unknown`, `missing`); `missing` (proven by the listing of
+B) sets `needsInit`. The session protocol (start: engine files, `knowledge/` first, then the workspace; end: upload,
+indexes last, one journal, `scenes.md`, `lessons.md`) is in `SKILL.md`.
 
 ## Stencil catalogue (`stencil-index.json`)
 
@@ -274,7 +317,7 @@ The SVG is always produced. For PNG, `engine/shot.mjs` tries these in order (or 
 
 | Route | Result | Assessment |
 |---|---|---|
-| Chrome/Edge/Chromium, also a Playwright/Puppeteer download, `CHROME=<path>` | identical to the reference image | default; on Linux as root with `--no-sandbox`, always `--disable-dev-shm-usage` |
+| Chrome/Edge/Chromium, also a Playwright/Puppeteer download, `CHROME=<path>` | identical to the reference image | default; on Linux `--disable-dev-shm-usage`, and `--no-sandbox` in containers and as root (below) |
 | `rsvg-convert` (librsvg) | very close, fonts may differ | good, if installed |
 | Python with `cairosvg` | no filters: glows hard instead of soft | fallback, `note` in the result |
 | none | SVG only, message with the reason | Word, PowerPoint, Teams and browsers show SVG directly; if needed, PNG via "Save as Picture" in PowerPoint |
@@ -282,6 +325,25 @@ The SVG is always produced. For PNG, `engine/shot.mjs` tries these in order (or 
 Rejected: our own rasteriser in JavaScript (filters, gradients, clipping, text and fonts would amount to a graphics
 engine of its own) and Pillow alone (cannot read SVG). `render --png auto` (default) delivers the SVG without a
 renderer and reports `png.skipped`; `--png on` turns that into an error.
+
+**Agent sandboxes without variables.** Cowork's sandbox has a Playwright Chromium below `/opt/<folder>/chromium-<rev>/`
+and runs in a container. `engine/shot.mjs` covers both without any setting:
+
+- Browser roots, after the system browsers and `PATH`: `PLAYWRIGHT_BROWSERS_PATH`, `~/.cache/ms-playwright` (and the
+  Windows/macOS caches), Puppeteer's cache, and on Linux `/ms-playwright`, `/opt/ms-playwright`,
+  `/opt/docgen-browsers` plus every folder directly below `/opt` that contains a `chromium-*` folder. Inside a root:
+  `chromium-*/chrome-linux/chrome` or `chrome-linux64/chrome`, then a headless shell; the newest version first.
+- `--no-sandbox` (Linux only): as root, with `/.dockerenv` or `/run/.containerenv`, with `container=` or
+  `KUBERNETES_SERVICE_HOST` in the environment, with docker/kubepods/containerd/podman/lxc in `/proc/1/cgroup`, or
+  without user namespaces. If none of these applies and Chrome still reports that its sandbox cannot start, the
+  shot is repeated once with `--no-sandbox`.
+- Overrides stay: `CHROME=<path>` (or `INFRA_DIAGRAMS_CHROME`), `INFRA_DIAGRAMS_CHROME_NO_SANDBOX=1` (always) or
+  `=0` (never), `INFRA_DIAGRAMS_PNG=chrome|rsvg|cairosvg|off`. Windows and macOS behave as before.
+- `node infra-diagrams.mjs check` names the backend, the browser and whether `--no-sandbox` is on and why
+  (`--json`: `png.browser`, `png.noSandbox`, `png.noSandboxReason`).
+
+A separate `env.sh` that sets the three variables (as proposed after the first Cowork run) is therefore not part of
+the package: the detection covers that sandbox, and the variables remain as a fallback for others.
 
 ## Runtime dependencies (audit)
 
@@ -300,7 +362,7 @@ renderer and reports `png.skipped`; `--png on` turns that into an error.
 | `node:child_process` | `engine/shot.mjs` (browser, rsvg, Python) | optional | failure to start → SVG only, no abort |
 | the same | `tools/examples.mjs`, `tools/build-skill.mjs --verify` | dev | starts `node` |
 | `Atomics.wait` | `tools/stencil.mjs` (waiting for the lock) | required (extract) | standard in Node |
-| Chrome/Edge paths (Windows, macOS, Linux, PATH, Playwright) | `engine/shot.mjs` | optional | `CHROME`, `PUPPETEER_EXECUTABLE_PATH`, `PLAYWRIGHT_BROWSERS_PATH`, `LOCALAPPDATA` |
+| Chrome/Edge paths (Windows, macOS, Linux, PATH, Playwright incl. `/opt/*/chromium-*`) | `engine/shot.mjs` | optional | `CHROME`, `PUPPETEER_EXECUTABLE_PATH`, `PLAYWRIGHT_BROWSERS_PATH`, `LOCALAPPDATA`; container detection reads `/.dockerenv`, `/run/.containerenv`, `/proc/1/cgroup`, `/proc/sys/…` (Linux only) |
 | `rsvg-convert`, Python + `cairosvg` | `engine/shot.mjs` | optional | `RSVG_CONVERT`, `PYTHON` |
 | Environment variables `INFRA_DIAGRAMS_ASSET_LIBRARY`, `BRANDS_LOCAL`, `INFRA_DIAGRAMS_PNG`, `INFRA_DIAGRAMS_CHROME_NO_SANDBOX` (the former names `ISO_ASSET_LIBRARY`, `ISO_PNG`, `ISO_CHROME_NO_SANDBOX` still work) | engine | required only when set | prefer the switches `--lib`, `--brands-local`, `--png` over variables |
 | Project root from the module location, output `<project>/out` | `render.mjs` | required | in the package `./out` in the working folder, otherwise `--out` |
@@ -358,5 +420,28 @@ library. The library is plain text (SVG, JSON) and needs no binary access.
 
 ## Measurements
 
-No measurement from Cowork yet. Tested locally: Windows 11, Node 22 (package, diagnosis, Chrome PNG). Not tested:
-Linux sandbox, Node 18/20, rsvg-convert and cairosvg (none installed).
+**Copilot Cowork, 2026-11-25** (a real run of the skill: stencil → library → iso and 2D scenes → SharePoint):
+
+| Fact | Value |
+|---|---|
+| Sandbox | Linux container, 1 CPU, about 4 GB RAM |
+| Node.js | 24: `infra-diagrams.mjs` runs as is |
+| Python | 3.12 with Pillow; no rsvg-convert, Inkscape or ImageMagick |
+| Installs, version queries | commands containing `pip`/`npm install` or version queries are rejected |
+| Browser | Playwright Chromium at `/opt/docgen-browsers/chromium-1208/`; PNG worked with `PLAYWRIGHT_BROWSERS_PATH=/opt/docgen-browsers`, `INFRA_DIAGRAMS_CHROME_NO_SANDBOX=1`, `INFRA_DIAGRAMS_PNG=chrome` (now detected without them) |
+| PNG time | iso about 14 s, 2D under 2 s |
+| Skill files | not in the sandbox by themselves: the agent downloads `infra-diagrams.mjs` and `infra-diagrams-data.json` from the skill folder |
+| SharePoint | no direct writes, only the agent's file functions; an upload cannot replace a file (change = download, modify, write back) |
+| Downloads | at some point blocked by an organisational device policy while uploads still worked: work with what is local, note it in the journal |
+| Stencil formats (5 stencils) | 577 masters with EMF, 2 tape library fronts as JPEG (738 × 200 px), 2 rears as PNG with transparency (1200 × 357 px), 6 geometry-only masters (rack enclosures, placeholders) |
+
+Problems found in that run and fixed since: the brand id `cisco` was missing (iso stopped at
+`faces.top.brand.id`; now in `brands.json`, and any unknown id renders as text with a warning); `"use": "text"`
+gave an unhelpful error (now: write `"kind": "text"`; unknown names list close matches); masters with a JPEG or PNG body
+(tape library) could not be converted, and with several raster images the first instead of the largest was taken
+(now the largest is embedded unchanged, geometry-only and TIFF masters get a clear message, the catalogue records
+the body format; see [stencils.md](stencils.md)); the iso axes had to be found
+with test scenes (now in the README, "Iso coordinates and axes"); PNG needed three variables (now detected).
+
+Tested locally: Windows 11, Node 22 (package, diagnosis, Chrome PNG); the Linux detection with simulated paths
+(`build-skill --verify`). Not tested: Node 18/20, rsvg-convert and cairosvg (none installed).

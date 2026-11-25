@@ -109,14 +109,35 @@ function webpSize(b) {
   if (c === 'VP8X') return [1 + b.readUIntLE(24, 3), 1 + b.readUIntLE(27, 3)];
   return null;
 }
-// raster image: { type: png | jpeg | webp, mime, size: [w, h] } by content, not by file name
-export function rasterInfo(file) {
-  const b = fs.readFileSync(file);
-  if (b.toString('ascii', 1, 4) === 'PNG') return { type: 'png', mime: 'image/png', size: [b.readUInt32BE(16), b.readUInt32BE(20)] };
+// raster image in a buffer: { type: png | jpeg | webp | gif | bmp, mime, size: [w, h] } by content, or null
+export function rasterOf(b) {
+  if (b.length >= 24 && b.toString('ascii', 1, 4) === 'PNG') return { type: 'png', mime: 'image/png', size: [b.readUInt32BE(16), b.readUInt32BE(20)] };
   const jpg = b[0] === 0xFF && b[1] === 0xD8 ? jpegSize(b) : null;
   if (jpg) return { type: 'jpeg', mime: 'image/jpeg', size: jpg };
-  const webp = b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP' ? webpSize(b) : null;
+  const webp = b.length >= 30 && b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP' ? webpSize(b) : null;
   if (webp) return { type: 'webp', mime: 'image/webp', size: webp };
+  if (b.length >= 10 && /^GIF8[79]a$/.test(b.toString('ascii', 0, 6))) return { type: 'gif', mime: 'image/gif', size: [b.readUInt16LE(6), b.readUInt16LE(8)] };
+  if (b.length >= 26 && b.toString('ascii', 0, 2) === 'BM') return { type: 'bmp', mime: 'image/bmp', size: [Math.abs(b.readInt32LE(18)), Math.abs(b.readInt32LE(22))] };
+  const tiff = b.length >= 8 && (b.toString('ascii', 0, 4) === 'II*\0' || b.toString('ascii', 0, 4) === 'MM\0*') ? tiffSize(b) : null;
+  if (tiff) return { type: 'tiff', mime: 'image/tiff', size: tiff };   // known for sizes only; browsers cannot show it
+  return null;
+}
+// TIFF: ImageWidth (256) and ImageLength (257) from the first IFD
+function tiffSize(b) {
+  const le = b[0] === 0x49, u16 = i => (le ? b.readUInt16LE(i) : b.readUInt16BE(i)), u32 = i => (le ? b.readUInt32LE(i) : b.readUInt32BE(i));
+  const ifd = u32(4);
+  if (ifd + 2 > b.length) return null;
+  let w = 0, h = 0;
+  for (let i = 0, n = u16(ifd); i < n && ifd + 2 + i * 12 + 12 <= b.length; i++) {
+    const e = ifd + 2 + i * 12, tag = u16(e), v = u16(e + 2) === 3 ? u16(e + 8) : u32(e + 8);
+    if (tag === 256) w = v; else if (tag === 257) h = v;
+  }
+  return w && h ? [w, h] : null;
+}
+// raster image file: { type, mime, size: [w, h] } by content, not by file name
+export function rasterInfo(file) {
+  const r = rasterOf(fs.readFileSync(file));
+  if (r && ['png', 'jpeg', 'webp'].includes(r.type)) return r;
   throw new Error(`unsupported image: ${file} (PNG, JPEG, WebP or SVG)`);
 }
 const pngSize = file => rasterInfo(file).size;

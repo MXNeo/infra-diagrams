@@ -6,6 +6,7 @@
 //   <B>/stencils/stencil-index.json     catalogue of folder A (stencils read-only), stencils/indexed/*.json sidecars
 //   <B>/brands.local.json               house clearances (template without clearances)
 //   <B>/scenes/, <B>/out/               saved scenes, renders
+//   <B>/knowledge/                      shared memory of the sessions (tools/knowledge.mjs; created once, never replaced)
 // Created and extended by tools/workspace.mjs init (never overwrites); read here by engine/render.mjs and
 // tools/stencil.mjs with --workspace <dir>.
 // Workspaces set up under the project's former name have <B>/iso-visual.json (format iso-visual/workspace@1):
@@ -14,7 +15,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const INFRA_DIAGRAMS_VERSION = '1.1.0';
+export const INFRA_DIAGRAMS_VERSION = '1.2.0';
 export const WS_FORMAT = 'infra-diagrams/workspace@1';
 export const WS_SCHEMA = 1;
 export const WS_CONFIG = 'infra-diagrams.json';

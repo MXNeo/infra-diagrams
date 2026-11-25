@@ -30,10 +30,41 @@ The user names two SharePoint folders; nothing else needs setting up:
   write there.
 - **Folder B – workspace (read and write):** the skill sets it up itself on the first call:
   `infra-diagrams.json` (settings), `library/` (device fronts), `stencils/stencil-index.json` (catalogue of A),
-  `brands.local.json` (logo clearances), `scenes/` (one scene per diagram), `out/` (images), `README.md`.
+  `brands.local.json` (logo clearances), `scenes/` (one scene per diagram), `out/` (images), `README.md`,
+  `knowledge/` (shared memory of all sessions).
 
 Locally: `work/B/` mirrors B (only the fetched files, same paths), `work/A/` holds single stencils fetched from A
 (same relative path as in A).
+
+## Session start in Cowork (mandatory, before anything else)
+
+1. **Engine:** if `infra-diagrams.mjs` and `infra-diagrams-data.json` are not in the sandbox, download both from the
+   skill folder side by side into one local folder (e.g. `skill/`) and call `node skill/infra-diagrams.mjs …`.
+   `check` finds the browser for PNG and adds `--no-sandbox` in containers by itself. Only if it reports no renderer
+   or PNG fails, set `PLAYWRIGHT_BROWSERS_PATH=<folder with chromium-*>`, `INFRA_DIAGRAMS_CHROME_NO_SANDBOX=1`,
+   `INFRA_DIAGRAMS_PNG=chrome`. No `pip`/`npm install`, no version queries (blocked).
+2. **Shared knowledge first:** if B has `knowledge/README.md`, read it and the files it names (`sandbox.md`,
+   `workflow.md`, `lessons.md`, `scenes.md`) before exploring anything. They are the memory of all users and take
+   precedence; do not re-check what is written there with a check date, unless it fails.
+3. **Mirror B** into `work/B/` (see "Every call"), then `status --workspace work/B --json`. `knowledge.missing`
+   (with `--listing`) or `needsInit` → `init`, which adds `knowledge/` without replacing anything.
+4. Before a new scene look for a template in `knowledge/scenes.md`. **Real device first:** look for the named device
+   in the library (`stencil lib`), then in the stencil catalogue (`stencil search`; `fmt` shows whether its front is
+   convertible), and use a generic component only when neither has it (or the licence forbids conversion).
+5. If an organisational policy blocks downloads from SharePoint (uploads may still work): continue with what is
+   already local, do not retry in a loop, and note it in the journal.
+
+## Session end in Cowork (mandatory)
+
+1. Upload the new scene and images, then library files, the shared indexes last (see "Ground rules").
+2. Create exactly ONE new journal file `knowledge/journal/YYYY-MM-DD-<initials>-<topic>.md` (template
+   `knowledge/journal/TEMPLATE.md`: task, what had to be explored, result, assumptions, open points).
+3. Add one line to `knowledge/scenes.md` (download → add → write back in place; on a conflict download again and
+   merge).
+4. Only new, verified rules go into `knowledge/lessons.md`, with date; guesses only into the journal. New sandbox
+   facts into `knowledge/sandbox.md` with check date.
+5. Never delete, rename or blindly overwrite. An upload cannot replace a file: modify the downloaded copy and write
+   it back.
 
 ## Ground rules
 
@@ -51,6 +82,10 @@ Locally: `work/B/` mirrors B (only the fetched files, same paths), `work/A/` hol
   allows conversion and copying; many vendor stencils only allow creating diagrams and forbid conversion,
   redistribution and public use. When in doubt, ask and render without stencil fronts (neutral fronts). Keep the
   library internal, never in a public repository.
+- **Keep agent turns cheap:** one script run per task with a one-line JSON summary instead of many single steps;
+  decisions that follow from a file format belong in code (the skill's commands already decide EMF vs raster), not
+  in the agent; write big outputs (listings, indexes) to files and print only a summary; check visually with one
+  downscaled image and at most one or two crops.
 
 ## Without SharePoint (Claude Code, claude.ai, GitHub Copilot, local)
 
@@ -114,7 +149,8 @@ Device fronts from stencils only if the user names a stencil folder and its lice
 ## PNG
 
 `render --json` reports `"png"`: `backend` `chrome` (exact), `rsvg`/`cairosvg` (small deviations, `note`) or
-`null` with `skipped`. Without PNG, deliver the SVG: Word, PowerPoint, Teams and browsers show SVG directly; if
+`null` with `skipped`. Chrome/Chromium is found by itself (also Playwright browsers under `/opt/*/chromium-*`); in
+Linux containers `--no-sandbox` is added automatically (`check` shows both). Without PNG, deliver the SVG: Word, PowerPoint, Teams and browsers show SVG directly; if
 needed, a PNG can be made in PowerPoint via "Save as Picture". `--png off` switches PNG off, `--png on` turns a
 missing PNG into an error (default from `defaults.png`).
 
@@ -129,7 +165,8 @@ missing PNG into an error (default from `defaults.png`).
 
 2D block diagram with `"view": "2d"` (groups, devices, nodes, lines with `type`), rack with `"view": "rack"`
 (`racks[].items[]` with `u`, `use` or `asset`). Classic design `"design": "classic"` (alias `klassisch`; default `hypermodern`), company colours `"colors"`.
-Devices are vendor-neutral; a brand only when the user names one: iso `"components": { "server-2u": { "faces": { "top": { "brand": { "id": "dell" } }, "front": { "brand": { "id": "dell" } } } } }`, rack `"brand": "dell"` on the item, 2D `"brand"` + `"asset"` on the device (without an image of your own the name appears as text).
+Devices are vendor-neutral; a brand only when the user names one: iso `"components": { "server-2u": { "faces": { "top": { "brand": { "id": "dell" } }, "front": { "brand": { "id": "dell" } } } } }`, rack `"brand": "dell"` on the item, 2D `"brand"` + `"asset"` on the device (without an image of your own the name appears as text). A brand id that is not registered renders as text too, with a warning under `"warnings"`.
+Iso axes: x to the lower right, y to the lower left, z up; fronts face +y; details in `README.md` ("Iso coordinates and axes"). Primitives go with `"kind"` (`"kind": "text"`), components with `"use"`.
 Glow only when the user asks for it, as `"glow": "gold"` (or `true`, `{ "tone", "opacity", "spread" }`) on the object (iso, 2D, rack); otherwise none. Legend with `"legend": true`.
 
 **2D layout by tiers (3-tier), always top to bottom:** outside world (internet, WAN, cloud) → network

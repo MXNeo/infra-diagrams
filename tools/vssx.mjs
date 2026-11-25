@@ -1,9 +1,13 @@
 // Visio stencils (.vssx, OPC/ZIP) without dependencies: masters, their media, the device body.
 //   visio/masters/masters.xml (NameU, r:id) -> masters.xml.rels -> masterN.xml -> masterN.xml.rels -> visio/media/*.emf
 // A .zip may hold several .vssx (nested ZIP), stencils() opens both.
+// Some masters carry a photo (JPEG, PNG, BMP, GIF, WebP) instead of an EMF as their body: rasterToSvg wraps it in an
+// SVG; bodyFormat names the format per master for the catalogue (emf, jpeg, …, tiff, wmf, geometry).
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { openZip } from './zip.mjs';
+import { rasterOf } from '../engine/iso.mjs';
 
 export const RACK_ASPECT = 10.86;   // 19" front incl. ears / 1 U: 482.6 mm / 44.45 mm
 
@@ -57,24 +61,105 @@ export function media(z, m) {
   return Object.values(rels(z, `${dir}/_rels/${base}.rels`)).filter(t => /\/media\//.test(t)).map(t => join(dir, t));
 }
 
-// native frame of an EMF (0.01 mm), PNG (px) or other image: used to pick the body
+const isEmf = buf => buf.length >= 44 && buf.readUInt32LE(0) === 1 && buf.toString('latin1', 40, 44) === ' EMF';
+
+// format of a medium by content: emf | wmf | png | jpeg | gif | bmp | webp | tiff | unknown
+export function mediaFormat(buf) {
+  if (isEmf(buf)) return 'emf';
+  if (buf.length >= 4 && (buf.readUInt32LE(0) === 0x9AC6CDD7 || (buf.readUInt16LE(0) <= 2 && buf.readUInt16LE(2) === 9))) return 'wmf';
+  return rasterOf(buf)?.type ?? 'unknown';
+}
+// formats the library takes: EMF (converted to vector) and the rasters a browser shows (embedded as they are)
+export const BODY_FORMATS = ['emf', 'png', 'jpeg', 'gif', 'bmp', 'webp'];
+
+// native frame of an EMF (0.01 mm) or a raster image (px at 96 dpi, in 0.01 mm): used to pick the body
 export function frameArea(buf) {
-  if (buf.readUInt32LE(0) === 1 && buf.toString('latin1', 40, 44) === ' EMF') {
+  if (isEmf(buf)) {
     const w = buf.readInt32LE(32) - buf.readInt32LE(24), h = buf.readInt32LE(36) - buf.readInt32LE(28);
     return Math.abs(w * h);
   }
-  if (buf.toString('latin1', 1, 4) === 'PNG') return buf.readUInt32BE(16) * buf.readUInt32BE(20) * 26.5 ** 2;
-  return 0;
+  const r = rasterOf(buf);
+  return r ? r.size[0] * r.size[1] * 26.5 ** 2 : 0;
 }
 
-// the device body: the medium with the largest native frame (others are LED strips, watermark text)
+// the device body: the medium with the largest native frame (others are LED strips, watermark text). Media the
+// library can take win over others (TIFF, WMF); only a master with nothing else returns those (extract names them).
 export function body(z, m) {
   let best = null;
   for (const p of media(z, m)) {
-    const a = frameArea(z.read(p));
-    if (!best || a > best.area) best = { path: p, area: a };
+    const buf = z.read(p), a = frameArea(buf), ok = BODY_FORMATS.includes(mediaFormat(buf));
+    if (!best || (ok && !best.ok) || (ok === best.ok && a > best.area)) best = { path: p, area: a, ok };
   }
   return best?.path ?? null;
+}
+
+// body format of a master for the catalogue, cheap: by file extension when all its media share one, else by the
+// content of the body. "geometry" = no image at all (only Visio shapes, not supported)
+const EXT_FORMAT = { emf: 'emf', wmf: 'wmf', png: 'png', jpg: 'jpeg', jpeg: 'jpeg', gif: 'gif', bmp: 'bmp', dib: 'bmp', tif: 'tiff', tiff: 'tiff', webp: 'webp' };
+export function bodyFormat(z, m) {
+  const ps = media(z, m);
+  if (!ps.length) return 'geometry';
+  const exts = new Set(ps.map(p => EXT_FORMAT[path.posix.extname(p).slice(1).toLowerCase()] ?? '?'));
+  if (exts.size === 1 && !exts.has('?')) return [...exts][0];
+  return mediaFormat(z.read(body(z, m)));
+}
+
+// ---------- raster bodies ----------
+const CRC = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+const crc32 = b => { let c = 0xFFFFFFFF; for (const x of b) c = CRC[(c ^ x) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function pngChunk(type, data) {
+  const len = Buffer.alloc(4), td = Buffer.concat([Buffer.from(type, 'ascii'), data]), crc = Buffer.alloc(4);
+  len.writeUInt32BE(data.length);
+  crc.writeUInt32BE(crc32(td));
+  return Buffer.concat([len, td, crc]);
+}
+
+// uncompressed Windows bitmap (1/4/8 bit with palette, 24/32 bit) -> PNG (RGB), so every SVG viewer shows it;
+// null for compressed or unusual bitmaps (then embedded as image/bmp)
+export function bmpToPng(b) {
+  const off = b.readUInt32LE(10), hs = b.readUInt32LE(14);
+  if (hs < 40) return null;
+  const w = b.readInt32LE(18), h0 = b.readInt32LE(22), bpp = b.readUInt16LE(28), comp = b.readUInt32LE(30);
+  const h = Math.abs(h0), masks = comp === 3 && bpp === 32 && b.length >= 66 ? [b.readUInt32LE(54), b.readUInt32LE(58), b.readUInt32LE(62)] : null;
+  if (!(comp === 0 || (masks && masks[0] === 0xFF0000 && masks[1] === 0xFF00 && masks[2] === 0xFF)) || ![1, 4, 8, 24, 32].includes(bpp) || w <= 0 || !h) return null;
+  const stride = Math.ceil(w * bpp / 32) * 4;
+  if (off + stride * h > b.length) return null;
+  const ncol = bpp <= 8 ? (b.readUInt32LE(46) || 1 << bpp) : 0, pal = 14 + hs;
+  const raw = Buffer.alloc((w * 3 + 1) * h);
+  for (let y = 0; y < h; y++) {
+    const row = off + stride * (h0 > 0 ? h - 1 - y : y), o = y * (w * 3 + 1) + 1;
+    for (let x = 0; x < w; x++) {
+      let p;
+      if (bpp >= 24) p = row + x * (bpp / 8);
+      else {
+        const i = bpp === 8 ? b[row + x] : bpp === 4 ? (b[row + (x >> 1)] >> (x & 1 ? 0 : 4)) & 15 : (b[row + (x >> 3)] >> (7 - (x & 7))) & 1;
+        p = pal + Math.min(i, ncol - 1) * 4;
+      }
+      raw[o + x * 3] = b[p + 2]; raw[o + x * 3 + 1] = b[p + 1]; raw[o + x * 3 + 2] = b[p];
+    }
+  }
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]), pngChunk('IHDR', ihdr), pngChunk('IDAT', zlib.deflateSync(raw, { level: 9 })), pngChunk('IEND', Buffer.alloc(0))]);
+}
+
+// raster medium (JPEG, PNG, GIF, WebP, BMP) -> { svg, width, height, type, warnings }: an SVG in the image's pixel
+// size that embeds it as a data URI, so the library keeps one file type and the engine places it like an EMF front.
+// Deterministic (same bytes in -> same SVG); throws for anything that is not a known raster image.
+export function rasterToSvg(buf) {
+  const r = rasterOf(buf);
+  if (r?.type === 'tiff') throw new Error('TIFF image: browsers and SVG viewers cannot show TIFF, so it is not taken over; convert the image to PNG (e.g. in Visio or an image editor) or use a generic component');
+  if (!r || !(r.size[0] > 0 && r.size[1] > 0)) throw new Error('not a raster image (JPEG, PNG, GIF, WebP, BMP)');
+  const warnings = [];
+  let data = buf, mime = r.mime;
+  if (r.type === 'bmp') {
+    const png = bmpToPng(buf);
+    if (png) { data = png; mime = 'image/png'; } else warnings.push('compressed bitmap embedded as image/bmp (browsers show it, some SVG viewers do not)');
+  }
+  const [W, H] = r.size;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">` +
+    `<image width="${W}" height="${H}" preserveAspectRatio="none" href="data:${mime};base64,${data.toString('base64')}"/></svg>\n`;
+  return { svg, width: W, height: H, type: r.type, warnings };
 }
 
 // ---------- finding stencils ----------

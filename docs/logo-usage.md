@@ -18,6 +18,11 @@ own company's contracts; if in doubt, ask the vendor in writing.
 - Audience `intern` (internal) shows every registered logo; it is meant for internal documents.
 - Every company records its own clearances in its private `brands.local.json` (see below), never in the public
   `brands.json`.
+- `brands.json` lists the brands the examples use, plus Cisco because networks so often contain it. A brand id that
+  neither `brands.json`, `brands.local.json` nor the scene's `"brands"` knows does not stop the render: the engine
+  shows its name as text (`"example-networks"` → "Example Networks", an id with capitals as written) on the neutral
+  front, in iso, 2D and rack, and reports a warning (`render --json`: `"warnings"`). Add the brand to
+  `brands.local.json` for another name, a category or an image.
 
 ## Checking a brand
 
@@ -101,6 +106,7 @@ change, check before use). Nothing is linked here for the other brands: look for
 vendor's website or ask the vendor.
 
 - Fortinet: https://www.fortinet.com/contact/marks
+- Cisco: https://www.cisco.com/c/en/us/about/legal/trademarks.html
 - Proxmox: https://proxmox.com/en/about/media-kit
 - Ceph: https://ceph.io/en/logos, https://www.ceph.io/en/trademarks/
 - Microsoft / Windows: https://cdn-dynmedia-1.microsoft.com/is/content/microsoftcorp/microsoft/mscle/documents/presentations/Windows_trademark_guidelines_2025.pdf

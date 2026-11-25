@@ -3,7 +3,7 @@
 // Both come from the same rack definition; device fronts are drawn once, in front-local px (engine/fronts.mjs).
 import fs from 'node:fs';
 import path from 'node:path';
-import { brandify, component, merge, frontStyle, glowOf, ROOT } from './scene.mjs';
+import { brandify, component, merge, frontStyle, glowOf, ROOT, similar } from './scene.mjs';
 import { STATUS, DEVICES, PALETTE, kit, front } from './fronts.mjs';
 import { isLib, libItem } from './library.mjs';
 import { imageSize } from './iso.mjs';
@@ -58,7 +58,7 @@ function place(rack, ctx, style, U, k, iso) {
     // entry's height (rack units guessed from the aspect ratio), the brand is the entry's vendor
     const ref = isLib(item.asset) ? item.asset : null, lib = ref ? libItem(ref, ctx.library) : null;
     const base = DEVICES[item.use] ?? (lib && !item.use ? DEVICES[`server-${lib.u ?? 1}u`] ?? { h: lib.u ?? 1, draw: 'server', bays: [Math.min(lib.u ?? 1, 4), 6] } : null);
-    if (!base) throw new Error(`rack "${rack.title}": unknown device "${item.use}" (${Object.keys(DEVICES).join(', ')})`);
+    if (!base) throw new Error(`rack "${rack.title}": unknown device "${item.use}".${similar(item.use ?? '', Object.keys(DEVICES))} Rack devices: ${Object.keys(DEVICES).join(', ')}.`);
     const dev = merge(base, item);
     if (lib) { dev.photo = ref; if (item.brand === undefined) dev.brand = lib.vendor; if ((!item.use || base.fit) && !item.height) dev.h = lib.u ?? base.h; }
     // base devices with "fit": the height follows the vendor image of their role (e.g. a 2 HE backup server)
@@ -190,5 +190,5 @@ export function rack(scene, { iso, ctx, candidate, th }) {
     if (glowCol) floorGlow((X - opt.gap * U) / 2, (X - opt.gap * U) / 2 * 0.9, all, glowCol);
   }
   const out = iso.svg({ background: scene.background ?? '$bg', pad: scene.pad ?? 32, scale: scene.scale ?? 1 });
-  return { ...out, audience: ctx.audience, fallbacks: [...ctx.report] };
+  return { ...out, audience: ctx.audience, fallbacks: [...ctx.report], warnings: [...ctx.warnings] };
 }
