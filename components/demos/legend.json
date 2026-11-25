@@ -1,0 +1,14 @@
+{ "unit": 30,
+  "components": {
+    "firewall": { "faces": { "top": { "brand": { "id": "fortinet" } }, "front": { "brand": { "id": "fortinet" } } } }
+  },
+  "nodes": [
+  { "use": "firewall", "id": "a", "at": [0, 0, 0] },
+  { "use": "firewall", "id": "b", "at": [16, 0, 0] },
+  { "use": "beam", "path": [[5.6, 1.6], [16, 1.6]], "colors": ["$navy", "#8E6CF0"], "label": [], "legend": "Replikation" },
+  { "use": "beam", "path": [[5.6, 2.7], [16, 2.7]], "label": [], "legend": "Backup-Sync" },
+  { "use": "tunnel", "from": [8, 2.15], "to": [13.6, 2.15], "label": { "text": "Site-to-Site VPN" } },
+  { "use": "badge", "at": [2.8, 6, 0.5], "n": "1", "legend": "Erster Schritt" },
+  { "use": "tag", "for": "a", "title": "FG-01", "status": "active" },
+  { "use": "tag", "for": "b", "title": "FG-02", "status": "passive" }
+] }

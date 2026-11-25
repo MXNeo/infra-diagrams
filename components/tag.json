@@ -1,0 +1,14 @@
+{
+  "name": "tag",
+  "kind": "tag",
+  "version": 1,
+  "approved": "2026-11-24",
+  "note": "Callout: Pille schwebt über dem Gerät, Linie zum Gerät",
+  "params": {
+    "style": "callout",
+    "lift": 1.8,
+    "size": 0.42,
+    "color": "$accent",
+    "fill": "#11161C"
+  }
+}

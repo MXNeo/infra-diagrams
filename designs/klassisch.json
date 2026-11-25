@@ -1,0 +1,527 @@
+{
+  "name": "klassisch",
+  "label": "Klassisch",
+  "version": 1,
+  "approved": "2026-11-24",
+  "note": "Business-Clean: weiße Karten mit Navy-Kopfleiste, Ring-Knoten, graue Zonen, Strichzeichnung",
+  "tokens": {
+    "font": {
+      "family": "Arial, 'Segoe UI', sans-serif",
+      "stretch": "normal",
+      "weight": 400,
+      "width": 1.3
+    },
+    "color": {
+      "bg": "#FFFFFF",
+      "surface": "#FFFFFF",
+      "surfaceAlt": "#F3F5F8",
+      "edge": "#44505C",
+      "text": "#1B2430",
+      "textSoft": "#2C3540",
+      "textMuted": "#66717D",
+      "accent": "#1F4E79",
+      "accentStrong": "#0F2B46",
+      "accentSoft": "#E8EEF5",
+      "ok": "#2E8540",
+      "warn": "#D98E04",
+      "error": "#B42318",
+      "neutral": "#8A939C"
+    }
+  },
+  "links": {
+    "lan": {
+      "color": "$accent",
+      "width": 1.6,
+      "legend": "LAN"
+    },
+    "wan": {
+      "color": "#D9822B",
+      "width": 1.6,
+      "legend": "WAN / Internet"
+    },
+    "san": {
+      "color": "#2E8540",
+      "width": 1.6,
+      "legend": "SAN / Storage"
+    },
+    "vpn": {
+      "color": "#8E24AA",
+      "width": 1.6,
+      "dash": [
+        7,
+        4
+      ],
+      "legend": "VPN"
+    },
+    "oob": {
+      "color": "#8A939C",
+      "width": 1.3,
+      "dash": [
+        4,
+        3
+      ],
+      "legend": "Out-of-Band-Management"
+    },
+    "backup": {
+      "color": "#6D4C9F",
+      "width": 1.6,
+      "dash": [
+        9,
+        5
+      ],
+      "legend": "Backup"
+    },
+    "replication": {
+      "color": "#B42318",
+      "width": 1.6,
+      "dash": [
+        3,
+        3
+      ],
+      "legend": "Replikation"
+    },
+    "log": {
+      "color": "#7B5EA7",
+      "width": 1.3,
+      "dash": [
+        2,
+        3
+      ],
+      "legend": "Log / SIEM"
+    },
+    "rj45": {
+      "color": "#3A7CC3",
+      "width": 1.6,
+      "legend": "RJ45 (Kupfer)"
+    },
+    "fiber": {
+      "color": "#E0A100",
+      "width": 1.6,
+      "legend": "LWL (Glasfaser)"
+    }
+  },
+  "components": {
+    "diagram-2d": {
+      "group": {
+        "style": "card",
+        "fill": "$surface",
+        "edgeColor": "$edge",
+        "edge": 0.45,
+        "tint": 0.1,
+        "strip": 4,
+        "radius": 4,
+        "head": 48,
+        "title": 15,
+        "sub": 11.5,
+        "pad": 14,
+        "gap": 10,
+        "titleOver": true
+      },
+      "device": {
+        "caption": 12,
+        "sub": 10.5,
+        "capH": 19
+      },
+      "hub": {
+        "style": "ring",
+        "ring": 2,
+        "size": 17,
+        "fill": "$surfaceAlt"
+      },
+      "cloud": {
+        "fill": "$surfaceAlt",
+        "fillOpacity": 1,
+        "size": 14,
+        "line": 1.4
+      },
+      "link": {
+        "width": 1.6,
+        "radius": 6,
+        "arrow": [
+          9,
+          8
+        ],
+        "label": 10.5,
+        "labelFill": "$surface",
+        "bondGap": 4.5,
+        "bondWidth": 1.3
+      },
+      "zone": {
+        "color": "#8A939C",
+        "width": 1.3,
+        "dash": [
+          6,
+          4
+        ],
+        "radius": 6,
+        "opacity": 1,
+        "label": "box",
+        "labelAt": "top-left",
+        "labelFill": "#EEF1F4",
+        "labelStroke": "#8A939C",
+        "size": 12
+      }
+    },
+    "legend": {
+      "fill": "$surface",
+      "fillOpacity": 1,
+      "stroke": "$accent",
+      "strokeOpacity": 0.5,
+      "radius": 4,
+      "font": 13
+    },
+    "glow": {
+      "off": true
+    },
+    "brand-text": {
+      "color": "#3A3F46"
+    },
+    "rack": {
+      "glow": false,
+      "palette": {
+        "ink": "$text",
+        "muted": "$textMuted",
+        "callout": "$accent",
+        "capLine": "$accent",
+        "frame": "$surface",
+        "frameStroke": "$edge",
+        "cap": [
+          "#F3F5F8",
+          "#F3F5F8"
+        ],
+        "interior": "$surface",
+        "rail": "#E1E5EA",
+        "hole": "#A0A8B1",
+        "strip": "#F7F8FA",
+        "tick": "#C3C9D0",
+        "number": "$textMuted",
+        "plinth": [
+          "#E1E5EA",
+          "#E1E5EA"
+        ],
+        "vent": "#A0A8B1",
+        "foot": "#C3C9D0",
+        "wheel": "#66717D",
+        "wheelRing": "#44505C",
+        "body": [
+          "#59636E",
+          "#59636E"
+        ],
+        "blank": [
+          "#F1F3F5",
+          "#F1F3F5"
+        ],
+        "shine": 0,
+        "ear": "#6B7580",
+        "screw": "#3A424B",
+        "screwRing": "#A0A8B1",
+        "plate": "$surface",
+        "side": [
+          "#E1E5EA",
+          "#E1E5EA"
+        ],
+        "top": [
+          "#F3F5F8",
+          "#F3F5F8"
+        ],
+        "edge": "$edge",
+        "edgeOpacity": 1
+      }
+    },
+    "platform": {
+      "faces": {
+        "top": {
+          "fill": "#F7F8FA"
+        },
+        "front": {
+          "fill": "#E8EBEF",
+          "text": {
+            "color": "$textSoft"
+          }
+        },
+        "side": {
+          "fill": "#D3D8DE"
+        }
+      },
+      "edges": {
+        "color": "$edge",
+        "width": 1,
+        "opacity": 1,
+        "outline": "all"
+      },
+      "shadow": {
+        "opacity": 0.08
+      }
+    },
+    "level": {
+      "slab": {
+        "faces": {
+          "top": {
+            "fill": "#F7F8FA"
+          },
+          "front": {
+            "fill": "#E8EBEF"
+          },
+          "side": {
+            "fill": "#D3D8DE"
+          }
+        },
+        "edges": {
+          "color": "$edge",
+          "width": 1,
+          "opacity": 1,
+          "outline": "all"
+        },
+        "shadow": {
+          "opacity": 0.08
+        }
+      },
+      "plate": {
+        "faces": {
+          "front": {
+            "fill": "$surface",
+            "text": {
+              "color": "$accent"
+            }
+          },
+          "side": {
+            "fill": "#D3D8DE"
+          },
+          "top": {
+            "fill": "#E8EBEF"
+          }
+        },
+        "edges": {
+          "color": "$accent",
+          "width": 1,
+          "opacity": 1
+        }
+      },
+      "riser": {
+        "fill": "#E8EBEF",
+        "color": "$edge",
+        "glow": 0
+      }
+    },
+    "zone": {
+      "stroke": "#8A939C",
+      "width": 1.5,
+      "dash": [
+        6,
+        4
+      ],
+      "fill": "$surfaceAlt",
+      "fillOpacity": 0.5,
+      "label": {
+        "color": "$textMuted"
+      }
+    },
+    "server-1u": {
+      "faces": {
+        "top": {
+          "fill": {
+            "from": "#FFFFFF",
+            "to": "#FFFFFF"
+          }
+        },
+        "side": {
+          "fill": {
+            "from": "#C9CED4",
+            "to": "#C9CED4"
+          }
+        }
+      },
+      "edges": {
+        "color": "$edge",
+        "width": 1,
+        "opacity": 1,
+        "outline": "all"
+      },
+      "shadow": {
+        "opacity": 0.08
+      }
+    },
+    "server-2u": {
+      "faces": {
+        "top": {
+          "fill": {
+            "from": "#FFFFFF",
+            "to": "#FFFFFF"
+          }
+        },
+        "side": {
+          "fill": {
+            "from": "#C9CED4",
+            "to": "#C9CED4"
+          }
+        }
+      },
+      "edges": {
+        "color": "$edge",
+        "width": 1,
+        "opacity": 1,
+        "outline": "all"
+      },
+      "shadow": {
+        "opacity": 0.08
+      }
+    },
+    "firewall": {
+      "faces": {
+        "top": {
+          "fill": {
+            "from": "#FFFFFF",
+            "to": "#FFFFFF"
+          }
+        },
+        "side": {
+          "fill": {
+            "from": "#C9CED4",
+            "to": "#C9CED4"
+          }
+        }
+      },
+      "edges": {
+        "color": "$edge",
+        "width": 1,
+        "opacity": 1,
+        "outline": "all"
+      },
+      "shadow": {
+        "opacity": 0.08
+      }
+    },
+    "client": {
+      "faces": {
+        "top": {
+          "fill": {
+            "from": "#FFFFFF",
+            "to": "#FFFFFF"
+          }
+        },
+        "front": {
+          "fill": {
+            "from": "#EEF1F4",
+            "to": "#EEF1F4"
+          }
+        },
+        "side": {
+          "fill": {
+            "from": "#D3D8DE",
+            "to": "#D3D8DE"
+          }
+        }
+      },
+      "edges": {
+        "color": "$edge",
+        "width": 1,
+        "opacity": 1,
+        "outline": "all"
+      }
+    },
+    "vm-cube": {
+      "faces": {
+        "top": {
+          "fill": {
+            "from": "$accentSoft",
+            "to": "$accentSoft"
+          }
+        },
+        "front": {
+          "fill": {
+            "from": "#D2DCE8",
+            "to": "#D2DCE8"
+          }
+        },
+        "side": {
+          "fill": {
+            "from": "#B7C6D8",
+            "to": "#B7C6D8"
+          }
+        }
+      },
+      "edges": {
+        "color": "$edge",
+        "width": 1,
+        "opacity": 1,
+        "outline": "all"
+      },
+      "shadow": {
+        "opacity": 0.08
+      }
+    },
+    "beam": {
+      "width": 0.26,
+      "thick": 0.03,
+      "side": -0.25,
+      "typeShade": 0,
+      "colors": [
+        "$accent",
+        "$accent"
+      ],
+      "label": {
+        "color": "$text",
+        "size": 0.42
+      }
+    },
+    "line": {
+      "stroke": "$edge",
+      "width": 1.4
+    },
+    "line-muted": {
+      "stroke": "#8A939C",
+      "width": 1.4,
+      "dots": {
+        "r": 3
+      }
+    },
+    "bundle": {
+      "glow": 0,
+      "width": 1.4,
+      "gap": 0.2
+    },
+    "tag": {
+      "fill": "$surface",
+      "color": "$accent",
+      "glow": 0
+    },
+    "cloud": {
+      "fill": "$surfaceAlt",
+      "fillOpacity": 1,
+      "color": "#8A939C",
+      "glow": 0,
+      "shadow": 0.08
+    },
+    "tunnel": {
+      "glow": 0,
+      "color": "#8E24AA",
+      "fill": "#8E24AA",
+      "fillOpacity": 0.06
+    },
+    "span": {
+      "glow": 0,
+      "typeShade": 0,
+      "colors": [
+        "$accent",
+        "$accent"
+      ]
+    },
+    "badge": {
+      "colors": [
+        "$accentStrong",
+        "$accent"
+      ],
+      "shadow": {
+        "opacity": 0.08
+      }
+    },
+    "chevrons": {
+      "colors": [
+        "$accent"
+      ],
+      "shadow": {
+        "opacity": 0.12
+      }
+    }
+  }
+}

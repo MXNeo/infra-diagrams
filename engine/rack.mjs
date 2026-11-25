@@ -1,0 +1,191 @@
+// Rack view: a scene with "view": "rack" draws 19" cabinets with their devices, either as a flat front
+// elevation (style "flat") or as an isometric cabinet that fits the iso diagrams (style "iso").
+// Both come from the same rack definition; device fronts are drawn once, in front-local px (engine/fronts.mjs).
+import fs from 'node:fs';
+import path from 'node:path';
+import { brandify, component, merge, frontStyle, glowOf, ROOT } from './scene.mjs';
+import { STATUS, DEVICES, PALETTE, kit, front } from './fronts.mjs';
+import { isLib, libItem } from './library.mjs';
+
+const f2 = v => +v.toFixed(2);
+
+// how racks are drawn, until a "rack" component is approved. No glow by default: only on request
+// ("rackStyle": { "glow": ... } under all racks, "glow" on a rack or on a rack item)
+const STYLE = { style: 'flat', labels: 'side', uh: 26, fill: 'blank', gap: 2.5, depth: 1.1, protrude: 0.15 };
+
+// device types (DEVICES), chassis palette, SVG kit and the drawn fronts live in engine/fronts.mjs (shared with iso and 2D)
+const LED = STATUS;
+
+// rack geometry in front px: posts, number strips, the 19" panel, top cap and plinth
+function geometry(rack, U) {
+  const f = 0.6 * U, n = 0.85 * U, P = 10.86 * U, cap = 1.5 * U, m = 0.3 * U, plinth = 1.1 * U;
+  const W = 2 * (f + n) + P, H = cap + 2 * m + rack.units * U + plinth;
+  return { f, n, P, cap, m, plinth, W, H, px: f + n, top: u => cap + m + (rack.units - u) * U };
+}
+
+// cabinet front: frame, title cap, interior, rails with cage-nut holes, HE numbers, plinth
+function cabinet(rack, g, U, k, opt) {
+  const { f, n, P, cap, m, plinth, W, H, px } = g, ih = rack.units * U + 2 * m, e = 0.45 * U, C = k.pal;
+  let s = k.rect(0, 0, W, H, C.frame, 3, ` stroke="${k.col(C.frameStroke)}" stroke-width="1"`);
+  s += k.rect(0, 0, W, cap, k.grad(...C.cap), 3) + k.line(f, cap - 1, W - f, cap - 1, C.capLine, 1.5, ' opacity="0.75"');
+  s += k.text(String(rack.title ?? '').toUpperCase(), f + 0.2 * U, cap * 0.48, 0.56 * U, { weight: 700, maxW: W * 0.62 });
+  s += k.text(`${rack.units} HE`, W - f - 0.2 * U, cap * 0.48, 0.42 * U, { color: C.muted, anchor: 'end', weight: 500 });
+  s += k.rect(f, cap, W - 2 * f, ih, C.interior);
+  for (const x of [px, px + P - e]) {
+    s += k.rect(x, cap, e, ih, C.rail);
+    for (let u = 0; u < rack.units * 3; u++) s += k.rect(x + e * 0.32, cap + m + (u + 0.5) * U / 3 - e * 0.13, e * 0.36, e * 0.26, C.hole);
+  }
+  for (const x of [f, W - f - n]) {
+    s += k.rect(x, cap, n, ih, C.strip);
+    if (x > f && (opt.numbers ?? (opt.labels === 'side' ? 'left' : 'both')) === 'left') continue;   // side labels need the right strip
+    for (let u = 1; u <= rack.units; u++) {
+      const y = g.top(u);
+      s += k.line(x + n * 0.2, y, x + n * 0.8, y, C.tick, 0.6) + k.text(String(u), x + n / 2, y + U / 2, 0.36 * U, { color: C.number, anchor: 'middle', weight: 500 });
+    }
+  }
+  const py = cap + ih;
+  s += k.rect(0, py, W, plinth, k.grad(...C.plinth), 0) + k.line(0, py, W, py, C.frameStroke, 1);
+  for (let x = W * 0.2; x < W * 0.8; x += 0.5 * U) s += k.rect(x, py + plinth * 0.32, 0.22 * U, plinth * 0.36, C.vent, 0.08 * U);
+  return s;
+}
+
+// items -> placed devices (top px, brand resolved), empty units filled with blanking panels if asked
+function place(rack, ctx, style, U, k, iso) {
+  const used = new Array(rack.units + 1).fill(null), out = [];
+  for (const item of rack.items ?? []) {
+    // "asset": "lib:<vendor>/<slug>" = front image from the asset library; without "use" a server of the
+    // entry's height (rack units guessed from the aspect ratio), the brand is the entry's vendor
+    const ref = isLib(item.asset) ? item.asset : null, lib = ref ? libItem(ref, ctx.library) : null;
+    const base = DEVICES[item.use] ?? (lib && !item.use ? DEVICES[`server-${lib.u ?? 1}u`] ?? { h: lib.u ?? 1, draw: 'server', bays: [Math.min(lib.u ?? 1, 4), 6] } : null);
+    if (!base) throw new Error(`rack "${rack.title}": unknown device "${item.use}" (${Object.keys(DEVICES).join(', ')})`);
+    const dev = merge(base, item);
+    if (lib) { dev.photo = ref; if (item.brand === undefined) dev.brand = lib.vendor; if ((!item.use || base.fit) && !item.height) dev.h = lib.u ?? base.h; }
+    // base devices with "fit": the height follows the vendor image of their role (e.g. a 2 HE backup server)
+    else if (base.fit && dev.brand && !item.height) { const r = ctx.brands[dev.brand]?.assets?.[dev.photo]; if (isLib(r)) dev.h = libItem(r, ctx.library).u ?? dev.h; }
+    if (item.height) dev.h = item.height;
+    for (let u = dev.u; u < dev.u + dev.h; u++) {
+      if (u < 1 || u > rack.units) throw new Error(`rack "${rack.title}": ${item.label ?? item.use} at HE ${dev.u} does not fit into ${rack.units} HE`);
+      if (used[u]) throw new Error(`rack "${rack.title}": ${item.label ?? item.use} overlaps ${used[u]} at HE ${u}`);
+      used[u] = item.label ?? item.use;
+    }
+    out.push(dev);
+  }
+  if ((rack.fill ?? style.fill) === 'blank') for (let u = 1; u <= rack.units; u++) if (!used[u]) out.push({ ...DEVICES['blank-1u'], u });
+  for (const dev of out) {
+    if (dev.brand) {
+      // vendor front image (brands.json role or library) like the iso engine: intern or cleared brands, otherwise a drawn front + brand mark/text
+      if (dev.photo) dev.photo = brandify({ brand: { id: dev.brand, asset: dev.photo, pad: 0, fit: 'stretch', fallback: 'none' } }, ctx).image;
+      if (!dev.photo) {
+        const b = brandify({ brand: { id: dev.brand, asset: 'mark', pad: 0.14, text: { size: 0.34 * U / iso.u, fit: 0.85, opacity: 0.85 } } }, ctx);
+        dev.badge = { image: b.image, text: b.text };
+      }
+    } else dev.photo = null;
+  }
+  return out.sort((a, b) => a.u - b.u);
+}
+
+// glow behind a rack item, in front px of the cabinet (drawn over the rails, under the device fronts)
+function itemGlow(dev, g, U, iso, tint) {
+  const gl = glowOf(dev.glow);
+  if (!gl) return '';
+  // mostly above and below the device, sideways only over the rails (the HE numbers stay readable)
+  const sp = (gl.spread ?? 1) * 0.55 * U, sx = (gl.spread ?? 1) * 0.2 * U, y = g.top(dev.u + dev.h - 1), h = dev.h * U;
+  return `<rect x="${f2(g.px - sx)}" y="${f2(y - sp)}" width="${f2(g.P + 2 * sx)}" height="${f2(h + 2 * sp)}" rx="${f2(sp)}" fill="${tint(gl)}" opacity="${gl.opacity ?? 0.6}" filter="url(#${iso.blur(gl.blur ?? 0.3 * U)})"/>`;
+}
+
+// side callouts (flat): leader from the device's right edge to a label column, labels pushed apart
+function callouts(devs, g, U, k, X, Y) {
+  const list = devs.filter(d => d.label).map(d => ({ d, cy: Y + g.top(d.u + d.h - 1) + d.h * U / 2 })).sort((a, b) => a.cy - b.cy);
+  let last = -Infinity, s = '', w = 0;
+  const xs = X + g.px + g.P, xc = X + g.W + 0.5 * U, xt = xc + 0.9 * U;
+  for (const c of list) {
+    const y = Math.max(c.cy, last + 0.95 * U), col = LED[c.d.status] ?? c.d.status ?? LED.active;
+    last = y;
+    const L = k.pal.callout;
+    s += k.line(xs, c.cy, xc, c.cy, L, 1, ' opacity="0.6"') + k.line(xc, c.cy, xc + 0.45 * U, y, L, 1, ' opacity="0.6"') + k.line(xc + 0.45 * U, y, xt - 0.1 * U, y, L, 1, ' opacity="0.6"');
+    s += k.circ(xs, c.cy, 2.2, L) + k.circ(xt + 0.15 * U, y, 0.13 * U, col);
+    s += k.text(c.d.label, xt + 0.42 * U, y, 0.52 * U, { weight: 700 });
+    const tw = String(c.d.label).length * 0.52 * U * 0.44 * k.fw;
+    if (c.d.sub) s += k.text(c.d.sub, xt + 0.42 * U + tw + 0.35 * U, y, 0.42 * U, { color: k.pal.muted, weight: 500 });
+    w = Math.max(w, 1.4 * U + tw + (c.d.sub ? 0.35 * U + String(c.d.sub).length * 0.42 * U * 0.44 * k.fw : 0));
+  }
+  return { svg: s, w: list.length ? xt - X - g.W + w : 0 };
+}
+
+export function rack(scene, { iso, ctx, candidate, th }) {
+  const approved = fs.existsSync(path.join(ROOT, 'components', 'rack.json')) ? component('rack').params : {};
+  const opt = merge(merge(merge(STYLE, candidate?.kind === 'rack' ? candidate.params : approved), th?.components?.rack ?? {}), scene.rackStyle ?? {});
+  opt.fronts = frontStyle(th, candidate);   // style of the drawn fronts ("fronts" component), shared with iso and 2D
+  const pal = merge(merge(PALETTE, opt.palette ?? {}), opt.fronts.own ?? {});
+  const U = opt.uh, k = kit(iso, pal);
+  opt.iso = iso;
+  const racks = scene.racks.map(r => {
+    const rack = { units: 42, ...r }, g = geometry(rack, U);
+    return { rack, g, devs: place(rack, ctx, opt, U, k, iso) };
+  });
+  // glows only on request: "rackStyle": { "glow": ... } = one under all racks, "glow" on a rack = under that rack,
+  // "glow" on an item = behind that device; true / "gold" / { "tone", "opacity", "spread" } as on any node.
+  // Designs without glows ("components": { "glow": { "off": true } }) switch all of them off.
+  const off = th?.components?.glow?.off, tone0 = component('glow').params.tone;
+  const tint = gl => {
+    if (gl.tone === null || (gl.tone === undefined && gl.color != null)) return iso.col(gl.color);
+    const c = iso.tokens.glow?.[gl.tone ?? tone0];
+    if (!c) throw new Error(`unknown glow tone "${gl.tone}" (tokens.glow)`);
+    return iso.col(c);
+  };
+  const all = off ? null : glowOf(opt.glow), glowCol = all && tint(all);
+  const own = r => (off ? null : glowOf(r.glow));
+  if (off) for (const { devs } of racks) for (const d of devs) delete d.glow;
+  if (opt.style === 'iso') {
+    const s = 1 / iso.u, zf = 0.5, gap = opt.gap;
+    let xo = 0, D = 0;
+    racks.forEach(({ rack, g, devs }, i) => {
+      const w = g.W * s, d = w * opt.depth, h = g.H * s, base = i * 1000;
+      D = Math.max(D, d);
+      for (const fx of [0.25, w - 0.75]) for (const fy of [0.3, d - 0.8]) iso.box({ at: [xo + fx, fy, 0], size: [0.5, 0.5, zf], faces: { front: { fill: pal.foot }, side: { fill: pal.wheel }, top: { fill: '#222A33' } }, depth: base - 1 });
+      const side = `<rect x="${f2(0.4 * U)}" y="${f2(g.cap)}" width="${f2(d * iso.u - 0.8 * U)}" height="${f2(g.H - g.cap - g.plinth - 0.3 * U)}" rx="3" fill="none" stroke="${iso.col(pal.frameStroke)}" stroke-width="1"/>`;
+      iso.box({
+        at: [xo, 0, zf], size: [w, d, h], depth: base,
+        faces: { front: { fill: pal.frame, svg: cabinet(rack, g, U, k, opt) + devs.map(dev => itemGlow(dev, g, U, iso, tint)).join('') }, side: { fill: { from: pal.side[0], to: pal.side[1] }, svg: side }, top: { fill: { from: pal.top[0], to: pal.top[1], dir: 'diag' } } },
+        edges: { color: pal.edge, width: 1, opacity: pal.edgeOpacity }, shadow: { opacity: 0.5, blur: 10, spread: 0.25, offset: [0.4, 0.4] },
+      });
+      devs.forEach((dev, j) => {
+        const ty = g.top(dev.u + dev.h - 1), hh = dev.h * U;
+        iso.box({ at: [xo + g.px * s, d, zf + (g.H - ty - hh) * s], size: [g.P * s, opt.protrude, hh * s], depth: base + 1 + j * 0.001,
+          faces: { front: front(dev, g.P, U, k, opt), top: { fill: '#2C343E' }, side: { fill: '#0C0F12' } } });
+      });
+      const rg = own(rack);
+      if (rg) iso.glow({ at: [xo + w / 2, d / 2], footprint: [w, d], spread: rg.spread ?? 1.25, color: tint(rg), opacity: rg.opacity ?? 0.55, blur: rg.blur ?? 30 });
+      xo += w + gap;
+    });
+    if (glowCol) iso.glow({ at: [(xo - gap) / 2, D / 2], footprint: [xo - gap, D], spread: all.spread ?? 1.25, color: glowCol, opacity: all.opacity ?? 0.55, blur: all.blur ?? 30 });
+  } else {
+    // flat: racks left to right, side callouts need room next to each rack
+    let X = 0;
+    const feet = 0.8 * U, H = Math.max(...racks.map(r => r.g.H));
+    // floor glow: soft ellipse under the feet, from cx over rx
+    const floorGlow = (cx, rx, gl, col) => {
+      const id = iso.id('rg'), cy = H + feet * 0.6, op = (gl.opacity ?? 0.6) / 0.6;
+      iso.defs.push(`<radialGradient id="${id}"><stop offset="0" stop-color="${col}" stop-opacity="${f2(0.6 * op)}"/><stop offset="0.55" stop-color="${col}" stop-opacity="${f2(0.3 * op)}"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></radialGradient>`);
+      iso.add('glow', 0, `<g filter="url(#${iso.blur(gl.blur ?? 18)})"><ellipse cx="${f2(cx)}" cy="${f2(cy)}" rx="${f2(rx * (gl.spread ?? 1))}" ry="${f2(1.2 * U)}" fill="url(#${id})"/></g>`);
+      iso.grow([cx, cy + 1.2 * U + 18]);
+    };
+    racks.forEach(({ rack, g, devs }) => {
+      const Y = H - g.H;   // racks stand on one floor line
+      let s = cabinet(rack, g, U, k, opt);
+      for (const dev of devs) s += itemGlow(dev, g, U, iso, tint);
+      for (const dev of devs) s += iso.face([g.px, g.top(dev.u + dev.h - 1)], [1, 0], [0, 1], g.P, dev.h * U, front(dev, g.P, U, k, opt));
+      for (const fx of [0.14, 0.86]) s += k.rect(g.W * fx - 0.35 * U, g.H, 0.7 * U, feet * 0.45, pal.foot, 1) + k.circ(g.W * fx, g.H + feet * 0.62, feet * 0.36, pal.wheel, ` stroke="${iso.col(pal.wheelRing)}" stroke-width="1"`);
+      iso.add('object', 0, `<g transform="translate(${f2(X)} ${f2(Y)})">${s}</g>`);
+      iso.grow([X, Y]); iso.grow([X + g.W, H + feet]);
+      const c = opt.labels === 'side' ? callouts(devs, g, U, k, X, Y) : { svg: '', w: 0 };
+      if (c.svg) { iso.add('overlay', 0, `<g>${c.svg}</g>`); iso.grow([X + g.W + c.w, Y]); }
+      const rg = own(rack);
+      if (rg) floorGlow(X + g.W / 2, g.W / 2 * 0.9, rg, tint(rg));
+      X += g.W + c.w + opt.gap * U;
+    });
+    if (glowCol) floorGlow((X - opt.gap * U) / 2, (X - opt.gap * U) / 2 * 0.9, all, glowCol);
+  }
+  const out = iso.svg({ background: scene.background ?? '$bg', pad: scene.pad ?? 32, scale: scene.scale ?? 1 });
+  return { ...out, audience: ctx.audience, fallbacks: [...ctx.report] };
+}

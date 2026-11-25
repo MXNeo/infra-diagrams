@@ -1,0 +1,6 @@
+{ "nodes": [
+  { "kind": "beam", "path": [[0, 0], [7, 0]], "width": 0.5, "thick": 0.08, "colors": ["$navy", "$cyan"] },
+  { "use": "@candidate", "at": [2, -1.5, 1.2], "n": "1" },
+  { "use": "@candidate", "at": [5, -1.5, 1.2], "n": "2" },
+  { "use": "@candidate", "at": [4, 2.5, 0.9], "n": "3" }
+] }

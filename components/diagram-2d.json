@@ -1,0 +1,51 @@
+{
+  "name": "diagram-2d",
+  "kind": "diagram-2d",
+  "version": 2,
+  "approved": "2026-11-24",
+  "note": "Eigene Anschlusspunkte, kleine Port-Quadrate an der Gerätekante mit Portnamen",
+  "params": {
+    "group": {
+      "style": "card",
+      "fill": "$surface",
+      "radius": 10,
+      "head": 50,
+      "strip": 3,
+      "tint": 0.14,
+      "edge": 0.08,
+      "pad": 14,
+      "gap": 10,
+      "title": 16,
+      "sub": 12,
+      "upper": false
+    },
+    "hub": {
+      "style": "solid",
+      "ring": 2.5,
+      "size": 20
+    },
+    "cloud": {
+      "fill": "#13202B",
+      "fillOpacity": 0.9,
+      "size": 15
+    },
+    "link": {
+      "width": 2.4,
+      "radius": 8,
+      "arrow": [
+        10,
+        9
+      ],
+      "label": 11.5,
+      "spread": true,
+      "laneGap": 9,
+      "port": {
+        "marker": "square",
+        "size": 7,
+        "stroke": "$bg",
+        "label": 9.5,
+        "offset": 4
+      }
+    }
+  }
+}

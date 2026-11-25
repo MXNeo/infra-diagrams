@@ -1,0 +1,54 @@
+{
+  "view": "rack",
+  "cellHeight": 560,
+  "racks": [
+    {
+      "title": "Rack B1 · Backup",
+      "units": 20,
+      "items": [
+        {
+          "u": 20,
+          "use": "patch-24",
+          "label": "Patchfeld",
+          "sub": "24 Ports"
+        },
+        {
+          "u": 19,
+          "use": "switch-1u",
+          "label": "Access-SW",
+          "sub": "48 × 1G · 4 × SFP+"
+        },
+        {
+          "u": 17,
+          "use": "switch-2u",
+          "label": "Core-SW",
+          "sub": "96 × 1G · 8 × SFP+"
+        },
+        {
+          "u": 12,
+          "use": "backup-server",
+          "label": "Backup-Server",
+          "sub": "24 × 3,5\""
+        },
+        {
+          "u": 10,
+          "use": "storage-2u",
+          "label": "Storage",
+          "sub": "12 × 3,5\""
+        },
+        {
+          "u": 5,
+          "use": "tape-library",
+          "label": "Tape-Library",
+          "sub": "LTO, 4 Magazine"
+        },
+        {
+          "u": 1,
+          "use": "ups-2u",
+          "label": "USV",
+          "sub": "3 kVA"
+        }
+      ]
+    }
+  ]
+}

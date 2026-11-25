@@ -1,0 +1,15 @@
+{ "unit": 34,
+  "components": {
+    "firewall": { "faces": { "top": { "brand": { "id": "fortinet" } }, "front": { "brand": { "id": "fortinet" } } } },
+    "server-1u": { "faces": { "top": { "brand": { "id": "dell" } }, "front": { "brand": { "id": "dell" } } } }
+  },
+  "nodes": [
+  { "use": "platform", "id": "p", "at": [0, 0, 0], "size": [16, 9, 0.6], "title": "PERIMETER FIREWALLS" },
+  { "use": "firewall", "id": "fg1", "on": "p", "at": [1.8, 1.5] },
+  { "use": "firewall", "id": "fg2", "on": "p", "at": [9, 1.5] },
+  { "use": "line", "on": "p", "path": [[4.6, 5.7], [4.6, 7], [11.8, 7], [11.8, 5.7]], "width": 2.5 },
+  { "use": "server-1u", "id": "pve", "at": [19, 1, 0] },
+  { "use": "@candidate", "for": "fg1", "title": "FG-01", "sub": "Active", "status": "active" },
+  { "use": "@candidate", "for": "fg2", "title": "FG-02", "sub": "Passive", "status": "passive" },
+  { "use": "@candidate", "for": "pve", "title": "PVE-01", "sub": "10.10.0.11/24" }
+] }

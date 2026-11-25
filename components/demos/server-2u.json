@@ -1,0 +1,19 @@
+{
+ "unit": 50,
+ "nodes": [
+  {
+   "use": "glow",
+   "under": "srv",
+   "tone": "blue"
+  },
+  {
+   "use": "@candidate",
+   "id": "srv",
+   "at": [
+    0,
+    0,
+    0
+   ]
+  }
+ ]
+}

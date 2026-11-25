@@ -1,0 +1,48 @@
+{
+  "name": "vm-cube",
+  "kind": "box",
+  "version": 1,
+  "approved": "2026-10-29",
+  "note": "Verläufe pro Fläche + weicher Bodenschatten",
+  "params": {
+    "size": [
+      2,
+      2,
+      2
+    ],
+    "faces": {
+      "top": {
+        "fill": {
+          "from": "#B8B8B8",
+          "to": "#9C9C9C"
+        }
+      },
+      "front": {
+        "fill": {
+          "from": "#9A9A9A",
+          "to": "#787878"
+        }
+      },
+      "side": {
+        "fill": {
+          "from": "#6E6E6E",
+          "to": "#525252"
+        }
+      }
+    },
+    "edges": {
+      "color": "$edge",
+      "width": 1,
+      "opacity": 0.35
+    },
+    "shadow": {
+      "opacity": 0.22,
+      "blur": 8,
+      "spread": 0.15,
+      "offset": [
+        0.3,
+        0.3
+      ]
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "name": "rack",
+  "kind": "rack",
+  "version": 1,
+  "approved": "2026-11-24",
+  "note": "Flache Front-Ansicht wie ein Rack-Plan, HE-Nummern links, Beschriftung seitlich mit Führungslinien",
+  "params": {
+    "style": "flat",
+    "labels": "side",
+    "numbers": "left",
+    "uh": 26,
+    "fill": "blank",
+    "gap": 2.5
+  }
+}

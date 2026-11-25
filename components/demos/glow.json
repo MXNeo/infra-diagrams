@@ -1,0 +1,12 @@
+{
+  "components": {
+    "firewall": { "faces": { "top": { "brand": { "id": "fortinet" } }, "front": { "brand": { "id": "fortinet" } } } }
+  },
+  "nodes": [
+  { "use": "@candidate", "under": "fw", "tone": "red" },
+  { "use": "@candidate", "under": "pc", "tone": "blue" },
+  { "use": "@candidate", "under": "vm", "tone": "purple" },
+  { "id": "fw", "use": "firewall", "at": [0, 0, 0] },
+  { "id": "pc", "use": "client-windows", "at": [10, -1, 0] },
+  { "id": "vm", "use": "vm-cube", "at": [10, 6, 0] }
+] }

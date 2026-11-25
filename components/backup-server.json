@@ -1,0 +1,37 @@
+{
+  "name": "backup-server",
+  "extends": "server-2u",
+  "version": 1,
+  "approved": "2026-11-25",
+  "note": "Backup-Server 4 HE: 24 × 3,5\", Grundfläche wie server-2u, Höhe folgt dem Herstellerbild",
+  "params": {
+    "size": [
+      9,
+      7,
+      3.2
+    ],
+    "fitFront": true,
+    "faces": {
+      "top": {
+        "brand": {
+          "id": null
+        }
+      },
+      "front": {
+        "fill": "#13171C",
+        "brand": {
+          "id": null,
+          "asset": "front-backup-server",
+          "pad": 0,
+          "fit": "stretch",
+          "fallback": {
+            "panel": null,
+            "device": {
+              "type": "backup-server"
+            }
+          }
+        }
+      }
+    }
+  }
+}

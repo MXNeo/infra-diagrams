@@ -1,0 +1,220 @@
+{
+ "view": "rack",
+ "racks": [
+  {
+   "title": "RZ 1 · Rack A1",
+   "units": 42,
+   "items": [
+    {
+     "u": 42,
+     "use": "patch-24",
+     "label": "Patchfeld LWL",
+     "sub": "zu RZ 2 und Quorum"
+    },
+    {
+     "u": 41,
+     "use": "cable-1u"
+    },
+    {
+     "u": 40,
+     "use": "firewall-1u",
+     "brand": "fortinet",
+     "label": "FW-RZ1",
+     "sub": "Firewall · Frontend / WAN",
+     "status": "active"
+    },
+    {
+     "u": 39,
+     "use": "cable-1u"
+    },
+    {
+     "u": 38,
+     "use": "switch-1u",
+     "label": "Frontend-SW-1A",
+     "sub": "48 × 25G"
+    },
+    {
+     "u": 37,
+     "use": "switch-1u",
+     "label": "Frontend-SW-1B",
+     "sub": "48 × 25G"
+    },
+    {
+     "u": 31,
+     "use": "server-2u",
+     "brand": "dell",
+     "label": "ESX-01",
+     "sub": "vSphere · Dell R760",
+     "status": "active"
+    },
+    {
+     "u": 29,
+     "use": "server-2u",
+     "brand": "dell",
+     "label": "ESX-02",
+     "sub": "vSphere · Dell R760",
+     "status": "active"
+    },
+    {
+     "u": 27,
+     "use": "server-2u",
+     "brand": "dell",
+     "label": "ESX-03",
+     "sub": "vSphere · Dell R760",
+     "status": "active"
+    },
+    {
+     "u": 22,
+     "use": "storage-2u",
+     "label": "Storage-Knoten A",
+     "sub": "synchron gespiegelt",
+     "status": "active"
+    },
+    {
+     "u": 14,
+     "use": "backup-server",
+     "label": "Veeam-Repository",
+     "sub": "NAS-Workload",
+     "status": "active"
+    },
+    {
+     "u": 1,
+     "use": "ups-3u",
+     "label": "USV-RZ1",
+     "sub": "3 HE"
+    }
+   ]
+  },
+  {
+   "title": "RZ 2 · Rack B1",
+   "units": 42,
+   "items": [
+    {
+     "u": 42,
+     "use": "patch-24",
+     "label": "Patchfeld LWL",
+     "sub": "zu RZ 1 und Quorum"
+    },
+    {
+     "u": 41,
+     "use": "cable-1u"
+    },
+    {
+     "u": 40,
+     "use": "firewall-1u",
+     "brand": "fortinet",
+     "label": "FW-RZ2",
+     "sub": "Firewall · Frontend / WAN",
+     "status": "active"
+    },
+    {
+     "u": 39,
+     "use": "cable-1u"
+    },
+    {
+     "u": 38,
+     "use": "switch-1u",
+     "label": "Frontend-SW-2A",
+     "sub": "48 × 25G"
+    },
+    {
+     "u": 37,
+     "use": "switch-1u",
+     "label": "Frontend-SW-2B",
+     "sub": "48 × 25G"
+    },
+    {
+     "u": 31,
+     "use": "server-2u",
+     "brand": "dell",
+     "label": "ESX-04",
+     "sub": "vSphere · Dell R760",
+     "status": "active"
+    },
+    {
+     "u": 29,
+     "use": "server-2u",
+     "brand": "dell",
+     "label": "ESX-05",
+     "sub": "vSphere · Dell R760",
+     "status": "active"
+    },
+    {
+     "u": 27,
+     "use": "server-2u",
+     "brand": "dell",
+     "label": "ESX-06",
+     "sub": "vSphere · Dell R760",
+     "status": "active"
+    },
+    {
+     "u": 22,
+     "use": "storage-2u",
+     "label": "Storage-Knoten B",
+     "sub": "synchron gespiegelt",
+     "status": "active"
+    },
+    {
+     "u": 14,
+     "use": "backup-server",
+     "label": "Veeam-Repository",
+     "sub": "NAS-Workload",
+     "status": "active"
+    },
+    {
+     "u": 7,
+     "use": "tape-library",
+     "label": "Tape-Library",
+     "sub": "Tape-Out wöchentlich",
+     "status": "active"
+    },
+    {
+     "u": 1,
+     "use": "ups-3u",
+     "label": "USV-RZ2",
+     "sub": "3 HE"
+    }
+   ]
+  },
+  {
+   "title": "Quorum-Standort · Wandschrank",
+   "units": 12,
+   "items": [
+    {
+     "u": 12,
+     "use": "patch-24",
+     "label": "Patchfeld",
+     "sub": "WAN-Anbindung"
+    },
+    {
+     "u": 11,
+     "use": "firewall-1u",
+     "brand": "fortinet",
+     "label": "FW-QS",
+     "sub": "Firewall · VPN zu RZ 1 / RZ 2",
+     "status": "active"
+    },
+    {
+     "u": 10,
+     "use": "switch-24",
+     "label": "Access-SW",
+     "sub": "24 × 1G"
+    },
+    {
+     "u": 7,
+     "use": "server-1u",
+     "brand": "dell",
+     "label": "Quorum-Witness",
+     "sub": "Witness für Storage A / B",
+     "status": "active"
+    },
+    {
+     "u": 1,
+     "use": "ups-2u",
+     "label": "USV-QS",
+     "sub": "2 HE"
+    }
+   ]
+  }
+ ]
+}

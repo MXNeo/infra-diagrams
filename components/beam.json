@@ -1,0 +1,27 @@
+{
+  "name": "beam",
+  "kind": "beam",
+  "version": 1,
+  "approved": "2026-10-29",
+  "note": "Flaches Band am Boden, Text liegt auf dem Boden",
+  "params": {
+    "z": 0,
+    "width": 0.5,
+    "thick": 0.08,
+    "colors": [
+      "$accentStrong",
+      "$accent"
+    ],
+    "arrow": {
+      "len": 0.9,
+      "width": 1.2
+    },
+    "label": {
+      "text": "Log",
+      "at": 0.3,
+      "mode": "floor",
+      "size": 0.55,
+      "color": "$text"
+    }
+  }
+}

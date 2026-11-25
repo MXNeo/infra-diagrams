@@ -1,0 +1,14 @@
+{ "audience": "extern",
+  "components": {
+    "firewall": { "faces": { "top": { "brand": { "id": "fortinet" } }, "front": { "brand": { "id": "fortinet" } } } }
+  },
+  "nodes": [
+  { "use": "glow", "under": "fw", "tone": "red" },
+  { "use": "firewall", "id": "fw", "at": [3, 0, 0] },
+  { "use": "client-windows", "at": [0, 6.5, 0] },
+  { "use": "client-mac", "at": [3, 6.5, 0] },
+  { "use": "client", "at": [6, 6.5, 0], "faces": { "front": { "brand": { "id": "veeam", "pad": 0.24 } } } },
+  { "use": "client", "at": [9, 6.5, 0], "faces": { "front": { "brand": { "id": "proxmox", "pad": 0.24 } } } },
+  { "use": "client", "at": [12, 6.5, 0], "faces": { "front": { "brand": { "id": "vmware", "pad": 0.24 } } } },
+  { "use": "client", "at": [15, 6.5, 0], "faces": { "front": { "brand": { "id": "wasabi", "pad": 0.24 } } } }
+] }

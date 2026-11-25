@@ -1,0 +1,21 @@
+{
+  "unit": 34,
+  "components": {
+    "firewall": { "faces": { "top": { "brand": { "id": "fortinet" } }, "front": { "brand": { "id": "fortinet" } } } },
+    "server-2u": { "faces": { "top": { "brand": { "id": "dell" } }, "front": { "brand": { "id": "dell" } } } }
+  },
+  "nodes": [
+    { "use": "zone", "poly": [[-1.5, -1.5], [38.5, -1.5], [38.5, 15.5], [-1.5, 15.5]], "fill": null, "stroke": "#ffffff", "width": 2.5,
+      "label": { "text": "Serverraum", "edge": 1, "at": 0.5, "offset": -0.9, "size": 0.9, "color": "#ffffff", "italic": true } },
+    { "use": "firewall", "id": "fw", "at": [0, 9, 0] },
+    { "use": "server-2u", "id": "pve1", "at": [11, 0, 0], "glow": "gold" },
+    { "use": "server-2u", "at": [11, 0, 1.6] },
+    { "use": "server-2u", "id": "pve3", "at": [11, 0, 3.2] },
+    { "use": "backup-server", "id": "pbs", "at": [27.5, 0, 0] },
+    { "use": "beam", "path": [[5.6, 11.1], [15.5, 11.1], [15.5, 7.4]], "label": { "text": "LAN", "at": 0.35 } },
+    { "use": "beam", "path": [[20.2, 3.5], [27.3, 3.5]], "label": { "text": "Backup", "at": 0.3 } },
+    { "use": "tag", "for": "pve3", "title": "PVE-CLUSTER", "sub": "3 Knoten", "status": "active" },
+    { "use": "tag", "for": "pbs", "title": "PBS-01", "sub": "Backup", "status": "active" },
+    { "use": "tag", "for": "fw", "title": "FW-01", "status": "active" }
+  ]
+}

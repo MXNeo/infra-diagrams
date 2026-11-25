@@ -1,0 +1,62 @@
+{
+  "name": "platform",
+  "kind": "box",
+  "version": 1,
+  "approved": "2026-11-24",
+  "note": "Graphit-Stufe, etwas höher, Titel vorne an der Kante",
+  "params": {
+    "layer": "floor",
+    "size": [
+      16,
+      9,
+      0.6
+    ],
+    "faces": {
+      "top": {
+        "fill": {
+          "from": "#2C323B",
+          "to": "#20252C",
+          "dir": "diag"
+        }
+      },
+      "front": {
+        "fill": {
+          "from": "#1B1F25",
+          "to": "#15181D"
+        },
+        "text": {
+          "value": "PERIMETER",
+          "x": 0.025,
+          "y": 0.5,
+          "anchor": "start",
+          "size": 0.42,
+          "spacing": 0.08,
+          "color": "$textMuted"
+        }
+      },
+      "side": {
+        "fill": {
+          "from": "#121519",
+          "to": "#0D0F12"
+        }
+      }
+    },
+    "edges": {
+      "color": "$edge",
+      "width": 1.2,
+      "opacity": 0.3,
+      "outline": true
+    },
+    "shadow": {
+      "opacity": 0.4,
+      "blur": 10,
+      "spread": 0.25,
+      "offset": [
+        0.35,
+        0.35
+      ]
+    },
+    "title": "PERIMETER",
+    "titleFace": "front"
+  }
+}

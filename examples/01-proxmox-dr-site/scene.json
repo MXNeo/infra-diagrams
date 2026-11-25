@@ -1,0 +1,1389 @@
+{
+ "legend": {
+  "items": [
+   {
+    "swatch": "line",
+    "color": "#ffffff",
+    "text": "Netzwerk (LAN)"
+   },
+   {
+    "swatch": "line",
+    "color": "#F04A4A",
+    "text": "Air Gap · nur zur Replikation offen"
+   }
+  ]
+ },
+ "components": {
+  "server-1u": {
+   "faces": {
+    "top": {
+     "brand": {
+      "id": "dell"
+     }
+    },
+    "front": {
+     "brand": {
+      "id": "dell"
+     }
+    }
+   }
+  },
+  "firewall": {
+   "faces": {
+    "top": {
+     "brand": {
+      "id": "fortinet"
+     }
+    },
+    "front": {
+     "brand": {
+      "id": "fortinet"
+     }
+    }
+   }
+  }
+ },
+ "nodes": [
+  {
+   "use": "glow",
+   "under": "pve",
+   "tone": "orange"
+  },
+  {
+   "use": "zone",
+   "poly": [
+    [
+     0,
+     0
+    ],
+    [
+     31,
+     0
+    ],
+    [
+     31,
+     24
+    ],
+    [
+     0,
+     24
+    ]
+   ],
+   "fill": null,
+   "stroke": "#ffffff",
+   "width": 3,
+   "dash": [
+    16,
+    10
+   ],
+   "label": [
+    {
+     "text": "Hauptstandort",
+     "edge": 3,
+     "at": 0.08,
+     "offset": 0.9,
+     "size": 1.2,
+     "color": "#ffffff",
+     "opacity": 0.9,
+     "italic": true
+    }
+   ]
+  },
+  {
+   "use": "zone",
+   "poly": [
+    [
+     17,
+     -19
+    ],
+    [
+     29,
+     -19
+    ],
+    [
+     29,
+     -9
+    ],
+    [
+     17,
+     -9
+    ]
+   ],
+   "fill": null,
+   "stroke": "#ffffff",
+   "width": 3,
+   "dash": [
+    16,
+    10
+   ],
+   "label": [
+    {
+     "text": "Dienstleister-Rechenzentrum",
+     "edge": 0,
+     "at": 0.5,
+     "offset": -1,
+     "size": 0.8,
+     "color": "#ffffff",
+     "opacity": 0.9,
+     "italic": true
+    },
+    {
+     "text": "Offsite-Backup · SIEM as a Service",
+     "edge": 0,
+     "at": 0.5,
+     "offset": -2.17,
+     "size": 0.55,
+     "color": "#9FB3CC"
+    }
+   ]
+  },
+  {
+   "use": "zone",
+   "poly": [
+    [
+     7,
+     -22
+    ],
+    [
+     16.5,
+     -22
+    ],
+    [
+     16.5,
+     -14.5
+    ],
+    [
+     7,
+     -14.5
+    ]
+   ],
+   "fill": null,
+   "stroke": "#ffffff",
+   "width": 3,
+   "dash": [
+    16,
+    10
+   ],
+   "label": [
+    {
+     "text": "Wasabi Cloud",
+     "edge": 2,
+     "at": 0.8,
+     "offset": -1,
+     "size": 0.8,
+     "color": "#ffffff",
+     "opacity": 0.9,
+     "italic": true
+    }
+   ]
+  },
+  {
+   "use": "zone",
+   "poly": [
+    [
+     40,
+     0
+    ],
+    [
+     62,
+     0
+    ],
+    [
+     62,
+     20
+    ],
+    [
+     40,
+     20
+    ]
+   ],
+   "fill": null,
+   "stroke": "#ffffff",
+   "width": 3,
+   "dash": [
+    16,
+    10
+   ],
+   "label": [
+    {
+     "text": "DR-Site",
+     "edge": 1,
+     "at": 0.5,
+     "offset": -1.2,
+     "size": 1.2,
+     "color": "#ffffff",
+     "opacity": 0.9,
+     "italic": true
+    },
+    {
+     "text": "Gleiche Infrastruktur · air-gapped · kein Personal vor Ort",
+     "edge": 1,
+     "at": 0.5,
+     "offset": -2.37,
+     "size": 0.55,
+     "color": "#9FB3CC"
+    }
+   ]
+  },
+  {
+   "use": "server-1u",
+   "at": [
+    3,
+    3,
+    0
+   ],
+   "id": "pve"
+  },
+  {
+   "use": "server-1u",
+   "at": [
+    3,
+    3,
+    0.8
+   ]
+  },
+  {
+   "use": "server-1u",
+   "at": [
+    3,
+    3,
+    1.6
+   ],
+   "id": "pve-top",
+   "faces": {
+    "top": {
+     "brand": {
+      "id": "proxmox",
+      "text": {
+       "size": 1.3
+      }
+     }
+    }
+   }
+  },
+  {
+   "kind": "text",
+   "at": [
+    7.5,
+    11.2,
+    0
+   ],
+   "dir": [
+    1,
+    0
+   ],
+   "value": "3-Node Proxmox-Cluster · HCI mit Ceph",
+   "size": 0.75,
+   "color": "#ffffff",
+   "opacity": 0.85
+  },
+  {
+   "use": "platform",
+   "id": "backup",
+   "at": [
+    16,
+    3,
+    0
+   ],
+   "size": [
+    14.8,
+    6,
+    0.6
+   ],
+   "title": "BACKUP"
+  },
+  {
+   "kind": "box",
+   "at": [
+    17,
+    4,
+    0
+   ],
+   "size": [
+    5,
+    4,
+    1.6
+   ],
+   "faces": {
+    "top": {
+     "fill": {
+      "from": "#4A515B",
+      "to": "#3A4049"
+     },
+     "text": {
+      "value": "Backup-Disk",
+      "size": 0.7,
+      "fit": 0.8,
+      "color": "#ffffff",
+      "opacity": 0.85
+     }
+    },
+    "front": {
+     "fill": {
+      "from": "#333942",
+      "to": "#262B32"
+     },
+     "panel": {
+      "bays": {
+       "rows": 2,
+       "cols": 6,
+       "x": 0.06,
+       "w": 0.88,
+       "y": 0.15,
+       "h": 0.7,
+       "color": "#15181C",
+       "led": "#3CC98A"
+      }
+     }
+    },
+    "side": {
+     "fill": {
+      "from": "#20242A",
+      "to": "#16191E"
+     }
+    }
+   },
+   "edges": {
+    "color": "$cyan",
+    "width": 1.4,
+    "opacity": 0.7
+   },
+   "shadow": {
+    "opacity": 0.25,
+    "blur": 9,
+    "spread": 0.2,
+    "offset": [
+     0.35,
+     0.35
+    ]
+   },
+   "on": "backup"
+  },
+  {
+   "kind": "box",
+   "at": [
+    26,
+    4,
+    0
+   ],
+   "size": [
+    4,
+    4,
+    2.8
+   ],
+   "faces": {
+    "top": {
+     "fill": {
+      "from": "#4A515B",
+      "to": "#3A4049"
+     },
+     "text": {
+      "value": "Tape",
+      "size": 0.7,
+      "fit": 0.8,
+      "color": "#ffffff",
+      "opacity": 0.85
+     }
+    },
+    "front": {
+     "fill": {
+      "from": "#333942",
+      "to": "#262B32"
+     },
+     "panel": {
+      "bays": {
+       "rows": 4,
+       "cols": 2,
+       "x": 0.08,
+       "w": 0.4,
+       "y": 0.1,
+       "h": 0.8,
+       "color": "#15181C",
+       "led": "$cyan"
+      }
+     }
+    },
+    "side": {
+     "fill": {
+      "from": "#20242A",
+      "to": "#16191E"
+     }
+    }
+   },
+   "edges": {
+    "color": "$cyan",
+    "width": 1.4,
+    "opacity": 0.7
+   },
+   "shadow": {
+    "opacity": 0.25,
+    "blur": 9,
+    "spread": 0.2,
+    "offset": [
+     0.35,
+     0.35
+    ]
+   },
+   "on": "backup"
+  },
+  {
+   "kind": "box",
+   "at": [
+    18.5,
+    -15,
+    0
+   ],
+   "size": [
+    4,
+    4,
+    2.4
+   ],
+   "faces": {
+    "top": {
+     "fill": {
+      "from": "#4A515B",
+      "to": "#3A4049"
+     },
+     "text": {
+      "value": "Offsite",
+      "size": 0.7,
+      "fit": 0.8,
+      "color": "#ffffff",
+      "opacity": 0.85
+     }
+    },
+    "front": {
+     "fill": {
+      "from": "#333942",
+      "to": "#262B32"
+     },
+     "panel": {
+      "bays": {
+       "rows": 3,
+       "cols": 4,
+       "x": 0.08,
+       "w": 0.84,
+       "y": 0.12,
+       "h": 0.76,
+       "color": "#15181C",
+       "led": "#3CC98A"
+      }
+     }
+    },
+    "side": {
+     "fill": {
+      "from": "#20242A",
+      "to": "#16191E"
+     }
+    }
+   },
+   "edges": {
+    "color": "$cyan",
+    "width": 1.4,
+    "opacity": 0.7
+   },
+   "shadow": {
+    "opacity": 0.25,
+    "blur": 9,
+    "spread": 0.2,
+    "offset": [
+     0.35,
+     0.35
+    ]
+   }
+  },
+  {
+   "kind": "box",
+   "at": [
+    11,
+    -20.5,
+    0
+   ],
+   "size": [
+    4,
+    4,
+    2.4
+   ],
+   "faces": {
+    "top": {
+     "fill": {
+      "from": "#4A515B",
+      "to": "#3A4049"
+     },
+     "brand": {
+      "id": "wasabi",
+      "text": {
+       "size": 0.7,
+       "fit": 0.8
+      }
+     }
+    },
+    "front": {
+     "fill": {
+      "from": "#333942",
+      "to": "#262B32"
+     },
+     "text": {
+      "value": "S3",
+      "size": 0.9,
+      "color": "$cyan",
+      "opacity": 0.9
+     }
+    },
+    "side": {
+     "fill": {
+      "from": "#20242A",
+      "to": "#16191E"
+     }
+    }
+   },
+   "edges": {
+    "color": "$cyan",
+    "width": 1.4,
+    "opacity": 0.7
+   },
+   "shadow": {
+    "opacity": 0.25,
+    "blur": 9,
+    "spread": 0.2,
+    "offset": [
+     0.35,
+     0.35
+    ]
+   }
+  },
+  {
+   "use": "beam",
+   "path": [
+    [
+     12,
+     7,
+     0
+    ],
+    [
+     14.8,
+     7,
+     0
+    ],
+    [
+     16.3,
+     7,
+     0.6
+    ],
+    [
+     17,
+     7,
+     0.6
+    ]
+   ],
+   "z": 0.05,
+   "label": []
+  },
+  {
+   "use": "badge",
+   "at": [
+    14,
+    7,
+    1.4
+   ],
+   "n": "1",
+   "legend": "Backup to Disk"
+  },
+  {
+   "use": "beam",
+   "path": [
+    [
+     22,
+     6
+    ],
+    [
+     26,
+     6
+    ]
+   ],
+   "z": 0.05,
+   "label": [],
+   "on": "backup"
+  },
+  {
+   "use": "badge",
+   "at": [
+    22.9,
+    6,
+    2
+   ],
+   "n": "2",
+   "legend": "Backup to Tape"
+  },
+  {
+   "use": "beam",
+   "path": [
+    [
+     20.5,
+     4,
+     0.6
+    ],
+    [
+     20.5,
+     3.3,
+     0.6
+    ],
+    [
+     20.5,
+     1.8,
+     0
+    ],
+    [
+     20.5,
+     -11,
+     0
+    ]
+   ],
+   "z": 0.05,
+   "label": {
+    "text": "Offsite",
+    "at": 0.65
+   },
+   "legend": false
+  },
+  {
+   "use": "badge",
+   "at": [
+    20.5,
+    -3,
+    1.4
+   ],
+   "n": "3",
+   "legend": "Offsite-Backup zum Dienstleister"
+  },
+  {
+   "use": "beam",
+   "path": [
+    [
+     17,
+     4.5,
+     0.6
+    ],
+    [
+     16.3,
+     4.5,
+     0.6
+    ],
+    [
+     15,
+     4.5,
+     0
+    ],
+    [
+     14,
+     4.5,
+     0
+    ],
+    [
+     14,
+     -16.5,
+     0
+    ]
+   ],
+   "z": 0.05,
+   "label": {
+    "text": "S3",
+    "at": 0.75
+   },
+   "legend": false
+  },
+  {
+   "use": "badge",
+   "at": [
+    14,
+    -4,
+    1.4
+   ],
+   "n": "4",
+   "legend": "S3-Backup zu Wasabi"
+  },
+  {
+   "use": "firewall",
+   "id": "fw",
+   "at": [
+    19,
+    13,
+    0
+   ]
+  },
+  {
+   "use": "tag",
+   "for": "fw",
+   "title": "FG-01",
+   "sub": "Gateway · Mikrosegmentierung",
+   "status": "active",
+   "size": 0.55
+  },
+  {
+   "use": "line",
+   "path": [
+    [
+     12,
+     9.6
+    ],
+    [
+     21,
+     9.6
+    ],
+    [
+     21,
+     13
+    ]
+   ],
+   "width": 2.5
+  },
+  {
+   "use": "cloud",
+   "at": [
+    23.5,
+    29.5
+   ],
+   "title": "INTERNET"
+  },
+  {
+   "use": "beam",
+   "path": [
+    [
+     23.5,
+     17.2
+    ],
+    [
+     23.5,
+     28.4
+    ]
+   ],
+   "z": 0.05,
+   "label": []
+  },
+  {
+   "use": "zone",
+   "poly": [
+    [
+     2,
+     15
+    ],
+    [
+     6.2,
+     15
+    ],
+    [
+     6.2,
+     19.2
+    ],
+    [
+     2,
+     19.2
+    ]
+   ],
+   "fill": null,
+   "stroke": "$cyan",
+   "width": 2,
+   "dash": [
+    6,
+    6
+   ],
+   "opacity": 0.8,
+   "label": {
+    "text": "Segment 1",
+    "edge": 2,
+    "at": 0.5,
+    "offset": -0.6,
+    "size": 0.45,
+    "color": "$cyan"
+   }
+  },
+  {
+   "use": "client-windows",
+   "at": [
+    3,
+    16,
+    0
+   ],
+   "faces": {
+    "top": {
+     "text": {
+      "value": "EDR",
+      "size": 0.5,
+      "color": "$cyan",
+      "opacity": 0.9
+     }
+    }
+   }
+  },
+  {
+   "use": "zone",
+   "poly": [
+    [
+     8,
+     15
+    ],
+    [
+     12.2,
+     15
+    ],
+    [
+     12.2,
+     19.2
+    ],
+    [
+     8,
+     19.2
+    ]
+   ],
+   "fill": null,
+   "stroke": "$cyan",
+   "width": 2,
+   "dash": [
+    6,
+    6
+   ],
+   "opacity": 0.8,
+   "label": {
+    "text": "Segment 2",
+    "edge": 2,
+    "at": 0.5,
+    "offset": -0.6,
+    "size": 0.45,
+    "color": "$cyan"
+   }
+  },
+  {
+   "use": "client-linux",
+   "at": [
+    9,
+    16,
+    0
+   ],
+   "faces": {
+    "top": {
+     "text": {
+      "value": "EDR",
+      "size": 0.5,
+      "color": "$cyan",
+      "opacity": 0.9
+     }
+    }
+   }
+  },
+  {
+   "use": "zone",
+   "poly": [
+    [
+     14,
+     15
+    ],
+    [
+     18.2,
+     15
+    ],
+    [
+     18.2,
+     19.2
+    ],
+    [
+     14,
+     19.2
+    ]
+   ],
+   "fill": null,
+   "stroke": "$cyan",
+   "width": 2,
+   "dash": [
+    6,
+    6
+   ],
+   "opacity": 0.8,
+   "label": {
+    "text": "Segment 3",
+    "edge": 2,
+    "at": 0.5,
+    "offset": -0.6,
+    "size": 0.45,
+    "color": "$cyan"
+   }
+  },
+  {
+   "use": "client-mac",
+   "at": [
+    15,
+    16,
+    0
+   ],
+   "faces": {
+    "top": {
+     "text": {
+      "value": "EDR",
+      "size": 0.5,
+      "color": "$cyan",
+      "opacity": 0.9
+     }
+    }
+   }
+  },
+  {
+   "use": "line",
+   "path": [
+    [
+     4.1,
+     18.2
+    ],
+    [
+     4.1,
+     21.2
+    ]
+   ],
+   "width": 2.5
+  },
+  {
+   "use": "line",
+   "path": [
+    [
+     10.1,
+     18.2
+    ],
+    [
+     10.1,
+     21.2
+    ]
+   ],
+   "width": 2.5
+  },
+  {
+   "use": "line",
+   "path": [
+    [
+     16.1,
+     18.2
+    ],
+    [
+     16.1,
+     21.2
+    ]
+   ],
+   "width": 2.5
+  },
+  {
+   "use": "line",
+   "path": [
+    [
+     4.1,
+     21.2
+    ],
+    [
+     19.6,
+     21.2
+    ],
+    [
+     19.6,
+     17.2
+    ]
+   ],
+   "width": 2.5
+  },
+  {
+   "kind": "box",
+   "at": [
+    23.5,
+    -15,
+    0
+   ],
+   "size": [
+    3,
+    3,
+    3
+   ],
+   "faces": {
+    "top": {
+     "fill": {
+      "from": "#5A4C7A",
+      "to": "#3A4049"
+     },
+     "text": {
+      "value": "SIEM",
+      "size": 0.7,
+      "fit": 0.8,
+      "color": "#ffffff",
+      "opacity": 0.85
+     }
+    },
+    "front": {
+     "fill": {
+      "from": "#333942",
+      "to": "#262B32"
+     },
+     "panel": {
+      "bays": {
+       "rows": 3,
+       "cols": 1,
+       "x": 0.2,
+       "w": 0.6,
+       "y": 0.15,
+       "h": 0.7,
+       "color": "#15181C",
+       "led": "#8E6CF0"
+      }
+     }
+    },
+    "side": {
+     "fill": {
+      "from": "#20242A",
+      "to": "#16191E"
+     }
+    }
+   },
+   "edges": {
+    "color": "$cyan",
+    "width": 1.4,
+    "opacity": 0.7
+   },
+   "shadow": {
+    "opacity": 0.25,
+    "blur": 9,
+    "spread": 0.2,
+    "offset": [
+     0.35,
+     0.35
+    ]
+   }
+  },
+  {
+   "use": "beam",
+   "path": [
+    [
+     24,
+     13
+    ],
+    [
+     24,
+     12.2
+    ],
+    [
+     32.5,
+     12.2
+    ],
+    [
+     32.5,
+     -13.5
+    ],
+    [
+     26.6,
+     -13.5
+    ]
+   ],
+   "z": 0.05,
+   "label": {
+    "text": "Log · EDR + Firewall",
+    "at": 0.5
+   },
+   "colors": [
+    "$navy",
+    "#8E6CF0"
+   ],
+   "legend": "Logs zum SIEM (EDR + Firewall)"
+  },
+  {
+   "use": "tag",
+   "for": "pve-top",
+   "title": "PVE-01 … 03",
+   "sub": "Proxmox VE · Ceph",
+   "status": "active",
+   "size": 0.55
+  },
+  {
+   "use": "firewall",
+   "id": "fw-dr",
+   "at": [
+    42,
+    13,
+    0
+   ]
+  },
+  {
+   "use": "tag",
+   "for": "fw-dr",
+   "title": "FG-DR",
+   "sub": "VPN-Endpunkt · Standby",
+   "status": "passive",
+   "size": 0.55
+  },
+  {
+   "use": "line",
+   "path": [
+    [
+     46.5,
+     13
+    ],
+    [
+     46.5,
+     9
+    ]
+   ],
+   "width": 2.5
+  },
+  {
+   "use": "server-1u",
+   "at": [
+    45,
+    2,
+    0
+   ],
+   "id": "dr"
+  },
+  {
+   "use": "server-1u",
+   "at": [
+    45,
+    2,
+    0.8
+   ]
+  },
+  {
+   "use": "server-1u",
+   "at": [
+    45,
+    2,
+    1.6
+   ],
+   "id": "dr-top",
+   "faces": {
+    "top": {
+     "brand": {
+      "id": "proxmox",
+      "text": {
+       "size": 1.3
+      }
+     }
+    }
+   }
+  },
+  {
+   "kind": "text",
+   "at": [
+    56,
+    10.2,
+    0
+   ],
+   "dir": [
+    1,
+    0
+   ],
+   "value": "Wiederanlauf bei Bedarf",
+   "size": 0.75,
+   "color": "#ffffff",
+   "opacity": 0.85
+  },
+  {
+   "kind": "box",
+   "at": [
+    56,
+    3,
+    0
+   ],
+   "size": [
+    4,
+    4,
+    1.6
+   ],
+   "faces": {
+    "top": {
+     "fill": {
+      "from": "#4A515B",
+      "to": "#3A4049"
+     },
+     "text": {
+      "value": "Backup-Disk",
+      "size": 0.7,
+      "fit": 0.8,
+      "color": "#ffffff",
+      "opacity": 0.85
+     }
+    },
+    "front": {
+     "fill": {
+      "from": "#333942",
+      "to": "#262B32"
+     },
+     "panel": {
+      "bays": {
+       "rows": 2,
+       "cols": 6,
+       "x": 0.06,
+       "w": 0.88,
+       "y": 0.15,
+       "h": 0.7,
+       "color": "#15181C",
+       "led": "#3CC98A"
+      }
+     }
+    },
+    "side": {
+     "fill": {
+      "from": "#20242A",
+      "to": "#16191E"
+     }
+    }
+   },
+   "edges": {
+    "color": "$cyan",
+    "width": 1.4,
+    "opacity": 0.7
+   },
+   "shadow": {
+    "opacity": 0.25,
+    "blur": 9,
+    "spread": 0.2,
+    "offset": [
+     0.35,
+     0.35
+    ]
+   }
+  },
+  {
+   "use": "tag",
+   "for": "dr-top",
+   "title": "PVE-DR",
+   "sub": "Standby",
+   "status": "passive",
+   "size": 0.55
+  },
+  {
+   "use": "line",
+   "path": [
+    [
+     19.8,
+     9.1
+    ],
+    [
+     19.8,
+     13
+    ]
+   ],
+   "width": 2.5
+  },
+  {
+   "use": "line",
+   "path": [
+    [
+     54,
+     5
+    ],
+    [
+     56,
+     5
+    ]
+   ],
+   "width": 2.5
+  },
+  {
+   "use": "beam",
+   "path": [
+    [
+     24.6,
+     14.4
+    ],
+    [
+     42,
+     14.4
+    ]
+   ],
+   "z": 0.05,
+   "label": {
+    "text": "Replikation",
+    "at": 0.09
+   },
+   "colors": [
+    "$navy",
+    "#8E6CF0"
+   ],
+   "legend": "Asynchrone Replikation"
+  },
+  {
+   "use": "beam",
+   "path": [
+    [
+     24.6,
+     15.6
+    ],
+    [
+     42,
+     15.6
+    ]
+   ],
+   "z": 0.05,
+   "label": {
+    "text": "Backup-Sync",
+    "at": 0.09
+   },
+   "legend": "Backup-Sync zur DR-Site"
+  },
+  {
+   "use": "tunnel",
+   "from": [
+    28.8,
+    15
+   ],
+   "to": [
+    39,
+    15
+   ],
+   "r": 1,
+   "label": {
+    "text": "Site-to-Site VPN",
+    "at": 0.35,
+    "size": 0.6
+   }
+  },
+  {
+   "use": "line",
+   "stroke": "#F04A4A",
+   "width": 4,
+   "path": [
+    [
+     34.4,
+     13
+    ],
+    [
+     34.4,
+     17
+    ]
+   ]
+  },
+  {
+   "use": "line",
+   "stroke": "#F04A4A",
+   "width": 4,
+   "path": [
+    [
+     36.6,
+     13
+    ],
+    [
+     36.6,
+     17
+    ]
+   ]
+  },
+  {
+   "kind": "text",
+   "at": [
+    35.5,
+    18.8,
+    0
+   ],
+   "dir": [
+    0,
+    -1
+   ],
+   "value": "AIR GAP",
+   "size": 0.9,
+   "color": "#F04A4A",
+   "opacity": 1,
+   "spacing": 0.08
+  }
+ ]
+}

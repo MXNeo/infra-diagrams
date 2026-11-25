@@ -1,0 +1,93 @@
+{
+ "unit": 34,
+ "components": {
+  "firewall": {
+   "faces": {
+    "top": {
+     "brand": {
+      "id": "fortinet"
+     }
+    },
+    "front": {
+     "brand": {
+      "id": "fortinet"
+     }
+    }
+   }
+  }
+ },
+ "nodes": [
+  {
+   "use": "@candidate",
+   "id": "p",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "title": "PERIMETER FIREWALLS"
+  },
+  {
+   "use": "firewall",
+   "id": "fw1",
+   "on": "p",
+   "at": [
+    1.8,
+    1.5
+   ]
+  },
+  {
+   "use": "firewall",
+   "on": "p",
+   "at": [
+    9,
+    1.5
+   ]
+  },
+  {
+   "use": "line",
+   "on": "p",
+   "path": [
+    [
+     4.6,
+     5.7
+    ],
+    [
+     4.6,
+     7
+    ],
+    [
+     11.8,
+     7
+    ],
+    [
+     11.8,
+     5.7
+    ]
+   ],
+   "width": 2.5
+  },
+  {
+   "use": "client",
+   "at": [
+    18.5,
+    2.5,
+    0
+   ]
+  },
+  {
+   "use": "line",
+   "path": [
+    [
+     18.5,
+     3.6
+    ],
+    [
+     16,
+     3.6
+    ]
+   ],
+   "width": 2.5
+  }
+ ]
+}

@@ -1,0 +1,1 @@
+{ "nodes": [ { "use": "glow", "at": [1, 1] }, { "use": "@candidate", "at": [0, 0, 0] } ] }

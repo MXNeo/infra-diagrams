@@ -1,0 +1,25 @@
+{
+  "name": "zone",
+  "kind": "zone",
+  "version": 1,
+  "approved": "2026-10-29",
+  "note": "Graublaue Strichlinie + zarte Fläche, auch auf Weiß sichtbar",
+  "params": {
+    "stroke": "$accentMuted",
+    "width": 2.5,
+    "dash": [
+      10,
+      8
+    ],
+    "fill": "$accentPale",
+    "fillOpacity": 0.6,
+    "label": {
+      "text": "Customer Site",
+      "edge": 0,
+      "at": 0.28,
+      "offset": 0.7,
+      "size": 0.9,
+      "color": "$accentDim"
+    }
+  }
+}

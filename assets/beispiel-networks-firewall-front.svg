@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 673 91" width="673" height="91">
+<rect x="0.5" y="0.5" width="672" height="90" rx="6" fill="#2B3440" stroke="#111827"/>
+<rect x="6" y="6" width="661" height="79" rx="4" fill="#323C49"/>
+<rect x="20" y="20" width="51" height="51" rx="11.22" fill="#14B8A6"/>
+<polyline points="32.24,55.7 45.5,43.46 58.76,33.26" fill="none" stroke="#FFFFFF" stroke-width="4.08" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="32.24" cy="55.7" r="4.59" fill="#FFFFFF"/>
+<circle cx="45.5" cy="43.46" r="5.35" fill="#FFFFFF"/>
+<circle cx="58.76" cy="33.26" r="6.12" fill="#FFFFFF"/>
+<text x="84" y="44" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#E5E7EB">Beispiel</text>
+<text x="85" y="63" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" letter-spacing="3" fill="#14B8A6">NETWORKS</text>
+<circle cx="210" cy="46" r="5" fill="#3CC98A"/>
+<circle cx="232" cy="46" r="5" fill="#3CC98A"/>
+<circle cx="254" cy="46" r="5" fill="#3CC98A"/>
+<circle cx="276" cy="46" r="5" fill="#F2C94C"/>
+<rect x="330" y="26" width="44" height="38" rx="2" fill="#0B0F14" stroke="#4B5563" stroke-width="1.5"/>
+<rect x="343.2" y="53.36" width="17.6" height="7.6" fill="#1F2933"/>
+<rect x="333" y="29" width="5" height="4" fill="#3CC98A"/>
+<rect x="382" y="26" width="44" height="38" rx="2" fill="#0B0F14" stroke="#4B5563" stroke-width="1.5"/>
+<rect x="395.2" y="53.36" width="17.6" height="7.6" fill="#1F2933"/>
+<rect x="385" y="29" width="5" height="4" fill="#3CC98A"/>
+<rect x="434" y="26" width="44" height="38" rx="2" fill="#0B0F14" stroke="#4B5563" stroke-width="1.5"/>
+<rect x="447.2" y="53.36" width="17.6" height="7.6" fill="#1F2933"/>
+<rect x="437" y="29" width="5" height="4" fill="#3CC98A"/>
+<rect x="486" y="26" width="44" height="38" rx="2" fill="#0B0F14" stroke="#4B5563" stroke-width="1.5"/>
+<rect x="499.2" y="53.36" width="17.6" height="7.6" fill="#1F2933"/>
+<rect x="489" y="29" width="5" height="4" fill="#374151"/>
+<rect x="560" y="26" width="44" height="38" rx="2" fill="#0B0F14" stroke="#4B5563" stroke-width="1.5"/>
+<rect x="573.2" y="53.36" width="17.6" height="7.6" fill="#1F2933"/>
+<rect x="563" y="29" width="5" height="4" fill="#3CC98A"/>
+<rect x="624" y="30" width="30" height="30" rx="3" fill="#1F2933" stroke="#4B5563" stroke-width="1.5"/>
+<text x="639" y="74" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="8" text-anchor="middle" fill="#9CA3AF">CONSOLE</text>
+</svg>

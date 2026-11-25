@@ -1,0 +1,870 @@
+{
+ "links": {
+  "quorum": {
+   "color": "#F2C94C",
+   "dash": [
+    12,
+    7
+   ],
+   "legend": "Quorum (Witness)"
+  },
+  "copy": {
+   "color": "#C77DFF",
+   "dash": [
+    10,
+    6
+   ],
+   "legend": "Backup-Kopie (Veeam Backup Copy)"
+  },
+  "tape": {
+   "color": "#F06BA8",
+   "dash": [
+    4,
+    4
+   ],
+   "legend": "Tape-Out"
+  }
+ },
+ "legend": {
+  "font": 24,
+  "position": "bottom-left"
+ },
+ "components": {
+  "server-2u": {
+   "faces": {
+    "top": {
+     "brand": {
+      "id": "dell"
+     }
+    },
+    "front": {
+     "brand": {
+      "id": "dell"
+     }
+    }
+   }
+  },
+  "firewall": {
+   "faces": {
+    "top": {
+     "brand": {
+      "id": "fortinet"
+     }
+    },
+    "front": {
+     "brand": {
+      "id": "fortinet"
+     }
+    }
+   }
+  },
+  "server-1u": {
+   "faces": {
+    "top": {
+     "brand": {
+      "id": "dell"
+     }
+    },
+    "front": {
+     "brand": {
+      "id": "dell"
+     }
+    }
+   }
+  }
+ },
+ "nodes": [
+  {
+   "use": "glow",
+   "under": "wit",
+   "tone": "cyan"
+  },
+  {
+   "use": "zone",
+   "poly": [
+    [
+     0,
+     24
+    ],
+    [
+     28,
+     24
+    ],
+    [
+     28,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "fill": null,
+   "stroke": "#ffffff",
+   "width": 3,
+   "dash": [
+    16,
+    10
+   ],
+   "label": [
+    {
+     "text": "RZ 1",
+     "edge": 0,
+     "at": 0.5,
+     "offset": 1.2,
+     "size": 1.2,
+     "color": "#ffffff",
+     "opacity": 0.9,
+     "italic": true
+    },
+    {
+     "text": "Rechenzentrum 1 · aktiv",
+     "edge": 0,
+     "at": 0.5,
+     "offset": 2.4,
+     "size": 0.55,
+     "color": "#9FB3CC"
+    }
+   ]
+  },
+  {
+   "use": "zone",
+   "poly": [
+    [
+     40,
+     -24
+    ],
+    [
+     78,
+     -24
+    ],
+    [
+     78,
+     2
+    ],
+    [
+     40,
+     2
+    ]
+   ],
+   "fill": null,
+   "stroke": "#ffffff",
+   "width": 3,
+   "dash": [
+    16,
+    10
+   ],
+   "label": [
+    {
+     "text": "RZ 2",
+     "edge": 1,
+     "at": 0.5,
+     "offset": -1.2,
+     "size": 1.2,
+     "color": "#ffffff",
+     "opacity": 0.9,
+     "italic": true
+    },
+    {
+     "text": "Rechenzentrum 2 · aktiv · mit Tape",
+     "edge": 1,
+     "at": 0.5,
+     "offset": -2.4,
+     "size": 0.55,
+     "color": "#9FB3CC"
+    }
+   ]
+  },
+  {
+   "use": "zone",
+   "poly": [
+    [
+     16,
+     -16
+    ],
+    [
+     32,
+     -16
+    ],
+    [
+     32,
+     -2.5
+    ],
+    [
+     16,
+     -2.5
+    ]
+   ],
+   "fill": null,
+   "stroke": "#ffffff",
+   "width": 3,
+   "dash": [
+    16,
+    10
+   ],
+   "label": [
+    {
+     "text": "Quorum-Standort",
+     "edge": 0,
+     "at": 0.5,
+     "offset": -1,
+     "size": 0.9,
+     "color": "#ffffff",
+     "opacity": 0.9,
+     "italic": true
+    },
+    {
+     "text": "dritter Standort · nur Witness",
+     "edge": 0,
+     "at": 0.5,
+     "offset": -2.2,
+     "size": 0.55,
+     "color": "#9FB3CC"
+    }
+   ]
+  },
+  {
+   "use": "server-2u",
+   "id": "esx1",
+   "at": [
+    2,
+    2,
+    0
+   ]
+  },
+  {
+   "use": "server-2u",
+   "at": [
+    2,
+    2,
+    1.6
+   ]
+  },
+  {
+   "use": "server-2u",
+   "id": "esx1-top",
+   "faces": {
+    "top": {
+     "brand": {
+      "id": "vmware",
+      "text": {
+       "size": 1.3
+      }
+     }
+    }
+   },
+   "at": [
+    2,
+    2,
+    3.2
+   ]
+  },
+  {
+   "use": "storage-2u",
+   "id": "sto1",
+   "at": [
+    15,
+    2,
+    0
+   ]
+  },
+  {
+   "use": "backup-server",
+   "id": "bak1",
+   "at": [
+    1,
+    14,
+    0
+   ],
+   "faces": {
+    "top": {
+     "brand": {
+      "id": "veeam",
+      "text": {
+       "size": 1
+      }
+     }
+    }
+   }
+  },
+  {
+   "use": "firewall",
+   "id": "fw1",
+   "at": [
+    19,
+    17.7,
+    0
+   ]
+  },
+  {
+   "use": "line",
+   "type": "san",
+   "path": [
+    [
+     11,
+     3.4
+    ],
+    [
+     15,
+     3.4
+    ]
+   ],
+   "width": 2.5,
+   "bond": 2
+  },
+  {
+   "use": "bundle",
+   "path": [
+    [
+     11,
+     6.4
+    ],
+    [
+     14,
+     6.4
+    ],
+    [
+     14,
+     12
+    ],
+    [
+     21.8,
+     12
+    ],
+    [
+     21.8,
+     17.7
+    ]
+   ],
+   "lanes": [
+    {
+     "type": "lan"
+    },
+    {
+     "type": "lan"
+    }
+   ],
+   "label": {
+    "text": "Frontend",
+    "seg": 2
+   },
+   "legend": "Frontend-Netz (LAN)"
+  },
+  {
+   "use": "beam",
+   "type": "backup",
+   "path": [
+    [
+     11,
+     8.4
+    ],
+    [
+     12.6,
+     8.4
+    ],
+    [
+     12.6,
+     16
+    ],
+    [
+     10,
+     16
+    ]
+   ],
+   "z": 0.05,
+   "legend": false,
+   "label": []
+  },
+  {
+   "use": "badge",
+   "at": [
+    12.6,
+    12.6,
+    1.4
+   ],
+   "n": "3",
+   "legend": "Backup to Disk am eigenen Standort"
+  },
+  {
+   "use": "server-2u",
+   "id": "esx2",
+   "at": [
+    42,
+    -22,
+    0
+   ]
+  },
+  {
+   "use": "server-2u",
+   "at": [
+    42,
+    -22,
+    1.6
+   ]
+  },
+  {
+   "use": "server-2u",
+   "id": "esx2-top",
+   "faces": {
+    "top": {
+     "brand": {
+      "id": "vmware",
+      "text": {
+       "size": 1.3
+      }
+     }
+    }
+   },
+   "at": [
+    42,
+    -22,
+    3.2
+   ]
+  },
+  {
+   "use": "storage-2u",
+   "id": "sto2",
+   "at": [
+    42,
+    -9,
+    0
+   ]
+  },
+  {
+   "use": "backup-server",
+   "id": "bak2",
+   "at": [
+    54,
+    -23,
+    0
+   ],
+   "faces": {
+    "top": {
+     "brand": {
+      "id": "veeam",
+      "text": {
+       "size": 1
+      }
+     }
+    }
+   }
+  },
+  {
+   "use": "tape-library",
+   "id": "tape",
+   "at": [
+    67,
+    -23.4,
+    0
+   ]
+  },
+  {
+   "use": "firewall",
+   "id": "fw2",
+   "at": [
+    57.7,
+    -5,
+    0
+   ]
+  },
+  {
+   "use": "line",
+   "type": "san",
+   "path": [
+    [
+     43.4,
+     -15
+    ],
+    [
+     43.4,
+     -9
+    ]
+   ],
+   "width": 2.5,
+   "bond": 2
+  },
+  {
+   "use": "bundle",
+   "path": [
+    [
+     46.4,
+     -15
+    ],
+    [
+     46.4,
+     -10.4
+    ],
+    [
+     52,
+     -10.4
+    ],
+    [
+     52,
+     -2.8999999999999986
+    ],
+    [
+     57.7,
+     -2.8999999999999986
+    ]
+   ],
+   "lanes": [
+    {
+     "type": "lan"
+    },
+    {
+     "type": "lan"
+    }
+   ],
+   "label": {
+    "text": "Frontend",
+    "seg": 3
+   },
+   "legend": "Frontend-Netz (LAN)"
+  },
+  {
+   "use": "beam",
+   "type": "backup",
+   "path": [
+    [
+     48.4,
+     -15
+    ],
+    [
+     48.4,
+     -12.4
+    ],
+    [
+     56,
+     -12.4
+    ],
+    [
+     56,
+     -16
+    ]
+   ],
+   "z": 0.05,
+   "legend": false,
+   "label": []
+  },
+  {
+   "use": "badge",
+   "at": [
+    51.6,
+    -12.4,
+    1.4
+   ],
+   "n": "3",
+   "legend": "Backup to Disk am eigenen Standort"
+  },
+  {
+   "use": "beam",
+   "type": "tape",
+   "path": [
+    [
+     63,
+     -16.3
+    ],
+    [
+     67,
+     -16.3
+    ]
+   ],
+   "z": 0.05,
+   "legend": false,
+   "label": []
+  },
+  {
+   "use": "badge",
+   "at": [
+    65,
+    -16.3,
+    1.4
+   ],
+   "n": "6",
+   "legend": "Tape-Out wöchentlich, alle Backup-Daten (nur RZ 2)"
+  },
+  {
+   "use": "beam",
+   "type": "replication",
+   "path": [
+    [
+     24,
+     5
+    ],
+    [
+     45.9,
+     5
+    ],
+    [
+     45.9,
+     -2
+    ]
+   ],
+   "z": 0.05,
+   "legend": false,
+   "label": []
+  },
+  {
+   "use": "beam",
+   "type": "replication",
+   "path": [
+    [
+     47.1,
+     -2
+    ],
+    [
+     47.1,
+     6.2
+    ],
+    [
+     24,
+     6.2
+    ]
+   ],
+   "z": 0.05,
+   "legend": false,
+   "label": []
+  },
+  {
+   "use": "badge",
+   "at": [
+    33,
+    5.6,
+    1.4
+   ],
+   "n": "1",
+   "legend": "Synchrone Replikation RZ 1 ↔ RZ 2"
+  },
+  {
+   "use": "server-1u",
+   "id": "wit",
+   "at": [
+    19,
+    -12,
+    0
+   ]
+  },
+  {
+   "use": "line",
+   "type": "quorum",
+   "path": [
+    [
+     22,
+     2
+    ],
+    [
+     22,
+     -5
+    ]
+   ],
+   "width": 3.5,
+   "legend": false
+  },
+  {
+   "use": "line",
+   "type": "quorum",
+   "path": [
+    [
+     42,
+     -6
+    ],
+    [
+     28,
+     -6
+    ]
+   ],
+   "width": 3.5,
+   "legend": false
+  },
+  {
+   "use": "badge",
+   "at": [
+    22,
+    -1.2,
+    1.2
+   ],
+   "n": "2",
+   "legend": "Quorum: Witness ↔ beide Storage-Knoten"
+  },
+  {
+   "use": "badge",
+   "at": [
+    35,
+    -6,
+    1.2
+   ],
+   "n": "2",
+   "legend": "Quorum: Witness ↔ beide Storage-Knoten"
+  },
+  {
+   "use": "line",
+   "type": "wan",
+   "path": [
+    [
+     24.6,
+     19.8
+    ],
+    [
+     59.8,
+     19.8
+    ],
+    [
+     59.8,
+     -0.8000000000000007
+    ]
+   ],
+   "width": 3.5
+  },
+  {
+   "use": "beam",
+   "type": "copy",
+   "path": [
+    [
+     10,
+     19.05
+    ],
+    [
+     59.05,
+     19.05
+    ],
+    [
+     59.05,
+     -16
+    ]
+   ],
+   "z": 0.05,
+   "legend": false,
+   "label": []
+  },
+  {
+   "use": "beam",
+   "type": "copy",
+   "path": [
+    [
+     60.55,
+     -16
+    ],
+    [
+     60.55,
+     20.55
+    ],
+    [
+     10,
+     20.55
+    ]
+   ],
+   "z": 0.05,
+   "legend": false,
+   "label": []
+  },
+  {
+   "use": "badge",
+   "at": [
+    33,
+    19.05,
+    1.4
+   ],
+   "n": "4",
+   "legend": "Backup-Kopie nachts RZ 1 → RZ 2 (geänderte Blöcke)"
+  },
+  {
+   "use": "badge",
+   "at": [
+    60.55,
+    7,
+    1.4
+   ],
+   "n": "5",
+   "legend": "Backup-Kopie nachts RZ 2 → RZ 1 (geänderte Blöcke)"
+  },
+  {
+   "use": "cloud",
+   "at": [
+    60.199999999999996,
+    20.2
+   ],
+   "title": "WAN",
+   "size": 3.2
+  },
+  {
+   "use": "tag",
+   "for": "esx1-top",
+   "title": "ESX-01 … 03",
+   "sub": "vSphere-Cluster RZ 1 · Dell",
+   "status": "active",
+   "size": 0.62
+  },
+  {
+   "use": "tag",
+   "for": "esx2-top",
+   "title": "ESX-04 … 06",
+   "sub": "vSphere-Cluster RZ 2 · Dell",
+   "status": "active",
+   "size": 0.62
+  },
+  {
+   "use": "tag",
+   "for": "sto1",
+   "title": "Storage-Knoten A",
+   "sub": "synchron gespiegelt",
+   "status": "active",
+   "size": 0.58
+  },
+  {
+   "use": "tag",
+   "for": "sto2",
+   "title": "Storage-Knoten B",
+   "sub": "synchron gespiegelt",
+   "status": "active",
+   "size": 0.58
+  },
+  {
+   "use": "tag",
+   "for": "wit",
+   "title": "Quorum-Witness",
+   "sub": "Zeuge für beide Knoten",
+   "status": "active",
+   "size": 0.58
+  },
+  {
+   "use": "tag",
+   "for": "bak1",
+   "title": "Veeam-Repository",
+   "sub": "NAS-Workload · RZ 1",
+   "status": "active",
+   "size": 0.58
+  },
+  {
+   "use": "tag",
+   "for": "bak2",
+   "title": "Veeam-Repository",
+   "sub": "NAS-Workload · RZ 2",
+   "status": "active",
+   "size": 0.58
+  },
+  {
+   "use": "tag",
+   "for": "tape",
+   "title": "Tape-Library",
+   "sub": "Tape-Out wöchentlich",
+   "status": "active",
+   "size": 0.58
+  },
+  {
+   "use": "tag",
+   "for": "fw1",
+   "title": "FW-RZ1",
+   "sub": "Firewall · Frontend",
+   "status": "active",
+   "size": 0.58
+  },
+  {
+   "use": "tag",
+   "for": "fw2",
+   "title": "FW-RZ2",
+   "sub": "Firewall · Frontend",
+   "status": "active",
+   "size": 0.58
+  }
+ ]
+}

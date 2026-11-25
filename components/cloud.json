@@ -1,0 +1,16 @@
+{
+  "name": "cloud",
+  "kind": "cloud",
+  "version": 1,
+  "approved": "2026-11-24",
+  "note": "Schwebende Glas-Wolke mit Leuchtrand und Schatten am Boden",
+  "params": {
+    "style": "float",
+    "size": 3.2,
+    "lift": 1.8,
+    "color": "$accent",
+    "fill": "#13202B",
+    "fillOpacity": 0.88,
+    "glow": 0.7
+  }
+}

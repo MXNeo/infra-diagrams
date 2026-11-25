@@ -1,0 +1,20 @@
+{
+ "audience": "extern",
+ "unit": 70,
+ "nodes": [
+  {
+   "use": "glow",
+   "under": "fw",
+   "tone": "red"
+  },
+  {
+   "use": "@candidate",
+   "id": "fw",
+   "at": [
+    0,
+    0,
+    0
+   ]
+  }
+ ]
+}

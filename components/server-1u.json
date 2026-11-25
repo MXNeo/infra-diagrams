@@ -1,0 +1,84 @@
+{
+  "name": "server-1u",
+  "kind": "box",
+  "version": 2,
+  "approved": "2026-11-25",
+  "note": "Herstellerneutral: realistische Tiefe, helles Metall, gezeichnete Front mit 10 Schächten; Marke nur über die Szene",
+  "params": {
+    "size": [
+      9,
+      7,
+      0.8
+    ],
+    "faces": {
+      "top": {
+        "fill": {
+          "from": "#D4D6D8",
+          "to": "#A9ADB1",
+          "dir": "diag"
+        },
+        "brand": {
+          "id": null,
+          "asset": "mark",
+          "pad": 0.3,
+          "text": {
+            "size": 1.4,
+            "color": "#3A3F46",
+            "opacity": 0.85
+          }
+        }
+      },
+      "front": {
+        "fill": "#D9DCDF",
+        "brand": {
+          "id": null,
+          "asset": "front-1u",
+          "pad": 0,
+          "fit": "stretch",
+          "fallback": {
+            "panel": {
+              "bays": {
+                "rows": 1,
+                "cols": 10,
+                "x": 0.07,
+                "w": 0.84,
+                "y": 0.16,
+                "h": 0.68,
+                "color": "#2A2E35",
+                "led": "#3CC98A"
+              },
+              "bar": {
+                "x": 0.95,
+                "w": 0.006,
+                "h": 0.6,
+                "y": 0.5,
+                "color": "$accent",
+                "blur": 1.5
+              }
+            }
+          }
+        }
+      },
+      "side": {
+        "fill": {
+          "from": "#2A2A2A",
+          "to": "#111111"
+        }
+      }
+    },
+    "edges": {
+      "color": "$edge",
+      "width": 1,
+      "opacity": 0.6
+    },
+    "shadow": {
+      "opacity": 0.25,
+      "blur": 9,
+      "spread": 0.2,
+      "offset": [
+        0.35,
+        0.35
+      ]
+    }
+  }
+}

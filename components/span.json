@@ -1,0 +1,20 @@
+{
+  "name": "span",
+  "kind": "span",
+  "version": 1,
+  "approved": "2026-11-24",
+  "note": "Flacher Doppelpfeil am Boden, Text im Schaft",
+  "params": {
+    "style": "arrow",
+    "width": 1.1,
+    "head": [
+      1.4,
+      2
+    ],
+    "colors": [
+      "$accentStrong",
+      "$accent"
+    ],
+    "glow": 0.5
+  }
+}

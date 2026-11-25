@@ -1,0 +1,13 @@
+{
+  "name": "crossing",
+  "kind": "crossing",
+  "version": 1,
+  "approved": "2026-11-22",
+  "note": "Brücke mit runden Rampen: der obere Pfad wölbt sich über den unteren",
+  "params": {
+    "mode": "bridge",
+    "height": 0.8,
+    "ramp": 1.1,
+    "clear": 0.15
+  }
+}

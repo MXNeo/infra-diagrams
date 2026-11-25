@@ -1,0 +1,9 @@
+{
+  "components": {
+    "firewall": { "faces": { "top": { "brand": { "id": "fortinet" } }, "front": { "brand": { "id": "fortinet" } } } }
+  },
+  "nodes": [
+  { "use": "glow", "at": [3, 2] },
+  { "use": "firewall", "at": [0, 0, 0] },
+  { "use": "@candidate", "at": [0.3, 6.8, 0] }
+] }

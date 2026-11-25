@@ -1,0 +1,11 @@
+{
+  "name": "line",
+  "kind": "line",
+  "version": 1,
+  "approved": "2026-10-29",
+  "note": "Weiße Volllinie für dunkle Hintergründe (lebt vom Glow dahinter)",
+  "params": {
+    "stroke": "#ffffff",
+    "width": 3.5
+  }
+}

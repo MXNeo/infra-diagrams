@@ -1,0 +1,19 @@
+{
+  "name": "chevrons",
+  "kind": "chevrons",
+  "version": 1,
+  "approved": "2026-10-29",
+  "note": "Flache Chevrons, cyan, weicher Schatten",
+  "params": {
+    "count": 3,
+    "scale": 1,
+    "colors": [
+      "$accentVivid"
+    ],
+    "shadow": {
+      "color": "#5E7F9E",
+      "opacity": 0.4,
+      "blur": 6
+    }
+  }
+}

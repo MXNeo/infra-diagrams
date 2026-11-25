@@ -1,0 +1,36 @@
+{
+  "name": "patch-24",
+  "extends": "server-2u",
+  "version": 1,
+  "approved": "2026-11-25",
+  "note": "Patchfeld 1 HE, 24 Ports, geringe Bautiefe",
+  "params": {
+    "size": [
+      9,
+      1.6,
+      0.8
+    ],
+    "faces": {
+      "top": {
+        "brand": {
+          "id": null
+        }
+      },
+      "front": {
+        "fill": "#13171C",
+        "brand": {
+          "id": null,
+          "asset": "front-patch-24",
+          "pad": 0,
+          "fit": "stretch",
+          "fallback": {
+            "panel": null,
+            "device": {
+              "type": "patch-24"
+            }
+          }
+        }
+      }
+    }
+  }
+}

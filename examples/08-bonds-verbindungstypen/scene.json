@@ -1,0 +1,37 @@
+{
+  "view": "2d",
+  "unit": 20,
+  "legend": { "at": [35, 30] },
+  "links": {
+    "replication": { "color": "#F04A4A", "dash": [3, 4], "width": 2.4, "legend": "Replikation (asynchron, 15 min)" }
+  },
+  "nodes": [
+    { "kind": "group", "id": "fwa", "at": [7.5, 3], "size": [12], "title": "Firewall A", "sub": "Hauptstandort", "color": "#F04A4A", "devices": [
+      { "id": "fga", "brand": "fortinet", "asset": "front", "label": "fg-a", "sub": "FortiGate" }
+    ] },
+    { "kind": "hub", "id": "core", "at": [13.5, 14], "r": 2.4, "title": "CORE", "sub": "2 × 25G", "color": "$cyan" },
+    { "kind": "group", "id": "pve", "at": [2, 20], "size": [23], "layout": "row", "gap": 1.5, "title": "Proxmox-Cluster", "sub": "Standort A", "color": "$proxmoxOrange", "devices": [
+      { "id": "pve1", "brand": "dell", "asset": "front-2u", "label": "pve-01", "sub": "R760" },
+      { "id": "pve2", "brand": "dell", "asset": "front-2u", "label": "pve-02", "sub": "R760" }
+    ] },
+    { "kind": "group", "id": "san", "at": [6, 30], "size": [15], "title": "Storage", "sub": "iSCSI", "color": "#3CC98A", "devices": [
+      { "id": "sto", "look": "storage", "u": 2, "text": "SAN", "label": "san-01", "sub": "2 Controller" }
+    ] },
+    { "kind": "group", "id": "fwb", "at": [37.5, 3], "size": [12], "title": "Firewall B", "sub": "DR-Standort", "color": "#F04A4A", "devices": [
+      { "id": "fgb", "brand": "fortinet", "asset": "front", "label": "fg-b", "sub": "FortiGate" }
+    ] },
+    { "kind": "group", "id": "dr", "at": [36, 20], "size": [15], "title": "DR-Cluster", "sub": "Standort B", "color": "#8A94A3", "devices": [
+      { "id": "dr1", "brand": "dell", "asset": "front-2u", "label": "pve-dr", "sub": "R760" }
+    ] },
+    { "kind": "cloud", "id": "wan", "at": [28.5, "fga"], "size": 8, "title": "WAN" },
+
+    { "from": "fwa", "to": "wan", "type": "wan" },
+    { "from": "wan", "to": "fwb", "type": "wan" },
+    { "from": "fga:bottom", "to": "core:top", "type": "lan", "bond": 2, "label": "LACP 2 × 10G" },
+    { "from": "core:bottom:0.15", "to": "pve1:top:0.7", "type": "lan", "bond": 2 },
+    { "from": "core:bottom:0.85", "to": "pve2:top:0.3", "type": "lan", "bond": 2 },
+    { "from": "pve:bottom", "to": "san:top", "type": "san", "bond": 2, "arrow": "none" },
+    { "from": "pve:right", "to": "dr:left", "type": "replication", "label": "VPN" },
+    { "from": "fgb:bottom", "to": "dr:top", "type": "lan", "bond": 2 }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "name": "client-mac",
+  "extends": "client",
+  "version": 1,
+  "approved": "2026-10-29",
+  "note": "client v1 + macOS über brands.json: Name als Text, ein selbst hinterlegtes Logo nur intern",
+  "params": {
+    "faces": {
+      "front": {
+        "brand": {
+          "id": "macos",
+          "pad": 0.24,
+          "text": {
+            "size": 0.55,
+            "opacity": 0.6
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "name": "badge",
+  "kind": "badge",
+  "version": 1,
+  "approved": "2026-10-29",
+  "note": "Flacher Kreis, weißer Ring, Schatten am Boden",
+  "params": {
+    "style": "flat",
+    "r": 0.65,
+    "colors": [
+      "$accentDeep",
+      "$accentBright"
+    ],
+    "ring": "#ffffff",
+    "ringWidth": 3,
+    "size": 0.85,
+    "shadow": {
+      "opacity": 0.2
+    }
+  }
+}

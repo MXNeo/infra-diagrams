@@ -1,0 +1,6 @@
+{
+  "_doc": "Vorlage für die private brands.local.json (nicht versioniert, steht in .gitignore). Kopieren nach brands.local.json und anpassen. Wird beim Laden rekursiv über brands.json gelegt: Objekte werden zusammengeführt, Werte und Listen ersetzt. Nur eintragen, was das eigene Unternehmen geklärt hat; Nachweise (Vertrag, Freigabe-Mail) außerhalb des Repos ablegen. Der Eintrag unten ist frei erfunden und zeigt nur das Format. Siehe docs/logo-nutzung.md.",
+  "beispiel-hersteller": { "name": "Beispiel-Hersteller", "category": "Storage (fiktiv)", "extern": true,
+                           "status": "Erfundenes Beispiel: Freigabe von <wer> am <Datum>, Nachweis unter <Ablageort>",
+                           "assets": { "mark": "assets/local/beispiel-hersteller-logo.png" } }
+}

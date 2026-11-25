@@ -1,0 +1,7 @@
+{ "unit": 55, "nodes": [
+  { "use": "client", "at": [0, 0, 0] },
+  { "use": "client", "at": [7, 0, 0] },
+  { "use": "beam", "path": [[2.2, 1.1], [7, 1.1]], "label": [] },
+  { "use": "beam", "path": [[4.6, 6], [4.6, -5]], "colors": ["$navy", "#8E6CF0"], "label": { "text": "Log", "at": 0.75 } },
+  { "use": "beam", "path": [[-2, 4], [11, 4]], "colors": ["#8E6CF0", "#8E6CF0"], "label": { "text": "VPN", "at": 0.85 } }
+] }

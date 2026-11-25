@@ -1,0 +1,17 @@
+{
+  "name": "client-windows",
+  "extends": "client",
+  "version": 1,
+  "approved": "2026-10-29",
+  "note": "client v1 + Windows über brands.json: Name als Text, ein selbst hinterlegtes Logo nur intern",
+  "params": {
+    "faces": {
+      "front": {
+        "brand": {
+          "id": "windows",
+          "pad": 0.24
+        }
+      }
+    }
+  }
+}

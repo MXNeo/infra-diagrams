@@ -1,0 +1,37 @@
+{
+  "name": "storage-2u",
+  "extends": "server-2u",
+  "version": 1,
+  "approved": "2026-11-25",
+  "note": "Storage/Shelf 2 HE: 12 × 3,5\"",
+  "params": {
+    "size": [
+      9,
+      7,
+      1.6
+    ],
+    "fitFront": true,
+    "faces": {
+      "top": {
+        "brand": {
+          "id": null
+        }
+      },
+      "front": {
+        "fill": "#13171C",
+        "brand": {
+          "id": null,
+          "asset": "front-storage-2u",
+          "pad": 0,
+          "fit": "stretch",
+          "fallback": {
+            "panel": null,
+            "device": {
+              "type": "storage-2u"
+            }
+          }
+        }
+      }
+    }
+  }
+}

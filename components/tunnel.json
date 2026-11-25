@@ -1,0 +1,20 @@
+{
+  "name": "tunnel",
+  "kind": "tunnel",
+  "version": 1,
+  "approved": "2026-11-22",
+  "note": "Glasröhre: Verbindungen laufen sichtbar durch den Tunnel",
+  "params": {
+    "style": "tube",
+    "r": 0.9,
+    "color": "$accent",
+    "fill": "$accent",
+    "fillOpacity": 0.16,
+    "glow": 0.6,
+    "label": {
+      "text": "Site-to-Site VPN",
+      "at": 0.5,
+      "size": 0.55
+    }
+  }
+}

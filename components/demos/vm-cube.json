@@ -1,0 +1,5 @@
+{ "nodes": [
+  { "use": "@candidate", "at": [0, 0, 0] },
+  { "use": "@candidate", "at": [3.5, 0, 0], "faces": { "front": { "text": { "value": "VM", "size": 0.9 } } } },
+  { "use": "@candidate", "at": [0, 3.5, 0], "size": [1.4, 1.4, 1.4] }
+] }

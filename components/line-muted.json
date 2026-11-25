@@ -1,0 +1,14 @@
+{
+  "name": "line-muted",
+  "kind": "line",
+  "version": 1,
+  "approved": "2026-10-29",
+  "note": "Graublaue Linie mit Endpunkten, auch auf Weiß sichtbar",
+  "params": {
+    "stroke": "$textMuted",
+    "width": 2.5,
+    "dots": {
+      "r": 4
+    }
+  }
+}

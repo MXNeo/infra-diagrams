@@ -1,0 +1,36 @@
+{
+  "name": "switch-1u",
+  "extends": "server-2u",
+  "version": 1,
+  "approved": "2026-11-25",
+  "note": "Switch 1 HE: 48 × RJ45 in zwei Reihen, 4 × SFP+",
+  "params": {
+    "size": [
+      9,
+      7,
+      0.8
+    ],
+    "faces": {
+      "top": {
+        "brand": {
+          "id": null
+        }
+      },
+      "front": {
+        "fill": "#13171C",
+        "brand": {
+          "id": null,
+          "asset": "front-switch-1u",
+          "pad": 0,
+          "fit": "stretch",
+          "fallback": {
+            "panel": null,
+            "device": {
+              "type": "switch-1u"
+            }
+          }
+        }
+      }
+    }
+  }
+}

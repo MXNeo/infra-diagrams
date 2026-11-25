@@ -1,0 +1,39 @@
+{
+  "name": "client",
+  "kind": "box",
+  "version": 1,
+  "approved": "2026-10-29",
+  "note": "Graphit für dunkle Hintergründe, cyan Kantenlicht",
+  "params": {
+    "size": [
+      2.2,
+      2.2,
+      2.2
+    ],
+    "faces": {
+      "top": {
+        "fill": {
+          "from": "#4A515B",
+          "to": "#3A4049"
+        }
+      },
+      "front": {
+        "fill": {
+          "from": "#333942",
+          "to": "#262B32"
+        }
+      },
+      "side": {
+        "fill": {
+          "from": "#20242A",
+          "to": "#16191E"
+        }
+      }
+    },
+    "edges": {
+      "color": "$accent",
+      "width": 1.6,
+      "opacity": 0.85
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "view": "2d",
+  "design": "klassisch",
+  "unit": 20,
+  "legend": { "at": [36, 33.6] },
+  "nodes": [
+    { "kind": "text", "at": [2, 2], "text": "Kanzlei Musterstadt · Netzwerkübersicht", "size": 20 },
+
+    { "kind": "cloud", "id": "inet", "at": [9, 7], "size": 8, "title": "INTERNET" },
+    { "kind": "group", "id": "fw", "at": [3, 12], "size": [12], "title": "Firewall", "sub": "Gateway · VPN", "color": "#F04A4A", "devices": [
+      { "id": "fw1", "brand": "fortinet", "asset": "front", "label": "fw-01", "sub": "FortiGate 40F" }
+    ] },
+    { "kind": "group", "id": "srv", "at": [14, 22], "size": [24], "layout": "row", "gap": 1.5, "title": "Server", "sub": "Virtualisierung", "color": "$proxmoxOrange", "devices": [
+      { "id": "hv1", "brand": "dell", "asset": "front-2u", "label": "hv-01", "sub": "PowerEdge R760" },
+      { "id": "hv2", "brand": "dell", "asset": "front-2u", "label": "hv-02", "sub": "PowerEdge R760" }
+    ] },
+    { "kind": "hub", "id": "lan", "at": ["srv", "fw1"], "r": 2.4, "title": "LAN", "sub": "VLAN 10", "color": "$cyan" },
+    { "kind": "group", "id": "cli", "at": [33, 12], "size": [14], "title": "Arbeitsplätze", "sub": "12 Clients · 3 Drucker", "color": "#3CC98A", "devices": [
+      { "id": "asw", "look": "switch", "label": "access-sw", "sub": "24 × 1G PoE" }
+    ] },
+    { "kind": "group", "id": "sto", "at": [19.5, 33], "size": [13], "title": "Datensicherung", "sub": "NAS · täglich", "color": "#8E6CF0", "devices": [
+      { "id": "nas", "look": "storage", "u": 2, "text": "NAS", "label": "nas-01", "sub": "24 TB" }
+    ] },
+
+    { "from": "inet", "to": "fw", "type": "wan", "arrow": "both" },
+    { "from": "fw1", "to": "lan", "type": "lan" },
+    { "from": "lan", "to": "hv1:top", "type": "lan" },
+    { "from": "lan", "to": "hv2:top", "type": "lan" },
+    { "from": "lan", "to": "cli", "type": "lan" },
+    { "from": "srv", "to": "sto", "type": "backup", "label": "Backup 22:00" }
+  ]
+}

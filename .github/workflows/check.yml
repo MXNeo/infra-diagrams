@@ -1,0 +1,17 @@
+name: check
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # assets/ nur eigene Zeichnungen, brands.json ohne Herstellerbilder, Beispiel-Bilder passen zu ihren Szenen
+      # (Linux-Schriften weichen von den lokal erzeugten Bildern ab: Pixelgrenze großzügiger)
+      - run: node tools/check-public.mjs --pixel-threshold 0.15
+      # Skill-Paket bauen und gegen die Engine prüfen (byte-identische SVGs)
+      - run: node tools/build-skill.mjs --verify

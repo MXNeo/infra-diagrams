@@ -1,0 +1,10 @@
+{ "unit": 34, "nodes": [
+  { "use": "zone", "poly": [[0, 0], [22, 0], [22, 12], [0, 12]], "fill": "none", "stroke": "#ffffff", "label": { "text": "Campus", "edge": 3, "at": 0.5, "color": "#ffffff" } },
+  { "use": "client-windows", "at": [2, 3, 0] },
+  { "use": "client-linux", "at": [8, 3, 0] },
+  { "use": "client-mac", "at": [14, 3, 0] },
+  { "use": "line", "path": [[3, 5.5], [3, 8], [15, 8], [15, 5.5]], "width": 2.5 },
+  { "use": "line", "path": [[9, 5.5], [9, 8]], "width": 2.5 },
+  { "use": "@candidate", "from": [1, 10.4], "to": [21, 10.4], "label": "CAMPUS LAN" },
+  { "use": "@candidate", "from": [20, 1], "to": [20, 7.5], "label": "3 SEGMENTE" }
+] }

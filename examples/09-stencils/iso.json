@@ -1,0 +1,26 @@
+{
+  "unit": 36,
+  "brands": { "beispiel": { "assets": { "front-1u": "lib:beispiel/s1-10d-2-5-front", "front-2u": "lib:beispiel/s2-24d-2-5-front" } } },
+  "components": {
+    "server-2u": { "faces": { "top": { "brand": { "id": "beispiel" } }, "front": { "brand": { "id": "beispiel" } } } },
+    "server-1u": { "faces": { "top": { "brand": { "id": "beispiel" } }, "front": { "brand": { "id": "beispiel" } } } }
+  },
+  "nodes": [
+    { "use": "zone", "poly": [[-1, -1], [33, -1], [33, 11], [-1, 11]], "fill": null, "stroke": "#ffffff", "width": 2.5,
+      "label": { "text": "Serverraum", "edge": 1, "at": 0.55, "offset": -1.0, "size": 1.0, "color": "#ffffff", "italic": true } },
+    { "use": "glow", "under": "pve1", "tone": "orange" },
+
+    { "use": "server-2u", "id": "pve1", "at": [1, 1, 0] },
+    { "use": "server-2u", "at": [1, 1, 1.6] },
+    { "use": "server-1u", "id": "mon", "at": [23, 1, 0] },
+    { "use": "server-2u", "id": "pbs", "at": [13, 1, 0],
+      "faces": { "front": { "brand": { "asset": "lib:beispiel/s2x-24d-3-5-front" } } } },
+
+    { "use": "line", "path": [[17.5, 8.4], [17.5, 9.4]], "width": 2.5 },
+    { "use": "line", "path": [[5.5, 8.4], [5.5, 9.4], [27.5, 9.4], [27.5, 8.4]], "width": 2.5 },
+
+    { "use": "tag", "for": "mon", "title": "MON-01", "sub": "S1 · 1 HE", "status": "active", "lift": 1.2 },
+    { "use": "tag", "for": "pve1", "title": "PVE-01 / 02", "sub": "S2 · 24 × 2,5\"", "status": "active", "lift": 2.6 },
+    { "use": "tag", "for": "pbs", "title": "PBS-01", "sub": "S2X · 24 × 3,5\"", "status": "passive", "lift": 1.2 }
+  ]
+}

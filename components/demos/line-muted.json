@@ -1,0 +1,6 @@
+{ "nodes": [
+  { "use": "glow", "at": [3, 2], "blobs": [ { "at": [0, 0], "r": [5, 3], "color": "$glowRed", "opacity": 0.85 } ] },
+  { "use": "vm-cube", "at": [0, -2, 0], "size": [1.4, 1.4, 1.4] },
+  { "use": "vm-cube", "at": [7, 3, 0], "size": [1.4, 1.4, 1.4] },
+  { "use": "@candidate", "path": [[0.7, -0.6], [0.7, 4], [7, 4]] }
+] }

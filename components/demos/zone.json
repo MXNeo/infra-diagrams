@@ -1,0 +1,4 @@
+{ "nodes": [
+  { "kind": "glow", "at": [3, 3], "blobs": [ { "at": [0, 0], "r": [5, 3.5], "color": "$glowBlue", "opacity": 0.85 }, { "at": [3, 2], "r": [4, 3], "color": "$glowPurple", "opacity": 0.75 } ], "blur": 26 },
+  { "use": "@candidate", "poly": [[0, 0], [10, 0], [10, 7], [0, 7]] }
+] }

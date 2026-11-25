@@ -1,0 +1,97 @@
+{
+  "name": "level",
+  "kind": "level",
+  "version": 1,
+  "approved": "2026-11-24",
+  "note": "Graphit-Decken, Schild vorne links, offene Kabeltrasse",
+  "params": {
+    "slab": {
+      "size": [
+        16,
+        8,
+        0.6
+      ],
+      "faces": {
+        "top": {
+          "fill": {
+            "from": "#2C323B",
+            "to": "#20252C",
+            "dir": "diag"
+          }
+        },
+        "front": {
+          "fill": {
+            "from": "#1B1F25",
+            "to": "#15181D"
+          }
+        },
+        "side": {
+          "fill": {
+            "from": "#121519",
+            "to": "#0D0F12"
+          }
+        }
+      },
+      "edges": {
+        "color": "$edge",
+        "width": 1.2,
+        "opacity": 0.3,
+        "outline": true
+      },
+      "shadow": {
+        "opacity": 0.45,
+        "blur": 10,
+        "spread": 0.25,
+        "offset": [
+          0.35,
+          0.35
+        ]
+      }
+    },
+    "plate": {
+      "inset": [
+        0.6,
+        0.45
+      ],
+      "height": 0.95,
+      "thick": 0.22,
+      "font": 0.5,
+      "faces": {
+        "front": {
+          "fill": {
+            "from": "#0F2A3B",
+            "to": "#0A1B26"
+          },
+          "text": {
+            "color": "$text",
+            "spacing": 0.06,
+            "weight": 700
+          }
+        },
+        "side": {
+          "fill": "#071119"
+        },
+        "top": {
+          "fill": "#163B52"
+        }
+      },
+      "edges": {
+        "color": "$accent",
+        "width": 1.4,
+        "opacity": 0.9
+      }
+    },
+    "riser": {
+      "size": [
+        1.4,
+        1.4
+      ],
+      "cap": 1.2,
+      "style": "tray",
+      "fill": "#2A3038",
+      "color": "$accent",
+      "glow": 0.5,
+      "rungs": 0.9
+    }
+  }
+}

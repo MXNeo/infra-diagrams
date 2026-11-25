@@ -1,0 +1,36 @@
+{
+  "name": "ups-2u",
+  "extends": "server-2u",
+  "version": 1,
+  "approved": "2026-11-25",
+  "note": "USV 2 HE: Lüftung, Display mit Ladestand, Tasten",
+  "params": {
+    "size": [
+      9,
+      6,
+      1.6
+    ],
+    "faces": {
+      "top": {
+        "brand": {
+          "id": null
+        }
+      },
+      "front": {
+        "fill": "#13171C",
+        "brand": {
+          "id": null,
+          "asset": "front-ups-2u",
+          "pad": 0,
+          "fit": "stretch",
+          "fallback": {
+            "panel": null,
+            "device": {
+              "type": "ups-2u"
+            }
+          }
+        }
+      }
+    }
+  }
+}

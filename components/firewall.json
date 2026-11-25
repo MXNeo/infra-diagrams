@@ -1,0 +1,86 @@
+{
+  "name": "firewall",
+  "kind": "box",
+  "version": 3,
+  "approved": "2026-11-25",
+  "note": "Herstellerneutral: helle Front, Status-LEDs, 4+1 Ports; Marke nur über die Szene (leere Markenplätze)",
+  "params": {
+    "size": [
+      5.6,
+      4.2,
+      0.8
+    ],
+    "faces": {
+      "top": {
+        "fill": {
+          "from": "#CFCFCF",
+          "to": "#A9A9A9",
+          "dir": "diag"
+        },
+        "brand": {
+          "id": null,
+          "asset": "mark",
+          "pad": 0.24,
+          "text": {
+            "size": 0.9,
+            "color": "#3A3F46",
+            "opacity": 0.85
+          }
+        }
+      },
+      "front": {
+        "fill": "#F7F8F8",
+        "brand": {
+          "id": null,
+          "asset": "front",
+          "pad": 0,
+          "fit": "stretch",
+          "fallback": {
+            "panel": {
+              "leds": {
+                "n": 4,
+                "x": 0.22,
+                "y": 0.55,
+                "r": 0.07,
+                "gap": 0.24,
+                "color": "#3CC98A"
+              },
+              "ports": {
+                "groups": [
+                  4,
+                  1
+                ],
+                "x": 0.6,
+                "y": 0.58,
+                "size": 0.36,
+                "color": "#3A3F46",
+                "notch": "#1C1F24",
+                "link": "#3CC98A"
+              }
+            }
+          }
+        }
+      },
+      "side": {
+        "fill": {
+          "from": "#2A2A2A",
+          "to": "#111111"
+        }
+      }
+    },
+    "edges": {
+      "color": "$edge",
+      "width": 1,
+      "opacity": 0.6
+    },
+    "shadow": {
+      "opacity": 0.25,
+      "blur": 9,
+      "spread": 0.2,
+      "offset": [
+        0.35,
+        0.35
+      ]
+    }
+  }
+}

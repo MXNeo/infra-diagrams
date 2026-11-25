@@ -1,0 +1,14 @@
+{
+  "_doc": "Markenregister. assets: Logo-Dateien je Rolle (mark = Logo, front = Gerätefoto). Öffentliche Fassung: extern ist überall false, status nur ein allgemeiner Hinweis. Eigene Freigaben (extern: true, Status-Notizen, zusätzliche Assets) gehören in die private, nicht versionierte brands.local.json, die beim Laden über diese Datei gelegt wird (Vorlage: brands.local.example.json, siehe docs/logo-nutzung.md). Ohne Freigabe oder ohne Datei wird Text gerendert.",
+  "fortinet":     { "name": "Fortinet",      "category": "Firewall",       "status": "Markenrichtlinien des Herstellers prüfen", "extern": false, "assets": {} },
+  "proxmox":      { "name": "Proxmox",       "category": "Virtualisierung","status": "Markenrichtlinien des Herstellers prüfen", "extern": false, "assets": {} },
+  "ceph":         { "name": "Ceph",          "category": "Storage",        "status": "Markenrichtlinien des Herstellers prüfen", "extern": false, "assets": {} },
+  "dell":         { "name": "Dell",          "category": "Server",         "status": "Markenrichtlinien des Herstellers prüfen", "extern": false, "assets": {} },
+  "windows":      { "name": "Windows",       "category": "Client",         "status": "Markenrichtlinien des Herstellers prüfen", "extern": false, "assets": {} },
+  "macos":        { "name": "macOS",         "category": "Client",         "status": "Markenrichtlinien des Herstellers prüfen", "extern": false, "assets": {} },
+  "linux":        { "name": "Linux",         "category": "Client",         "status": "Markenrichtlinien des Herstellers prüfen", "extern": false, "assets": {} },
+  "veeam":        { "name": "Veeam",         "category": "Backup",         "status": "Markenrichtlinien des Herstellers prüfen", "extern": false, "assets": {} },
+  "vmware":       { "name": "VMware",        "category": "Virtualisierung","status": "Markenrichtlinien des Herstellers prüfen", "extern": false, "assets": {} },
+  "wasabi":       { "name": "Wasabi",        "category": "S3-Cloud",       "status": "Markenrichtlinien des Herstellers prüfen", "extern": false, "assets": {} },
+  "beispiel-networks": { "name": "Beispiel Networks", "category": "Netzwerk (fiktiv)", "status": "Frei erfundene Demo-Marke, eigene Zeichnung (tools/gen/beispiel-networks.mjs), Lizenz wie das Projekt", "extern": false, "assets": {"mark": "assets/beispiel-networks-logo.svg", "front": "assets/beispiel-networks-firewall-front.svg", "front-2u": "assets/beispiel-networks-server-2u-front.svg"} }
+}

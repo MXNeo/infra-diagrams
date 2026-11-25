@@ -1,0 +1,15 @@
+{
+  "name": "brand-text",
+  "kind": "brand-text",
+  "version": 1,
+  "approved": "2026-10-29",
+  "note": "Herstellername als Text, z. B. Fortinet, Veeam",
+  "params": {
+    "show": "name",
+    "size": 0.5,
+    "fit": 0.8,
+    "color": "#ffffff",
+    "opacity": 0.75,
+    "weight": 600
+  }
+}

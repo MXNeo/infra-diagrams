@@ -1,0 +1,4 @@
+{ "nodes": [
+  { "kind": "box", "at": [-1.6, -0.8, 0], "size": [1.6, 1.6, 1.6], "faces": { "top": { "fill": "$grayTop" }, "front": { "fill": "$grayFront" }, "side": { "fill": "$graySide" } } },
+  { "use": "@candidate", "path": [[0, 0], [8, 0], [8, 4]] }
+] }

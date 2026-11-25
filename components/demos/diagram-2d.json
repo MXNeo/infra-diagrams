@@ -1,0 +1,42 @@
+{
+  "view": "2d",
+  "unit": 20,
+  "audiences": ["intern", "extern"],
+  "legend": { "at": [62.5, 32.4] },
+  "nodes": [
+    { "kind": "group", "id": "oob", "at": [2, 8], "size": [13], "title": "Management", "sub": "Out-of-Band · iDRAC", "color": "#8A94A3", "devices": [
+      { "id": "msw", "look": "switch", "label": "mgmt-sw", "sub": "1 GbE" }
+    ] },
+    { "kind": "group", "id": "fw", "at": [17, 8], "size": [13], "title": "Perimeter", "sub": "FortiGate HA-Cluster", "color": "#F04A4A", "devices": [
+      { "id": "fg1", "brand": "fortinet", "asset": "front", "label": "FG-01", "sub": "aktiv" },
+      { "id": "fg2", "brand": "fortinet", "asset": "front", "label": "FG-02", "sub": "Standby" }
+    ] },
+    { "kind": "group", "id": "pve", "at": [17, 21], "size": [36], "layout": "row", "gap": 1.5, "title": "Proxmox-Cluster", "sub": "3 Knoten · Ceph HCI", "color": "$proxmoxOrange", "devices": [
+      { "id": "pve1", "brand": "dell", "asset": "front-2u", "label": "pve-01", "sub": "PowerEdge R760" },
+      { "id": "pve2", "brand": "dell", "asset": "front-2u", "label": "pve-02", "sub": "PowerEdge R760" },
+      { "id": "pve3", "brand": "dell", "asset": "front-2u", "label": "pve-03", "sub": "PowerEdge R760" }
+    ] },
+    { "kind": "group", "id": "bak", "at": [47, 34.5], "size": [14], "title": "Backup", "sub": "Proxmox Backup Server", "color": "#8E6CF0", "devices": [
+      { "id": "pbs", "brand": "dell", "asset": "front-2u", "label": "pbs-01", "sub": "PowerEdge R760xd" }
+    ] },
+    { "kind": "hub", "id": "lan", "at": ["pve2", "fw"], "r": 2.6, "title": "LAN", "color": "$cyan" },
+    { "kind": "hub", "id": "san", "at": ["pve2", 31], "r": 2.6, "title": "SAN", "sub": "Ceph 25G", "color": "#3CC98A" },
+    { "kind": "cloud", "id": "inet", "at": ["fw", 3.5], "size": 9, "title": "INTERNET" },
+    { "kind": "cloud", "id": "s3", "at": ["bak", 3.5], "size": 8, "title": "OFFSITE S3" },
+    { "kind": "glow", "under": "pve", "tone": "orange", "opacity": 0.22 },
+
+    { "from": "inet", "to": "fw", "type": "wan", "arrow": "both" },
+    { "from": "fw", "to": "lan", "type": "lan", "label": "10G" },
+    { "from": "lan", "to": "pve1:top:0.7", "type": "lan" },
+    { "from": "lan", "to": "pve2:top", "type": "lan" },
+    { "from": "lan", "to": "pve3:top:0.3", "type": "lan" },
+    { "from": "pve1:bottom", "to": "san", "type": "san", "arrow": "start" },
+    { "from": "pve2:bottom", "to": "san", "type": "san", "arrow": "start" },
+    { "from": "pve3:bottom", "to": "san", "type": "san", "arrow": "start" },
+    { "from": "san:bottom", "to": "pbs:left", "type": "san" },
+    { "from": "bak:top", "to": "s3", "type": "backup", "label": "Offsite-Kopie" },
+    { "from": "oob:right", "to": "fw:left", "type": "oob" },
+    { "from": "oob:bottom:0.7", "to": "pve:left", "type": "oob" },
+    { "from": "oob:bottom:0.3", "to": "bak:bottom:0.5", "via": [[5.9, 44], [54, 44]], "type": "oob" }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "name": "tape-library",
+  "extends": "server-2u",
+  "version": 1,
+  "approved": "2026-11-25",
+  "note": "Tape-Library 4 HE: Bedienfeld mit Display, Magazine mit Kassetten, Höhe folgt dem Herstellerbild",
+  "params": {
+    "size": [
+      9,
+      7.5,
+      3.2
+    ],
+    "fitFront": true,
+    "faces": {
+      "top": {
+        "brand": {
+          "id": null
+        }
+      },
+      "front": {
+        "fill": "#13171C",
+        "brand": {
+          "id": null,
+          "asset": "front-tape-library",
+          "pad": 0,
+          "fit": "stretch",
+          "fallback": {
+            "panel": null,
+            "device": {
+              "type": "tape-library"
+            }
+          }
+        }
+      }
+    }
+  }
+}

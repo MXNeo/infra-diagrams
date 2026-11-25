@@ -1,0 +1,11 @@
+{ "unit": 34,
+  "components": {
+    "firewall": { "faces": { "top": { "brand": { "id": "fortinet" } }, "front": { "brand": { "id": "fortinet" } } } }
+  },
+  "nodes": [
+  { "use": "firewall", "at": [0, 0, 0] },
+  { "use": "firewall", "at": [18, 0, 0] },
+  { "use": "beam", "path": [[5.6, 1.6], [18, 1.6]], "colors": ["$navy", "#8E6CF0"], "width": 0.4, "label": { "text": "Replikation", "at": 0.13 } },
+  { "use": "beam", "path": [[5.6, 2.7], [18, 2.7]], "width": 0.4, "label": { "text": "Backup-Sync", "at": 0.13 } },
+  { "use": "@candidate", "from": [8, 2.15], "to": [15.4, 2.15] }
+] }

@@ -1,0 +1,36 @@
+{
+  "name": "switch-2u",
+  "extends": "server-2u",
+  "version": 1,
+  "approved": "2026-11-25",
+  "note": "Switch 2 HE: 96 × RJ45 in vier Reihen, 8 × SFP+",
+  "params": {
+    "size": [
+      9,
+      7,
+      1.6
+    ],
+    "faces": {
+      "top": {
+        "brand": {
+          "id": null
+        }
+      },
+      "front": {
+        "fill": "#13171C",
+        "brand": {
+          "id": null,
+          "asset": "front-switch-2u",
+          "pad": 0,
+          "fit": "stretch",
+          "fallback": {
+            "panel": null,
+            "device": {
+              "type": "switch-2u"
+            }
+          }
+        }
+      }
+    }
+  }
+}
