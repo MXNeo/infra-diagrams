@@ -13,7 +13,7 @@ Answer the user in the language they write in; labels in the scene follow the us
 
 | File | Content |
 |---|---|
-| `infra-diagrams.mjs` | Engine and tools in one file: `init`, `status`, `render`, `stencil`, `check` |
+| `infra-diagrams.mjs` | Engine and tools in one file: `init`, `status`, `render`, `stencil`, `editor`, `model`, `vsdx`, `check` |
 | `infra-diagrams-data.json` | Components, designs, colours, brand register, brand images (must sit next to `infra-diagrams.mjs`) |
 | `README.md` | Scene format: iso nodes, `"view": "2d"`, `"view": "rack"`, levels, options |
 | `catalog.md` | All components (`use`), primitives (`kind`), rack devices, 2D elements with parameters |
@@ -174,6 +174,55 @@ Glow only when the user asks for it, as `"glow": "gold"` (or `true`, `{ "tone", 
 storage height beside it, never at server height. SAN switches may sit as an intermediate tier between servers and
 storage. Several sites = one column each with the same tiers at the same height; connections between
 sites run horizontally at the height of their tier. Deviate only on explicit request.
+
+**Sites, perimeter and states (iso and 2D):**
+
+- **Perimeter:** a firewall (router, WAN edge) sits *on* the site boundary, centred on the zone line, on the side
+  facing the WAN/internet: one leg in the LAN, one in the WAN. 2D: on the upper edge of the site zone (the group's
+  middle on the zone line). Iso: on a visible edge, with nothing taller directly in front of it.
+- **Several sites have the same structure.** Describe the first site once as a template and place the others with
+  it: `{ "kind": "site", "id": "A", "nodes": [...] }`, then `{ "kind": "site", "id": "B", "from": "A" }`. The engine
+  computes the positions, ids (`fw-A` → `fw-B`, `esx-a-01` → `esx-b-01`) and texts ("Site A" → "Site B").
+  Default `"mode": "mirror"`: the sites stand side by side as usual (iso: diagonally through the picture) and the
+  layout is mirrored across the line between them, so every part has the same place (servers in the middle stay in
+  the middle, backup on the inner side is on the inner side of both). `"mode": "symmetric"` (iso, two sites): a
+  strictly mirror-symmetric picture around a vertical axis, only when the user asks for it. `"mode": "copy"`: same
+  orientation. A third site: `{ "kind": "site", "id": "C", "from": "B" }`. Never place a second site by hand with a
+  different arrangement. Details: `README.md` ("Site templates").
+- **Physical and logical apart:** lines are the physical path (only traffic that really runs through the VPN goes
+  through the firewalls). A state between systems (active-active, synchronous/asynchronous replication, failover,
+  quorum) is a relation arc, never a cable: `{ "use": "arc", "from": "sto-A", "to": "sto-B", "label": "ACTIVE-ACTIVE · SYNC REPLICATION" }`
+  (2D: `"kind": "arc"`). Default slim line with the label at the apex; `"style": "bold"` (fat double arrow, text in
+  the shaft) only when the user asks for it. Asynchronous: `"dash": [8, 6], "heads": "end"`.
+- **VMs on hosts:** default = the cluster stays a stack (3 × `server-2u` at z 0 / 1.6 / 3.2) with one VM layer on
+  top, the VMs belong to the cluster: `{ "use": "vm-layer", "on": ["esx-1", "esx-2", "esx-3"], "title": "VIRTUAL MACHINES · 4", "vms": ["DC-01", "SQL-01", { "label": "Backup proxy", "accent": true }] }`.
+  Hosts side by side with a lane per host (`"on": "<host>"` per VM) only when the user asks which host a VM runs on.
+  2D: `"vms": [...]` on the cluster group = VM band under the devices (`"on"` per VM only on request: a column per
+  host). Generic VM names ("Backup proxy", "DC-01"), never product names.
+- **No borrowed shapes:** if there is no matching component or look (clients, phones, a water-cooled rack, special
+  hardware), do not draw it as another device type (no switch front labelled "WIN 11"). Build it: iso from
+  primitives (`building-components.md`), 2D with an own image (`asset add`, `custom-images.md`) or as a plain group
+  with text; tell the user what you built.
+
+## Adjusting by hand (standalone editor)
+
+When the user wants to move blocks, sites or labels by hand, or add notes, do not iterate with many renders:
+describe the environment as a model (`<name>.model.json`, format in `README.md` "Editor"), run
+`node infra-diagrams.mjs editor <name>.model.json --out <name>.editor.html` (one JSON line `{ ok, file, bytes }`;
+`--audience intern` only on request: the page then says INTERNAL) and give the user that one file (upload it next to
+the scenes). It runs offline in the browser; the user saves it back into the folder. Next session: fetch the saved
+`<name>.editor.html`; `model <name>.editor.html --out <scenes folder>` writes its scenes (`<name>-2d.json`,
+`-iso.json`, `-rack-<site>.json`, `-racks.json`), then `render` each; `editor <name>.editor.html --extract` gives
+the model JSON, `editor <name>.editor.html` rebuilds the file with the current engine.
+
+## Visio export (on request)
+
+When the user wants to keep editing in Microsoft Visio: `node infra-diagrams.mjs vsdx export <2d.json> [<iso.json>
+<racks.json> …] --out <name>.vsdx --json` writes one `.vsdx` with a page per scene (2D and rack as native shapes
+with glued connectors, iso as polygons; default audience `extern`; device fronts as pictures only where a PNG
+renderer exists, otherwise plain shapes). `vsdx check <name>.vsdx` checks the package structurally. Tell the user it is a first version, checked
+structurally but not yet confirmed in Visio itself; it is less detailed than the SVG/PNG (no glows, the iso page is
+drawn shapes, not devices).
 
 ## Own device images (user attaches a photo)
 

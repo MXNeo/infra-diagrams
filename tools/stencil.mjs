@@ -36,7 +36,7 @@ import { CAT_NAME, CAT_NOTE, CAT_SIDECARS, catRead, catEmpty, catText, catSideca
 import { wsOpen, wsTargets } from '../engine/workspace.mjs';
 
 // stored in every library entry: kept unchanged so sidecars written by different skill versions stay byte-identical
-const LICENCE = 'Herstellermaterial aus einem Visio-Stencil: es gilt die Lizenz des Herstellers (häufig nur zum Erstellen von Diagrammen, keine Weitergabe, keine öffentliche Nutzung). Nicht in öffentliche Repositories.';
+const LICENCE = 'Vendor material from a Visio stencil: the licence of the vendor applies (often only for creating diagrams, no redistribution, no public use). Not for public repositories.';
 const INDEX_NAME = CAT_NAME;
 
 const argv = process.argv.slice(2);

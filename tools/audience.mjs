@@ -8,8 +8,8 @@ if (!file) { console.error('usage: node tools/audience.mjs <scene.json>'); proce
 const scene = readJSON(file);
 const cells = ['intern', 'extern'].map(audience => {
   const r = build(scene, { audience });
-  return { label: audience, note: r.fallbacks.length ? `${r.fallbacks.length}x Text statt Logo` : 'alle Logos', svg: r.svg };
+  return { label: audience, note: r.fallbacks.length ? `${r.fallbacks.length}x text instead of logo` : 'all logos', svg: r.svg };
 });
 const out = path.join(ROOT, 'out', `${path.basename(file, '.json')}-audience.png`);
-board([{ title: path.basename(file, '.json'), cells }], out, { title: 'Intern vs. Extern' });
+board([{ title: path.basename(file, '.json'), cells }], out, { title: 'Intern vs. extern' });
 console.log(out);

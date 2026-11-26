@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Iso, KINDS, color, imageSize } from './iso.mjs';
+import { expandSites } from './sites.mjs';
 import { rack } from './rack.mjs';
 import { build2d } from './flat.mjs';
 import { levels } from './levels.mjs';
@@ -56,7 +57,7 @@ export const nodeLabel = (n, i) => `${n.id != null ? `"${n.id}"` : `#${i + 1}`}$
 
 export const componentNames = () => fs.readdirSync(path.join(ROOT, 'components')).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5)).sort();
 // primitives of the 2D view (engine/flat.mjs), for the hint on "use": "<primitive>"
-export const KINDS_2D = ['group', 'device', 'hub', 'cloud', 'zone', 'text', 'link', 'glow'];
+export const KINDS_2D = ['group', 'device', 'hub', 'cloud', 'zone', 'text', 'link', 'glow', 'arc'];
 
 // "name" = approved component, "staging:name/A" = candidate still in review.
 // self = false leaves out the override for the component's own name (the caller merges it after the kind override)
@@ -380,7 +381,7 @@ function throughTunnels(nodes) {
 function placeOn(nodes) {
   const byId = Object.fromEntries(nodes.filter(n => n.id).map(n => [n.id, n]));
   for (const { kind, params } of nodes) {
-    if (!params.on) continue;
+    if (!params.on || kind === 'vms') continue;   // VM layers resolve their hosts after placement (vmHosts)
     const t = byId[params.on];
     if (!t) throw new Error(`"on": no node with id "${params.on}".${similar(params.on, Object.keys(byId))}`);
     const top = (t.params.at?.[2] ?? 0) + (t.params.size?.[2] ?? 0);
@@ -391,6 +392,22 @@ function placeOn(nodes) {
       const [x = 0, y = 0, z = 0] = params.at ?? [];
       params.at = [x, y, z + top];
     }
+  }
+}
+
+// VM layers ("kind": "vms", component vm-layer): "on" names one host box or a list of them; after placement the
+// layer gets their final footprints as "boxes" (stacked boxes form one column, side-by-side boxes one lane each)
+function vmHosts(nodes) {
+  const byId = Object.fromEntries(nodes.filter(n => n.id).map(n => [n.id, n]));
+  for (const { kind, params } of nodes) {
+    if (kind !== 'vms' || params.on == null) continue;
+    params.boxes = [].concat(params.on).map(id => {
+      const t = byId[id];
+      if (!t) throw new Error(`vm layer "on": no node with id "${id}".${similar(id, Object.keys(byId))}`);
+      if (t.kind !== 'box') throw new Error(`vm layer "on": "${id}" is a ${t.kind}, VMs stand on a host box (server-2u …)`);
+      return { id, at: t.params.at ?? [0, 0, 0], size: t.params.size ?? [1, 1, 1] };
+    });
+    delete params.on;
   }
 }
 
@@ -431,9 +448,10 @@ function legendEntries(nodes, extra = [], th, states0) {
       if (p.legend == null && !text(p) && typed.length) for (const l of typed) add(`type:${l.type}`, { swatch: 'line', color: l.color, dash: l.dash, text: lt(l).legend ?? l.type });
       else add(`bun${text(p)}`, { swatch: 'bundle', lanes: p.lanes, text: text(p) });
     }
+    if (kind === 'arc' && (p.type != null || typeof p.legend === 'string')) add(key(kind, p), { swatch: 'line', color: p.color, dash: p.dash, text: text(p) });
     if ((kind === 'line' || kind === 'span') && p.type != null) add(key(kind, p), { swatch: 'line', color: p.stroke ?? p.color, dash: p.dash, text: text(p) });
   }
-  const states = { active: 'Aktiv', passive: 'Standby', warn: 'Warnung', error: 'Störung', ...(states0 ?? {}) };
+  const states = { active: 'Active', passive: 'Standby', warn: 'Warning', error: 'Fault', ...(states0 ?? {}) };
   for (const { kind, params: p } of nodes) if (kind === 'tag' && states[p.status]) add(`tag${p.status}`, { swatch: 'dot', status: p.status, text: states[p.status] });
   return [...out, ...(extra ?? [])];
 }
@@ -480,20 +498,51 @@ function applyType(kind, own, params, th, iso) {
   }
   if (kind === 'span') { if (own.colors == null) params.colors = grad(own.type, params.typeShade); if (own.color == null) params.color = L.color ?? '$accent'; }
   if (kind === 'tunnel' && own.color == null) params.color = L.color ?? '$accent';
+  if (kind === 'arc') { if (own.color == null && L.color) params.color = L.color; if (own.dash == null && L.dash) params.dash = L.dash; }
 }
 
-export function build(scene, { candidate, audience } = {}) {
-  if (scene.view === '2d') return build2d(scene, { candidate, audience });   // flat block diagram, engine/flat.mjs
+// "facing": "x" on a box turns it by 90 degrees: footprint w x d becomes d x w and the front (with its device front,
+// brand image, text) moves to the right-hand visible face, the side face to the left. Mirrored sites use it so that
+// the fronts of the mirrored half stay visible. "facing": "y" (default) leaves the box as it is.
+function turn(p) {
+  const f = p.facing;
+  delete p.facing;
+  if (f === 'y') return;
+  if (f !== 'x') throw new Error(`"facing": "${f}" - use "y" (front to the lower left, default) or "x" (front to the lower right)`);
+  const [w, d, h] = p.size ?? [1, 1, 1], faces = p.faces ?? {};
+  p.size = [d, w, h];
+  p.faces = { ...faces, front: faces.side, side: faces.front };
+  if (p.titleFace === 'front') p.titleFace = 'side'; else if (p.titleFace === 'side') p.titleFace = 'front';
+}
+
+// "ids": true (opt-in, for editors): the drawn parts of every node are wrapped in <g data-n="<node index>"
+// data-id="<id>">, so a click on the SVG maps back to the scene node. Without it the output stays byte-identical.
+const xmlAttr = v => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+export function tagSince(iso, from, { n, id, ...more } = {}) {
+  const attrs = [n != null ? ` data-n="${n}"` : '', id != null ? ` data-id="${xmlAttr(id)}"` : '',
+    ...Object.entries(more).filter(([, v]) => v != null).map(([k, v]) => ` data-${k}="${xmlAttr(v)}"`)].join('');
+  if (!attrs) return;
+  for (let i = from; i < iso.items.length; i++) iso.items[i].svg = `<g${attrs}>${iso.items[i].svg}</g>`;
+}
+
+export function build(scene0, { candidate, audience, ids, geometry } = {}) {
+  // site templates ("kind": "site", engine/sites.mjs) become plain nodes first; boxes are recognised by their component
+  const scene = expandSites(scene0, node => {
+    if (node.kind === 'box') return { box: true, size: node.size };
+    if (!node.use || scene0.view === '2d') return { box: false };
+    try { const c = component(node.use); return { box: c.kind === 'box', size: c.params?.size }; } catch { return { box: false }; }
+  });
+  if (scene.view === '2d') return build2d(scene, { candidate, audience, ids, geometry });   // flat block diagram, engine/flat.mjs
   const th = theme(scene, { candidate });
   const iso = new Iso(th.tokens, { unit: scene.unit, root: ROOT });
   const ctx = brandContext(scene, { candidate, audience, th });
-  if (scene.view === 'rack') return rack(scene, { iso, ctx, candidate, th });   // rack view: engine/rack.mjs
+  if (scene.view === 'rack') return rack(scene, { iso, ctx, candidate, th, ids, geometry });   // rack view: engine/rack.mjs
   iso.fronts = frontStyle(th, candidate);   // drawn device fronts on box faces ("device" layer)
   const ov = name => th.components[name] ?? {};
   // "glow" on a node (opt-in): a glow node under it, the same as { "use": "glow", "under": "<id>", ... }
   const req = glowRequests(scene.nodes, (g, id) => ({ use: 'glow', ...g, under: id }));
   const nodes = [...req.glows, ...req.nodes].map((node, i) => {
-    try { return isoNode(node); }
+    try { const o = isoNode(node); if (ids && i >= req.glows.length) o.n = i - req.glows.length; return o; }
     catch (e) {
       // name the node (id, else its position in the scene) so it can be found in a long scene
       if (!/^node /.test(e.message)) e.message = `node ${nodeLabel(node, i)}: ${e.message}`;
@@ -516,16 +565,19 @@ export function build(scene, { candidate, audience } = {}) {
     if (!KINDS.includes(kind)) throw new Error(`unknown kind "${kind}".${similar(kind, KINDS)} Primitives: ${KINDS.join(', ')}; components go with "use" (catalog.md).`);
     applyType(kind, own, params, th, iso);
     if (kind === 'box' && params.fitFront) fitFront(params, ctx);
+    if (kind === 'box' && params.facing != null) turn(params);
     return { id, kind, params: brandify(params, ctx) };
   }
   anchors(nodes);       // path points like "srv:front:0.3" (a point on a box's footprint edge)
   levels(nodes, iso);   // stacked levels (opt-in): slabs, risers, per-level draw order
   const crossing = styleParams('crossing', th, candidate);
   placeOn(nodes);
+  vmHosts(nodes);
   crossBeams(nodes, merge(merge(CROSSING, crossing), scene.crossing ?? {}));
   throughTunnels(nodes);
   const byId = Object.fromEntries(nodes.filter(n => n.id).map(n => [n.id, n]));
-  for (const { kind, params } of nodes) {
+  for (const node of nodes) {
+    const { kind, params } = node, k0 = iso.items.length;
     // "under": "<id>" (or a list of ids) centres the node (e.g. a glow) on the footprint of other nodes
     if (params.under) {
       const ts = [].concat(params.under).map(u => byId[u] ?? (() => { throw new Error(`"under": no node with id "${u}".${similar(u, Object.keys(byId))}`); })());
@@ -534,6 +586,14 @@ export function build(scene, { candidate, audience } = {}) {
       params.at = [x0 + w / 2, y0 + d / 2];
       params.footprint = [w, d];
     }
+    // arc ends given as a box id: the centre of its top face
+    if (kind === 'arc') for (const k of ['from', 'to']) {
+      if (typeof params[k] !== 'string') continue;
+      const t = byId[params[k]];
+      if (!t) throw new Error(`arc "${k}": no node with id "${params[k]}".${similar(params[k], Object.keys(byId))}`);
+      const [x, y, z = 0] = t.params.at ?? [0, 0, 0], [w, d, h] = t.params.size ?? [1, 1, 1];
+      params[k] = [x + w / 2, y + d / 2, z + h];
+    }
     // "for": "<id>" attaches a tag to a box (after "on", so it follows the box onto a platform)
     if (params.for) {
       const t = byId[params.for];
@@ -541,6 +601,7 @@ export function build(scene, { candidate, audience } = {}) {
       params.box = { at: t.params.at ?? [0, 0, 0], size: t.params.size ?? [1, 1, 1] };
     }
     iso[kind](params);
+    if (ids) tagSince(iso, k0, { n: node.n, id: node.id });
   }
   // legend: on when the scene asks for it ("legend": true or {...}) or a legend style is under review
   const legendStyle = styleParams('legend', th, candidate);

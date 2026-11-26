@@ -1,3 +1,3 @@
-# Herstellermaterial (Bilder aus Visio-Stencils): Renders nicht einchecken
+# vendor material (images from Visio stencils): do not commit renders
 *.png
 *.svg

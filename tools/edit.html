@@ -1,0 +1,849 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diagram Editor</title>
+<style>
+  :root {
+    --bg: #0f1419; --bg2: #161d25; --bg3: #1d2631; --line: #2a3644; --text: #dfe7ef; --muted: #8b9bab;
+    --accent: #4cc3ff; --warn: #f2c230; --err: #f0605a; --ok: #3cc98a;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--bg); color: var(--text); font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; display: flex; flex-direction: column; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px 12px; background: var(--bg2); border-bottom: 1px solid var(--line); }
+  .brand { font-weight: 600; letter-spacing: .02em; }
+  .brand small { color: var(--muted); font-weight: 400; margin-left: 6px; }
+  #dirty { color: var(--warn); margin-left: 6px; }
+  .group { display: flex; gap: 2px; align-items: center; }
+  .group > label { color: var(--muted); margin-right: 4px; }
+  button, select, input, textarea { font: inherit; color: var(--text); background: var(--bg3); border: 1px solid var(--line); border-radius: 5px; }
+  button { padding: 4px 10px; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .4; cursor: default; }
+  button.on { background: var(--accent); color: #06121c; border-color: var(--accent); }
+  button.danger:hover { border-color: var(--err); color: var(--err); }
+  select, input, textarea { padding: 4px 6px; }
+  input:focus, select:focus, textarea:focus { outline: 1px solid var(--accent); }
+  .tabs button { border-radius: 0; }
+  .tabs button:first-child { border-radius: 5px 0 0 5px; }
+  .tabs button:last-child { border-radius: 0 5px 5px 0; }
+  main { flex: 1; display: flex; min-height: 0; }
+  #stage { flex: 1; overflow: auto; position: relative; background: #0b0f13; }
+  #canvas { display: inline-block; padding: 16px; min-width: 100%; }
+  #canvas svg { display: block; user-select: none; -webkit-user-select: none; }
+  #canvas.tool-select [data-id], #canvas.tool-select [data-n] { cursor: pointer; }
+  #canvas.dragging, #canvas.dragging * { cursor: grabbing !important; }
+  #canvas.tool-connect, #canvas.tool-connect * { cursor: crosshair; }
+  #canvas.tool-text, #canvas.tool-text * { cursor: text; }
+  #canvas.tool-arrow, #canvas.tool-arrow *, #canvas.tool-rect, #canvas.tool-rect * { cursor: crosshair; }
+  .viewerr { margin: 24px; padding: 12px 14px; border: 1px solid var(--err); border-radius: 6px; color: var(--err); background: #2a1414; white-space: pre-wrap; }
+  #zoom { position: absolute; right: 12px; bottom: 12px; display: flex; gap: 2px; }
+  #zoom button { background: var(--bg2); }
+  aside { width: 310px; flex: none; overflow: auto; background: var(--bg2); border-left: 1px solid var(--line); padding: 12px; }
+  aside h3 { margin: 14px 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
+  aside h3:first-child { margin-top: 0; }
+  .field { display: grid; grid-template-columns: 70px 1fr; gap: 6px; align-items: center; margin: 5px 0; }
+  .field > span { color: var(--muted); }
+  .field input, .field select { width: 100%; }
+  .kv { color: var(--muted); }
+  .kv b { color: var(--text); font-weight: 500; }
+  .hint { color: var(--muted); font-size: 12px; margin: 6px 0; }
+  .row { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  ul.list { list-style: none; margin: 0; padding: 0; }
+  ul.list li { display: flex; align-items: center; gap: 6px; padding: 3px 6px; border-radius: 4px; cursor: pointer; }
+  ul.list li:hover { background: var(--bg3); }
+  ul.list li.cur { background: #12324a; }
+  ul.list li span.t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  ul.list li button { padding: 0 6px; line-height: 18px; }
+  .chip { display: inline-block; padding: 0 6px; border-radius: 9px; background: var(--bg3); color: var(--muted); font-size: 11px; }
+  footer { padding: 5px 12px; background: var(--bg2); border-top: 1px solid var(--line); color: var(--muted); min-height: 26px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  footer.warn { color: var(--warn); }
+  footer.err { color: var(--err); }
+  footer.ok { color: var(--ok); }
+  .hidden { display: none !important; }
+  #badge { padding: 3px 10px; border-radius: 5px; background: #5a1414; border: 1px solid var(--err); color: #ffd9d6; font-weight: 600; letter-spacing: .02em; }
+  @media (max-width: 900px) {
+    main { flex-direction: column; }
+    aside { width: auto; max-height: 38vh; border-left: 0; border-top: 1px solid var(--line); }
+    .brand small { display: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">Diagram Editor<small id="file"></small><span id="dirty"></span></div>
+  <div class="group tabs" id="tabs">
+    <button data-view="2d">2D</button><button data-view="iso">Iso</button><button data-view="rack">Rack</button>
+  </div>
+  <div class="group" id="tools">
+    <button data-tool="select" title="Select and move (V)">Select</button>
+    <button data-tool="connect" title="Click two blocks to connect them (C)">Connect</button>
+    <button data-tool="text" title="Click to place a text note (T)">Text</button>
+    <button data-tool="arrow" title="Drag to draw an arrow (A)">Arrow</button>
+    <button data-tool="rect" title="Drag to draw a rectangle (R)">Rect</button>
+  </div>
+  <div class="group" id="connopts">
+    <label for="ltype">Type</label>
+    <select id="ltype">
+      <optgroup label="Link (physical)">
+        <option value="lan">lan</option><option value="san">san</option><option value="wan">wan</option>
+        <option value="vpn">vpn</option><option value="backup">backup</option><option value="tape">tape</option>
+      </optgroup>
+      <optgroup label="Relation (logical state)">
+        <option value="rel:replication">relation: replication</option><option value="rel:copy">relation: backup copy</option>
+      </optgroup>
+    </select>
+  </div>
+  <div class="group" id="isoopts">
+    <label for="isomode">Iso layout</label>
+    <select id="isomode"><option value="mirror">mirror</option><option value="symmetric">symmetric</option></select>
+  </div>
+  <div class="group" id="rackopts">
+    <label for="racksite">Racks</label>
+    <select id="racksite"></select>
+  </div>
+  <div class="group">
+    <button id="undo" title="Undo (Ctrl+Z)">Undo</button>
+    <button id="redo" title="Redo (Ctrl+Y)">Redo</button>
+    <button id="reset" title="Delete the position override of the selected element">Reset position</button>
+  </div>
+  <div class="group">
+    <select id="aud" title="Audience: extern shows only logos cleared for external use"><option value="extern">extern</option><option value="intern">intern</option></select>
+    <button id="save" title="Write the model file (Ctrl+S)">Save</button>
+    <button id="savejson" class="hidden" title="Download the model as JSON">Save model</button>
+    <button id="export" title="Write SVG (and PNG) of every view">Export</button>
+    <button id="exsvg" class="hidden" title="Export the current view as SVG (exact engine output)">SVG</button>
+    <button id="expng" class="hidden" title="Export the current view as PNG (drawn by the browser; system fonts)">PNG</button>
+  </div>
+  <span id="badge" class="hidden">INTERNAL – contains licensed device images, do not share externally</span>
+</header>
+<main>
+  <div id="stage">
+    <div id="canvas"></div>
+    <div id="zoom"><button id="zout" title="Zoom out">−</button><button id="zfit" title="Fit to window">Fit</button><button id="zin" title="Zoom in">+</button></div>
+  </div>
+  <aside id="panel"></aside>
+</main>
+<footer id="status">Loading…</footer>
+
+<!--infra-standalone-->
+<script>
+'use strict';
+// Standalone mode (tools/standalone.mjs): engine, data and model are embedded in this page, nothing is fetched.
+// PAGE: the page as generated (captured before anything changes the DOM), the template for "Save".
+const SA = window.InfraEngine ? JSON.parse(document.getElementById('infra-model').textContent) : null;
+const PAGE = SA ? '<!doctype html>\n' + document.documentElement.outerHTML : null;
+if (SA) window.InfraEngine.load(JSON.parse(document.getElementById('infra-data').textContent));
+// ---------------------------------------------------------------------------------------------------------------
+// state: the model document (the file's JSON, usually { "model": {...} }), undo/redo snapshots, the last render
+// ---------------------------------------------------------------------------------------------------------------
+let doc = null, saved = '', file = '', history = [], future = [], data = null, meta = null;
+let view = '2d', tool = 'select', sel = null, pending = null, rackSite = 'all';
+const zoom = { '2d': null, iso: null, rack: null };   // null = fit to the window on first show
+const C = Math.cos(Math.PI / 6), S = 0.5;               // iso projection (engine/iso.mjs P)
+const $ = id => document.getElementById(id);
+const canvas = $('canvas'), stage = $('stage'), panel = $('panel');
+const model = () => doc.model ?? doc;
+const clone = v => JSON.parse(JSON.stringify(v));
+const r2 = v => Math.round(v * 100) / 100;
+const snap = (v, step) => r2(Math.round(v / step) * step);
+const devById = id => meta?.devices.find(d => d.id === id);
+let memberOf = {};
+
+function status(msg, cls = '') { const s = $('status'); s.textContent = msg; s.className = cls; s.title = msg; }
+
+// ---------- history ----------
+function commit(fn, msg) {
+  const before = JSON.stringify(doc);
+  fn(model());
+  if (JSON.stringify(doc) === before) return;
+  history.push(before);
+  if (history.length > 200) history.shift();
+  future = [];
+  if (msg) status(msg);
+  refresh();
+}
+function undo() { if (!history.length) return; future.push(JSON.stringify(doc)); doc = JSON.parse(history.pop()); status('Undo'); refresh(); }
+function redo() { if (!future.length) return; history.push(JSON.stringify(doc)); doc = JSON.parse(future.pop()); status('Redo'); refresh(); }
+
+// small model helpers
+const layoutOf = (m, v) => ((m.layout ??= {})[v] ??= {});
+function dropEmpty(m) {
+  if (!m.layout) return;
+  for (const k of Object.keys(m.layout)) {
+    if (k === 'sites') for (const s of Object.keys(m.layout.sites)) if (!Object.keys(m.layout.sites[s]).length) delete m.layout.sites[s];
+    if (m.layout[k] && typeof m.layout[k] === 'object' && !Object.keys(m.layout[k]).length) delete m.layout[k];
+  }
+  if (!Object.keys(m.layout).length) delete m.layout;
+}
+const subSite = (s, site) => (typeof s === 'string' ? s.replaceAll('{site}', site.id).replaceAll('{SITE}', site.id.toUpperCase()) : s);
+// raw device entry behind an expanded device: its own entry, or the "*" template
+function rawDevice(m, d) {
+  const own = (m.devices ?? []).findIndex(r => r.id === d.id);
+  if (own >= 0) return { i: own, template: false };
+  const site = (m.sites ?? []).find(s => s.id === d.site);
+  const i = (m.devices ?? []).findIndex(r => r.site === '*' && site && subSite(r.id, site) === d.id);
+  return { i, template: true };
+}
+// "*" template -> one concrete entry per site at the same place (same expansion as tools/model.mjs normalise)
+function splitTemplate(m, i) {
+  const t = m.devices[i];
+  const copies = m.sites.map(site => {
+    const c = { ...clone(t), site: site.id };
+    for (const k of ['id', 'label', 'sub', 'group']) if (c[k] != null) c[k] = subSite(c[k], site);
+    return c;
+  });
+  m.devices.splice(i, 1, ...copies);
+}
+let noteSeq = 0;
+const newNoteId = () => `n${Date.now().toString(36)}${(noteSeq++).toString(36)}`;
+const notesOf = (m, v) => ((m.annotations ??= {})[v] ??= []);
+
+// ---------- server ----------
+async function api(p, body) {
+  if (SA) return localApi(p, body);
+  const r = await fetch(p, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {});
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+// standalone: the same answers as the server, computed by the embedded engine
+function localApi(p, body) {
+  if (p === '/api/model') return { file: SA.file, doc: clone(SA.doc), audience: SA.audience };
+  if (p === '/api/render') {
+    try { const m = window.InfraEngine.editorMeta(body.doc); return { views: window.InfraEngine.editorRender(body.doc, SA.audience, true), meta: m }; }
+    catch (e) { return { error: e.message }; }
+  }
+  throw new Error(`not available in the standalone editor: ${p}`);
+}
+// save a file: File System Access API (Chrome/Edge; the same file again on the next save), else a download
+const handles = {};
+function download(name, blob) {
+  const a = document.createElement('a'), url = URL.createObjectURL(blob);
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+async function saveBlob(kind, name, blob, accept) {
+  if (window.showSaveFilePicker) {
+    try {
+      let h = handles[kind];
+      if (!h) { h = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: accept.description, accept: { [blob.type]: accept.ext } }] }); handles[kind] = h; }
+      const w = await h.createWritable();
+      await w.write(blob); await w.close();
+      return `Saved ${h.name}`;
+    } catch (e) {
+      if (e.name === 'AbortError') return null;
+      delete handles[kind];   // no permission or not supported here: fall back to a download
+    }
+  }
+  download(name, blob);
+  return `Downloaded ${name}`;
+}
+const jsonInHtml = v => JSON.stringify(v).replace(/</g, '\\u003c');
+// the page with the edited model embedded (everything else as generated)
+function pageWithModel() {
+  return PAGE.replace(/(<script id="infra-model" type="application\/json">)[\s\S]*?(<\/script>)/, (_, a, b) => a + jsonInHtml({ ...SA, doc }) + b);
+}
+async function saveStandalone(asJson) {
+  try {
+    const msg = asJson
+      ? await saveBlob('json', SA.file, new Blob([JSON.stringify(doc, null, 1) + '\n'], { type: 'application/json' }), { description: 'Model (JSON)', ext: ['.json'] })
+      : await saveBlob('html', SA.editorFile, new Blob([pageWithModel()], { type: 'text/html' }), { description: 'Diagram editor (HTML)', ext: ['.html'] });
+    if (!msg) { status('Save cancelled'); return; }
+    if (!asJson) { saved = JSON.stringify(doc); updateChrome(); }
+    status(msg + (asJson ? ' (model JSON)' : ' — the editor file with the edited model'), 'ok');
+  } catch (e) { status('Save failed: ' + e.message, 'err'); }
+}
+// export the current view: SVG as the engine writes it, PNG drawn from it by the browser (system fonts)
+function exportName(ext) { return `${SA.file.replace(/(\.model)?\.json$/i, '')}-${curKey()}-${SA.audience}.${ext}`; }
+function exportSvgText() {
+  const v = window.InfraEngine.editorRender(doc, SA.audience, false)[curKey()];
+  if (!v || v.error) throw new Error(v?.error ?? 'nothing to export');
+  return v;
+}
+async function exportView(kind) {
+  try {
+    const v = exportSvgText();
+    if (kind === 'svg') { download(exportName('svg'), new Blob([v.svg], { type: 'image/svg+xml' })); status(`Exported ${exportName('svg')}`, 'ok'); return; }
+    const url = URL.createObjectURL(new Blob([v.svg], { type: 'image/svg+xml' })), img = new Image();
+    await new Promise((ok, fail) => { img.onload = ok; img.onerror = () => fail(new Error('the browser could not draw the SVG')); img.src = url; });
+    // 2x, at most 8000 px on the long side (browser canvas limits; iso pictures are wide)
+    const scale = Math.min(2, 8000 / Math.max(v.width, v.height)), c = document.createElement('canvas');
+    c.width = Math.round(v.width * scale); c.height = Math.round(v.height * scale);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(url);
+    const blob = await new Promise(ok => c.toBlob(ok, 'image/png'));
+    download(exportName('png'), blob);
+    status(`Exported ${exportName('png')} (${c.width}×${c.height}; fonts as installed in this browser)`, 'ok');
+  } catch (e) { status('Export failed: ' + e.message, 'err'); }
+}
+let renderSeq = 0;
+async function refresh() {
+  const seq = ++renderSeq;
+  updateChrome();
+  let res;
+  try { res = await api('/api/render', { doc, audience: $('aud').value }); }
+  catch (e) { status('Render failed: ' + e.message, 'err'); return; }
+  if (seq !== renderSeq) return;   // a newer edit is on its way
+  if (res.error) { status('Model error: ' + res.error + ' (Undo reverts the last change)', 'err'); return; }
+  data = res.views; meta = res.meta;
+  memberOf = {};
+  for (const d of meta.devices) { memberOf[d.id] = d.id; memberOf[`${d.id}-front`] = d.id; for (const m of d.members) memberOf[m] = d.id; }
+  if (sel && !selectionValid()) sel = null;
+  draw();
+  const errs = Object.entries(data).filter(([, v]) => v.error).map(([k, v]) => `${k}: ${v.error}`);
+  if (errs.length) status('View error — ' + errs.join(' | '), 'err');
+}
+function selectionValid() {
+  const m = model();
+  if (sel.kind === 'device') return !!devById(sel.id);
+  if (sel.kind === 'link') return !!m.links?.[sel.src];
+  if (sel.kind === 'relation') return !!m.relations?.[sel.src];
+  if (sel.kind === 'note') return !!m.annotations?.[sel.view]?.some(a => a.id === sel.id);
+  if (sel.kind === 'site') return !!meta.sites.find(s => s.id === sel.id);
+  return false;
+}
+
+// ---------- drawing ----------
+const curKey = () => (view === 'rack' ? (rackSite === 'all' ? 'racks' : `rack-${rackSite}`) : view);
+const cur = () => data?.[curKey()];
+const svgEl = () => canvas.querySelector('svg');
+function draw() {
+  const v = cur();
+  if (!v) { canvas.innerHTML = ''; return; }
+  if (v.error) { canvas.innerHTML = ''; const d = document.createElement('div'); d.className = 'viewerr'; d.textContent = v.error; canvas.appendChild(d); renderPanel(); return; }
+  const sx = stage.scrollLeft, sy = stage.scrollTop;
+  canvas.innerHTML = v.svg;
+  const svg = svgEl();
+  svg.removeAttribute('width'); svg.removeAttribute('height');
+  applyZoom();
+  widenHitAreas();
+  stage.scrollLeft = sx; stage.scrollTop = sy;
+  highlight();
+  renderPanel();
+}
+// thin connectors are hard to hit: a transparent, wide copy of each path of a link, relation or note arrow
+function widenHitAreas() {
+  const svg = svgEl();
+  for (const g of svg.querySelectorAll('[data-n], [data-id^="note:"]')) {
+    const n = sceneNodes()[+g.getAttribute('data-n')];
+    const k = n && (n.kind ?? n.use ?? (n.from ? 'link' : ''));
+    if (!['link', 'arc', 'line', 'beam', 'zone'].includes(k)) continue;
+    // zones (site borders, rectangle notes): only their outline, so blocks inside stay clickable
+    for (const p of g.querySelectorAll(k === 'zone' ? ':scope > g > rect:first-child, :scope > g > polygon:first-child, :scope > rect:first-child, :scope > polygon:first-child' : 'path, polyline, line')) {
+      const c = p.cloneNode(false);
+      for (const a of ['stroke-dasharray', 'marker-end', 'marker-start', 'filter', 'opacity']) c.removeAttribute(a);
+      c.setAttribute('class', 'ed-hit'); c.setAttribute('fill', 'none'); c.setAttribute('stroke', 'transparent'); c.setAttribute('stroke-width', String(r2(12 / (zoom[view] ?? 1)))); c.setAttribute('pointer-events', 'stroke');
+      p.after(c);
+    }
+  }
+}
+function applyZoom() {
+  const svg = svgEl(), v = cur();
+  if (!svg || !v?.width) return;
+  if (zoom[view] == null) zoom[view] = Math.min(1.5, Math.max(0.2, (stage.clientWidth - 40) / v.width));
+  svg.style.width = `${Math.round(v.width * zoom[view])}px`;
+  svg.style.height = `${Math.round(v.height * zoom[view])}px`;
+}
+function setZoom(f) { zoom[view] = f === 'fit' ? null : Math.min(4, Math.max(0.1, (zoom[view] ?? 1) * f)); applyZoom(); highlight(); }
+
+// screen <-> SVG user coordinates
+function toUser(e) {
+  const svg = svgEl(), p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+  return [p.x, p.y];
+}
+// iso: SVG user point -> floor grid point (z = 0); deltas the same way
+const isoInv = ([sx, sy], u) => { const a = sx / (C * u), b = sy / (S * u); return [(a + b) / 2, (b - a) / 2]; };
+const isoFwd = ([x, y], u) => [(x - y) * C * u, (x + y) * S * u];
+
+// elements drawn for a selection (by data-id / data-n)
+const byAttr = (k, v) => [...canvas.querySelectorAll(`[data-${k}="${CSS.escape(String(v))}"]`)];
+function sceneNodes() { return cur()?.scene?.nodes ?? []; }
+function elsOfDevice(id) {
+  const d = devById(id);
+  if (!d) return [];
+  if (view === '2d') return byAttr('id', id);
+  if (view === 'rack') return d.members.flatMap(m => byAttr('id', m));
+  const ids = new Set([id, ...d.members]), out = [...ids].flatMap(m => byAttr('id', m));
+  sceneNodes().forEach((n, i) => { if (n.use === 'tag' && ids.has(n.for)) out.push(...byAttr('n', i)); });
+  return out;
+}
+// scene node index -> what it stands for in the model
+function nodeInfo(i) {
+  const n = sceneNodes()[i];
+  if (!n) return null;
+  const dev = s => memberOf[String(s).split(':')[0]] ?? null;
+  const pair = (list, a, b, type) => list.find(l => ((l.from === a && l.to === b) || (l.from === b && l.to === a)) && (type == null || l.type === type));
+  if (view === '2d') {
+    if (n.kind === 'zone' && !n.id) return siteOfZone(n.title);
+    if (n.kind === 'link' || (!n.kind && n.from)) { const l = pair(meta.links, dev(n.from), dev(n.to), n.type); return l ? { kind: 'link', src: l.src } : null; }
+    if (n.kind === 'arc') { const l = pair(meta.relations, dev(n.from), dev(n.to)); return l ? { kind: 'relation', src: l.src } : null; }
+  } else if (view === 'iso') {
+    if (n.use === 'zone') return siteOfZone([].concat(n.label ?? [])[0]?.text);
+    if (n.use === 'tag') return memberOf[n.for] ? { kind: 'device', id: memberOf[n.for] } : null;
+    if (n.use === 'arc') { const l = pair(meta.relations, dev(n.from), dev(n.to)); return l ? { kind: 'relation', src: l.src } : null; }
+  }
+  return null;
+}
+function siteOfZone(title) {
+  if (!title) return null;
+  const s = meta.sites.find(s => title === s.name || String(title).startsWith(`${s.name} · `));
+  return s ? { kind: 'site', id: s.id } : null;
+}
+function sceneIndicesOf(selection) {
+  const out = [];
+  sceneNodes().forEach((n, i) => { const k = nodeInfo(i); if (k && k.kind === selection.kind && (k.src === selection.src && k.src != null || k.id === selection.id && k.id != null)) out.push(i); });
+  return out;
+}
+function elsOfSelection(s) {
+  if (!s) return [];
+  if (s.kind === 'device') return elsOfDevice(s.id);
+  if (s.kind === 'note') return s.view === view ? byAttr('id', `note:${s.id}`) : [];
+  return sceneIndicesOf(s).flatMap(i => byAttr('n', i));
+}
+function siteEls(siteId) {
+  const out = sceneIndicesOf({ kind: 'site', id: siteId }).flatMap(i => byAttr('n', i));
+  for (const d of meta.devices) if (d.site === siteId) out.push(...elsOfDevice(d.id));
+  return out;
+}
+// selection outline: union of the client rects, drawn in an overlay group
+function highlight() {
+  const svg = svgEl();
+  if (!svg) return;
+  svg.querySelector('#ed-overlay')?.remove();
+  const marks = [];
+  if (sel) marks.push([elsOfSelection(sel), '#4cc3ff']);
+  if (pending) marks.push([elsOfDevice(pending), '#f2c230']);
+  if (!marks.some(([e]) => e.length)) return;
+  const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  g.id = 'ed-overlay'; g.setAttribute('pointer-events', 'none');
+  const inv = svg.getScreenCTM().inverse();
+  for (const [els, color] of marks) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const el of els) { const r = el.getBoundingClientRect(); if (!r.width && !r.height) continue; x0 = Math.min(x0, r.left); y0 = Math.min(y0, r.top); x1 = Math.max(x1, r.right); y1 = Math.max(y1, r.bottom); }
+    if (!isFinite(x0)) continue;
+    const a = new DOMPoint(x0, y0).matrixTransform(inv), b = new DOMPoint(x1, y1).matrixTransform(inv), pad = 4 / (zoom[view] ?? 1);
+    const r = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    Object.entries({ x: a.x - pad, y: a.y - pad, width: b.x - a.x + 2 * pad, height: b.y - a.y + 2 * pad, rx: 4, fill: 'none', stroke: color, 'stroke-width': 2 / (zoom[view] ?? 1), 'stroke-dasharray': `${6 / (zoom[view] ?? 1)} ${4 / (zoom[view] ?? 1)}` })
+      .forEach(([k, v]) => r.setAttribute(k, v));
+    g.appendChild(r);
+  }
+  svg.appendChild(g);
+}
+
+// ---------- hit test ----------
+function hit(target) {
+  const e = target.closest?.('[data-id], [data-n]');
+  if (!e || !canvas.contains(e)) return null;
+  // the innermost tagged element with an id wins (rack items inside a cabinet), else the node index
+  const withId = target.closest('[data-id]');
+  if (withId) {
+    const id = withId.getAttribute('data-id');
+    if (id.startsWith('note:')) return { kind: 'note', view, id: id.slice(5) };
+    if (memberOf[id]) return view === 'rack' ? { kind: 'device', id: memberOf[id], member: id, el: withId } : { kind: 'device', id: memberOf[id] };
+  }
+  const withN = target.closest('[data-n]');
+  return withN ? nodeInfo(+withN.getAttribute('data-n')) : null;
+}
+
+// ---------- pointer: select, drag, connect, draw notes ----------
+let drag = null;
+canvas.addEventListener('pointerdown', e => {
+  if (e.button !== 0 || !svgEl() || !cur() || cur().error) return;
+  // connect: the block under the pointer, even below a connector's (wide) hit area
+  // select: a widened hit area over a block gives way to the block (the connector can be picked elsewhere)
+  const below = kinds => document.elementsFromPoint(e.clientX, e.clientY).filter(el => !el.classList?.contains('ed-hit')).map(hit).find(x => x && kinds.includes(x.kind));
+  const h = tool === 'connect' ? below(['device']) ?? hit(e.target)
+    : e.target.classList?.contains('ed-hit') ? below(['device', 'note']) ?? hit(e.target) : hit(e.target), p = toUser(e);
+  if (tool === 'connect') {
+    if (!h || h.kind !== 'device') { pending = null; highlight(); status('Connect: click a block, then a second one'); return; }
+    if (!pending) { pending = h.id; highlight(); status(`Connect: ${h.id} → click the second block (Esc cancels)`); return; }
+    if (pending === h.id) return;
+    const a = pending, b = h.id, t = $('ltype').value;
+    pending = null;
+    commit(m => {
+      if (t.startsWith('rel:')) (m.relations ??= []).push({ from: a, to: b, type: t.slice(4), both: true });
+      else (m.links ??= []).push({ from: a, to: b, type: t });
+    }, `Added ${t.startsWith('rel:') ? 'relation' : 'link'} ${a} → ${b} (${t.replace('rel:', '')})`);
+    sel = t.startsWith('rel:') ? { kind: 'relation', src: (model().relations.length - 1) } : { kind: 'link', src: model().links.length - 1 };
+    return;
+  }
+  if (tool === 'text' || tool === 'arrow' || tool === 'rect') {
+    if (view === 'rack') { status('Notes are available in the 2D and Iso views', 'warn'); return; }
+    if (tool === 'text') {
+      // a note with placeholder text, its Text field focused in the side panel to type over
+      const at = notePoint(p), id = newNoteId();
+      setTool('select');
+      sel = { kind: 'note', view, id };
+      focusNote = true;
+      commit(m => notesOf(m, view).push({ id, type: 'text', at, text: 'Note' }), 'Added text note — type its text in the side panel');
+      return;
+    }
+    drag = { mode: 'draw', start: p, startScreen: [e.clientX, e.clientY] };
+    canvas.setPointerCapture(e.pointerId);
+    return;
+  }
+  // select tool
+  sel = h ? { kind: h.kind, id: h.id, src: h.src, view: h.view, member: h.member } : null;
+  highlight(); renderPanel();
+  if (!h || !['device', 'note', 'site'].includes(h.kind)) return;
+  if (h.kind === 'device' && view !== 'rack' && !canMove(h.id)) return;
+  const els = h.kind === 'device' ? (view === 'rack' ? byAttr('id', h.member) : elsOfDevice(h.id)) : h.kind === 'site' ? siteEls(h.id) : byAttr('id', `note:${h.id}`);
+  drag = { mode: 'move', h, start: p, startScreen: [e.clientX, e.clientY], els, moved: false, delta: null };
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const p = toUser(e), dx = p[0] - drag.start[0], dy = p[1] - drag.start[1];
+  if (!drag.moved && Math.hypot(e.clientX - drag.startScreen[0], e.clientY - drag.startScreen[1]) < 4) return;
+  drag.moved = true;
+  canvas.classList.add('dragging');
+  if (drag.mode === 'draw') { previewShape(drag.start, p); return; }
+  const r = moveDelta(drag.h, dx, dy);
+  drag.delta = r;
+  for (const el of drag.els) el.setAttribute('transform', `translate(${r.screen[0]} ${r.screen[1]})`);
+  highlight();
+  if (r.warn) status(r.warn, 'warn'); else if (r.text) status(r.text);
+});
+canvas.addEventListener('pointerup', e => {
+  if (!drag) return;
+  const d = drag;
+  drag = null;
+  canvas.classList.remove('dragging');
+  canvas.querySelector('#ed-preview')?.remove();
+  if (!d.moved) return;
+  const p = toUser(e);
+  if (d.mode === 'draw') {
+    const a = notePoint(d.start), b = notePoint(p), id = newNoteId();
+    if (tool === 'arrow') {
+      if (a[0] === b[0] && a[1] === b[1]) return;
+      commit(m => notesOf(m, view).push({ id, type: 'arrow', from: a, to: b }), 'Added arrow');
+    } else {
+      const at = [Math.min(a[0], b[0]), Math.min(a[1], b[1])], size = [r2(Math.abs(b[0] - a[0])), r2(Math.abs(b[1] - a[1]))];
+      if (!size[0] || !size[1]) return;
+      commit(m => notesOf(m, view).push({ id, type: 'rect', at, size }), 'Added rectangle');
+    }
+    sel = { kind: 'note', view, id };
+    return;
+  }
+  const r = d.delta;
+  if (!r || r.warn) { for (const el of d.els) el.removeAttribute('transform'); highlight(); if (r?.warn) status(r.warn + ' — not moved', 'warn'); return; }
+  if (!r.apply) { for (const el of d.els) el.removeAttribute('transform'); highlight(); return; }
+  commit(r.apply, r.text);
+});
+canvas.addEventListener('pointercancel', () => { if (drag) { for (const el of drag.els ?? []) el.removeAttribute('transform'); drag = null; canvas.classList.remove('dragging'); } });
+
+// devices that have a generated position in this view (clouds and blocks; not items that only exist elsewhere)
+function canMove(id) { return !!nodeAt(id); }
+// position the override replaces: 2D the block / cloud "at"; iso the corner of the block's footprint, i.e. the
+// smallest x and y over its member boxes (members run along +x, mirrored sites from the far end, turned ones along y)
+function nodeAt(id) {
+  const d = devById(id);
+  if (!d) return null;
+  const nodes = sceneNodes();
+  if (view === '2d') return nodes.find(n => n.id === id && Array.isArray(n.at)) ?? null;
+  const boxes = nodes.filter(n => d.members.includes(n.id) && Array.isArray(n.at));
+  if (!boxes.length) return nodes.find(n => n.id === id && Array.isArray(n.at)) ?? null;
+  return { at: [Math.min(...boxes.map(b => b.at[0])), Math.min(...boxes.map(b => b.at[1]))] };
+}
+const notePoint = p => (view === '2d' ? [snap(p[0] / cur().unit, 0.5), snap(p[1] / cur().unit, 0.5)] : isoInv(p, cur().unit).map(v => snap(v, 0.25)));
+
+// drag delta (SVG user units) -> snapped model change, preview offset (screen) and the commit function
+function moveDelta(h, dx, dy) {
+  const u = cur().unit;
+  if (view === 'rack') {
+    const el = byAttr('id', h.member)[0], u0 = +el.getAttribute('data-u'), hh = +el.getAttribute('data-h'), ri = el.getAttribute('data-rack');
+    const cab = canvas.querySelector(`[data-rack="${ri}"][data-uh]`), U = +cab.getAttribute('data-uh'), units = +cab.getAttribute('data-units');
+    const nu = u0 - Math.round(dy / U);
+    const r = { screen: [0, (u0 - nu) * U], text: `${h.member}: U${u0} → U${nu}` };
+    if (nu === u0) return r;
+    if (nu < 1 || nu + hh - 1 > units) return { ...r, warn: `${h.member} does not fit at U${nu} (rack has ${units} U)` };
+    for (const o of canvas.querySelectorAll(`[data-rack="${ri}"][data-id][data-u]`)) {
+      if (o === el) continue;
+      const ou = +o.getAttribute('data-u'), oh = +o.getAttribute('data-h');
+      if (nu <= ou + oh - 1 && ou <= nu + hh - 1) return { ...r, warn: `Collision: ${h.member} at U${nu} overlaps ${o.getAttribute('data-id')} (U${ou}${oh > 1 ? `–${ou + oh - 1}` : ''})` };
+    }
+    return { ...r, apply: m => { layoutOf(m, 'rack')[h.member] = nu; } };
+  }
+  if (view === '2d') {
+    if (h.kind === 'device') {
+      const at0 = nodeAt(h.id).at, at = [Math.round(at0[0] + dx / u), Math.round(at0[1] + dy / u)];
+      return { screen: [(at[0] - at0[0]) * u, (at[1] - at0[1]) * u], text: `${h.id} → [${at}]`, apply: at[0] === at0[0] && at[1] === at0[1] ? null : m => { layoutOf(m, '2d')[h.id] = at; } };
+    }
+    const step = h.kind === 'site' ? 1 : 0.5, g = [snap(dx / u, step), snap(dy / u, step)];
+    return { screen: [g[0] * u, g[1] * u], text: `${h.kind === 'site' ? 'Site ' + h.id : 'Note'} moved by [${g}]`, apply: g[0] || g[1] ? m => shiftBy(m, h, g) : null };
+  }
+  // iso: on the floor plane, z = 0
+  const w = isoInv([dx, dy], u);
+  if (h.kind === 'device') {
+    const at0 = nodeAt(h.id).at, at = [snap(at0[0] + w[0], 0.5), snap(at0[1] + w[1], 0.5)], g = [r2(at[0] - at0[0]), r2(at[1] - at0[1])];
+    return { screen: isoFwd(g, u), text: `${h.id} → [${at}]`, apply: g[0] || g[1] ? m => { layoutOf(m, 'iso')[h.id] = at; } : null };
+  }
+  const g = h.kind === 'site' ? [snap(w[0], 0.5), snap(w[1], 0.5)] : [snap(w[0], 0.25), snap(w[1], 0.25)];
+  return { screen: isoFwd(g, u), text: `${h.kind === 'site' ? 'Site ' + h.id : 'Note'} moved by [${g}]`, apply: g[0] || g[1] ? m => shiftBy(m, h, g) : null };
+}
+// sites: offset relative to the automatic placement, layout.sites[id][view]; notes: every point of the note
+function shiftBy(m, h, g) {
+  if (h.kind === 'site') {
+    const s = ((m.layout ??= {}).sites ??= {})[h.id] ??= {}, o = s[view] ?? [0, 0];
+    s[view] = [r2(o[0] + g[0]), r2(o[1] + g[1])];
+    if (!s[view][0] && !s[view][1]) delete s[view];
+    dropEmpty(m);
+    return;
+  }
+  const a = notesOf(m, view).find(a => a.id === h.id);
+  if (!a) return;
+  const add = p => [r2(p[0] + g[0]), r2(p[1] + g[1])];
+  if (a.at) a.at = add(a.at);
+  if (a.from) { a.from = add(a.from); a.to = add(a.to); }
+}
+// rubber band while drawing an arrow or a rectangle
+function previewShape(a, b) {
+  const svg = svgEl();
+  let g = svg.querySelector('#ed-preview');
+  if (!g) { g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.id = 'ed-preview'; g.setAttribute('pointer-events', 'none'); svg.appendChild(g); }
+  const k = 1 / (zoom[view] ?? 1), st = `fill="none" stroke="#f2c230" stroke-width="${2 * k}" stroke-dasharray="${6 * k} ${4 * k}"`;
+  if (tool === 'arrow') g.innerHTML = `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" ${st}/><circle cx="${b[0]}" cy="${b[1]}" r="${4 * k}" fill="#f2c230"/>`;
+  else if (view === '2d') g.innerHTML = `<rect x="${Math.min(a[0], b[0])}" y="${Math.min(a[1], b[1])}" width="${Math.abs(b[0] - a[0])}" height="${Math.abs(b[1] - a[1])}" ${st}/>`;
+  else {
+    // iso: the floor rectangle between the two corner points
+    const u = cur().unit, p = isoInv(a, u), q = isoInv(b, u);
+    const pts = [[p[0], p[1]], [q[0], p[1]], [q[0], q[1]], [p[0], q[1]]].map(c => isoFwd(c, u).join(',')).join(' ');
+    g.innerHTML = `<polygon points="${pts}" ${st}/>`;
+  }
+}
+
+// ---------- side panel ----------
+function el(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'class') e.className = v; else e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids.flat()) if (c != null) e.append(c);
+  return e;
+}
+const field = (label, input) => el('div', { class: 'field' }, el('span', {}, label), input);
+function textInput(value, onchange, attrs = {}) {
+  const i = el('input', { type: 'text', value: value ?? '', ...attrs });
+  i.addEventListener('change', () => onchange(i.value));
+  i.addEventListener('keydown', e => { if (e.key === 'Enter') i.blur(); e.stopPropagation(); });
+  return i;
+}
+let editScope = 'site', focusNote = false;
+function renderPanel() {
+  panel.innerHTML = '';
+  if (!meta) return;
+  const m = model();
+  panel.append(el('h3', {}, 'Selection'));
+  if (!sel) panel.append(el('div', { class: 'hint' }, tool === 'select' ? 'Click a block, a connection, a site border or a note. Drag to move it.' : toolHint()));
+  else if (sel.kind === 'device') panelDevice(sel.id);
+  else if (sel.kind === 'link' || sel.kind === 'relation') panelLink(sel.kind, sel.src);
+  else if (sel.kind === 'note') panelNote(sel.view, sel.id);
+  else if (sel.kind === 'site') panelSite(sel.id);
+  // lists
+  const lists = [['Links', 'link', m.links ?? []], ['Relations', 'relation', m.relations ?? []]];
+  for (const [title, kind, list] of lists) {
+    panel.append(el('h3', {}, `${title} (${list.length})`));
+    panel.append(el('ul', { class: 'list' }, list.map((l, i) => el('li', { class: sel?.kind === kind && sel.src === i ? 'cur' : null, title: 'Select', onclick: () => { sel = { kind, src: i }; highlight(); renderPanel(); } },
+      el('span', { class: 't' }, `${l.from} → ${l.to}`), el('span', { class: 'chip' }, l.type ?? ''),
+      el('button', { class: 'danger', title: 'Delete', onclick: ev => { ev.stopPropagation(); deleteLink(kind, i); } }, '×')))));
+  }
+  if (view !== 'rack') {
+    const notes = m.annotations?.[view] ?? [];
+    panel.append(el('h3', {}, `Notes in ${view === '2d' ? '2D' : 'Iso'} (${notes.length})`));
+    if (!notes.length) panel.append(el('div', { class: 'hint' }, 'Use Text, Arrow or Rect in the toolbar.'));
+    panel.append(el('ul', { class: 'list' }, notes.map(a => el('li', { class: sel?.kind === 'note' && sel.id === a.id ? 'cur' : null, onclick: () => { sel = { kind: 'note', view, id: a.id }; highlight(); renderPanel(); } },
+      el('span', { class: 't' }, a.type === 'arrow' ? `Arrow [${a.from}] → [${a.to}]` : `${a.type === 'rect' ? 'Rect' : 'Text'}${a.text ? ': ' + a.text : ''}`),
+      el('button', { class: 'danger', title: 'Delete', onclick: ev => { ev.stopPropagation(); deleteNote(view, a.id); } }, '×')))));
+  }
+  const w = Object.values(data ?? {}).flatMap(v => v.warnings ?? []);
+  if (w.length) { panel.append(el('h3', {}, 'Warnings')); for (const x of [...new Set(w)]) panel.append(el('div', { class: 'hint' }, x)); }
+}
+function toolHint() {
+  return { connect: 'Click a block, then a second block. The type comes from the "Type" menu (links are physical, relations are logical states drawn as arcs).',
+    text: 'Click where the note should go.', arrow: 'Drag from the start to the end of the arrow.', rect: 'Drag from one corner to the other.' }[tool] ?? '';
+}
+function panelDevice(id) {
+  const d = devById(id), m = model(), raw = rawDevice(m, d);
+  const posKey = view === 'rack' ? sel.member : id, over = view === 'rack' ? m.layout?.rack?.[posKey] : m.layout?.[view]?.[id];
+  panel.append(el('div', { class: 'kv' }, el('b', {}, id), ` · ${d.type}${d.site ? ` · site ${d.site}` : ''}${d.members.length > 1 ? ` · ${d.members.length} members` : ''}`));
+  if (view === 'rack' && sel.member) panel.append(el('div', { class: 'kv' }, 'Rack item ', el('b', {}, sel.member)));
+  if (raw.template) {
+    const scope = el('select', { onchange: e => { editScope = e.target.value; } },
+      el('option', { value: 'site', selected: editScope === 'site' }, `this site only (${d.site})`), el('option', { value: 'all', selected: editScope === 'all' }, 'all sites (template)'));
+    panel.append(field('Change', scope));
+    panel.append(el('div', { class: 'hint' }, 'This device comes from a template for every site. "This site only" splits the template into one entry per site; in "all sites" {site} and {SITE} stand for the site id.'));
+  }
+  const rawEntry = raw.i >= 0 ? m.devices[raw.i] : null;
+  const value = k => (raw.template && editScope === 'all' ? rawEntry?.[k] : d[k]);
+  const set = k => v => commit(mm => {
+    let r = rawDevice(mm, d);
+    if (r.template && editScope === 'site') { splitTemplate(mm, r.i); r = rawDevice(mm, d); }
+    const e = mm.devices[r.i];
+    if (v === '') delete e[k]; else e[k] = v;
+  }, `${id}: ${k} changed`);
+  panel.append(field('Label', textInput(value('label'), set('label'), { placeholder: d.id })));
+  panel.append(field('Sub', textInput(value('sub'), set('sub'))));
+  if (d.members.length > 1 || d.group != null) panel.append(field('Group', textInput(value('group'), set('group'), { placeholder: 'card title' })));
+  panel.append(el('div', { class: 'kv' }, 'Position: ', el('b', {}, over != null ? `override ${JSON.stringify(over)}` : 'automatic')));
+  panel.append(el('div', { class: 'row' }, el('button', { disabled: over == null, onclick: resetPosition }, 'Reset position'),
+    el('button', { onclick: () => { tool = 'connect'; pending = id; updateChrome(); highlight(); status(`Connect: ${id} → click the second block`); } }, 'Connect from here')));
+}
+function panelLink(kind, i) {
+  const m = model(), list = kind === 'link' ? m.links : m.relations, l = list[i];
+  panel.append(el('div', { class: 'kv' }, el('b', {}, kind === 'link' ? 'Link' : 'Relation'), ` ${l.from} → ${l.to}`));
+  if (/\{site\}/.test(l.from + l.to)) panel.append(el('div', { class: 'hint' }, 'Template entry: it applies to every site.'));
+  const types = kind === 'link' ? ['lan', 'san', 'wan', 'vpn', 'backup', 'tape', ...meta.linkTypes] : ['replication', 'copy', ...meta.linkTypes];
+  const typeSel = el('select', { onchange: e => commit(mm => { (kind === 'link' ? mm.links : mm.relations)[i].type = e.target.value; }, 'Type changed') },
+    [...new Set([l.type, ...types])].map(t => el('option', { value: t, selected: t === l.type }, t)));
+  panel.append(field('Type', typeSel));
+  panel.append(field('Label', textInput(l.label, v => commit(mm => { const e = (kind === 'link' ? mm.links : mm.relations)[i]; if (v) e.label = v; else delete e.label; }, 'Label changed'))));
+  if (kind === 'relation') {
+    const both = el('input', { type: 'checkbox', checked: !!l.both, onchange: e => commit(mm => { const r = mm.relations[i]; if (e.target.checked) r.both = true; else delete r.both; }, 'Arrow heads changed') });
+    panel.append(field('Both ways', both));
+  }
+  panel.append(el('div', { class: 'row' }, el('button', { class: 'danger', onclick: () => deleteLink(kind, i) }, `Delete ${kind}`)));
+}
+function panelNote(v, id) {
+  const a = model().annotations?.[v]?.find(a => a.id === id);
+  if (!a) return;
+  const upd = (k, conv = x => x) => val => commit(mm => { const n = notesOf(mm, v).find(n => n.id === id); if (val === '' || val == null) delete n[k]; else n[k] = conv(val); }, 'Note changed');
+  panel.append(el('div', { class: 'kv' }, el('b', {}, a.type === 'rect' ? 'Rectangle' : a.type === 'arrow' ? 'Arrow' : 'Text'), ` note in ${v === '2d' ? '2D' : 'Iso'}`));
+  if (a.type !== 'arrow') {
+    const t = textInput(a.text, upd('text'));
+    panel.append(field('Text', t));
+    if (focusNote) { focusNote = false; t.focus(); t.select(); }
+  }
+  if (a.type === 'text') panel.append(field('Size', textInput(a.size, upd('size', Number), { placeholder: v === '2d' ? '16 (px)' : '0.6 (grid)' })));
+  const col = el('input', { type: 'color', value: a.color ?? (a.type === 'text' ? '#ffffff' : '#f2c230') });
+  col.addEventListener('change', () => upd('color')(col.value));
+  panel.append(field('Colour', el('div', { class: 'row', style: 'margin:0' }, col, el('button', { onclick: () => upd('color')('') }, 'Default'))));
+  const pts = a.type === 'arrow' ? `[${a.from}] → [${a.to}]` : `[${a.at}]${a.size && a.type === 'rect' ? ` size [${a.size}]` : ''}`;
+  panel.append(el('div', { class: 'kv' }, 'At ', el('b', {}, pts), v === '2d' ? ' (grid units)' : ' (floor units)'));
+  panel.append(el('div', { class: 'row' }, el('button', { class: 'danger', onclick: () => deleteNote(v, id) }, 'Delete note')));
+}
+function panelSite(id) {
+  const s = meta.sites.find(s => s.id === id), off = model().layout?.sites?.[id] ?? {};
+  panel.append(el('div', { class: 'kv' }, el('b', {}, s.name), ` · site ${id}${s.sub ? ` · ${s.sub}` : ''}`));
+  panel.append(el('div', { class: 'hint' }, 'Drag the site border to move the whole site (with all its devices) on the floor. The offset is stored relative to the automatic placement.'));
+  for (const v of ['2d', 'iso']) panel.append(el('div', { class: 'kv' }, `Offset ${v}: `, el('b', {}, off[v] ? `[${off[v]}]` : 'none')));
+  panel.append(el('div', { class: 'row' }, el('button', { disabled: !off[view], onclick: resetPosition }, `Reset offset (${view})`)));
+}
+
+// ---------- actions ----------
+function deleteLink(kind, i) {
+  commit(m => { (kind === 'link' ? m.links : m.relations).splice(i, 1); }, `Deleted ${kind}`);
+  if (sel && sel.kind === kind) sel = null;
+}
+function deleteNote(v, id) {
+  commit(m => { const list = notesOf(m, v), i = list.findIndex(a => a.id === id); if (i >= 0) list.splice(i, 1); if (!list.length) delete m.annotations[v]; if (!Object.keys(m.annotations).length) delete m.annotations; }, 'Deleted note');
+  if (sel?.kind === 'note' && sel.id === id) sel = null;
+}
+function resetPosition() {
+  if (!sel) { status('Select an element first', 'warn'); return; }
+  if (sel.kind === 'device') {
+    const key = view === 'rack' ? sel.member : sel.id, v = view === 'rack' ? 'rack' : view;
+    if (model().layout?.[v]?.[key] == null) { status(`${key} has no position override in this view`); return; }
+    commit(m => { delete m.layout[v][key]; dropEmpty(m); }, `${key}: position reset`);
+  } else if (sel.kind === 'site') {
+    if (!model().layout?.sites?.[sel.id]?.[view]) { status('This site has no offset in this view'); return; }
+    commit(m => { delete m.layout.sites[sel.id][view]; dropEmpty(m); }, `Site ${sel.id}: offset reset`);
+  } else status('Reset position applies to blocks, rack items and sites', 'warn');
+}
+async function save() {
+  if (SA) return saveStandalone(false);
+  try { const r = await api('/api/save', { doc }); saved = JSON.stringify(doc); updateChrome(); status(`Saved ${r.file}`, 'ok'); }
+  catch (e) { status('Save failed: ' + e.message, 'err'); }
+}
+async function exportAll() {
+  status('Exporting…');
+  try {
+    const r = await api('/api/export', { doc, audience: $('aud').value });
+    const png = r.png ? `PNG via ${r.png}` : `no PNG (${r.pngSkipped})`;
+    status(`Exported ${r.files.length} files to ${r.dir} — ${png}${r.errors.length ? ' — ' + r.errors.join('; ') : ''}`, r.errors.length ? 'warn' : 'ok');
+  } catch (e) { status('Export failed: ' + e.message, 'err'); }
+}
+
+// ---------- chrome: tabs, tools, options ----------
+function updateChrome() {
+  for (const b of document.querySelectorAll('#tabs button')) b.classList.toggle('on', b.dataset.view === view);
+  for (const b of document.querySelectorAll('#tools button')) {
+    b.classList.toggle('on', b.dataset.tool === tool);
+    b.disabled = view === 'rack' && !['select'].includes(b.dataset.tool);
+  }
+  canvas.className = `tool-${tool}`;
+  $('isoopts').classList.toggle('hidden', view !== 'iso');
+  $('rackopts').classList.toggle('hidden', view !== 'rack');
+  $('undo').disabled = !history.length; $('redo').disabled = !future.length;
+  $('dirty').textContent = doc && JSON.stringify(doc) !== saved ? '● unsaved' : '';
+  if (doc) $('isomode').value = model().isoMode ?? 'mirror';
+  const rs = $('racksite'), sites = model()?.sites ?? [];
+  if (rs.options.length !== sites.length + 1) {
+    rs.innerHTML = '';
+    rs.append(el('option', { value: 'all' }, 'All sites side by side'), ...sites.map(s => el('option', { value: s.id }, s.name ?? s.id)));
+  }
+  rs.value = rackSite;
+}
+function setView(v) {
+  view = v; if (v === 'rack' && tool !== 'select') tool = 'select';
+  pending = null;
+  if (sel && (sel.kind === 'note' || (sel.kind === 'site' && v === 'rack'))) sel = null;
+  updateChrome(); draw();
+}
+function setTool(t) { tool = t; pending = null; updateChrome(); highlight(); renderPanel(); status(toolHint() || 'Select: click to select, drag to move'); }
+document.querySelectorAll('#tabs button').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
+document.querySelectorAll('#tools button').forEach(b => b.addEventListener('click', () => setTool(b.dataset.tool)));
+$('undo').onclick = undo; $('redo').onclick = redo; $('reset').onclick = resetPosition;
+$('save').onclick = save; $('export').onclick = exportAll;
+$('aud').onchange = refresh;
+$('zin').onclick = () => setZoom(1.25); $('zout').onclick = () => setZoom(0.8); $('zfit').onclick = () => setZoom('fit');
+$('racksite').onchange = e => { rackSite = e.target.value; draw(); };
+$('isomode').onchange = e => commit(m => { if (e.target.value === 'mirror') delete m.isoMode; else m.isoMode = e.target.value; }, `Iso layout: ${e.target.value}`);
+stage.addEventListener('wheel', e => { if (e.ctrlKey) { e.preventDefault(); setZoom(e.deltaY < 0 ? 1.1 : 1 / 1.1); } }, { passive: false });
+window.addEventListener('keydown', e => {
+  if (e.target.matches?.('input, textarea, select')) return;
+  const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
+  if (mod && k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
+  else if (mod && (k === 'y' || (k === 'z' && e.shiftKey))) { e.preventDefault(); redo(); }
+  else if (mod && k === 's') { e.preventDefault(); save(); }
+  else if (k === 'escape') { pending = null; sel = null; if (tool !== 'select') setTool('select'); highlight(); renderPanel(); }
+  else if ((k === 'delete' || k === 'backspace') && sel) {
+    if (sel.kind === 'link' || sel.kind === 'relation') deleteLink(sel.kind, sel.src);
+    else if (sel.kind === 'note') deleteNote(sel.view, sel.id);
+  }
+  else if (!mod && view !== 'rack' && { v: 1, c: 1, t: 1, a: 1, r: 1 }[k]) setTool({ v: 'select', c: 'connect', t: 'text', a: 'arrow', r: 'rect' }[k]);
+  else if (!mod && k === 'v') setTool('select');
+});
+window.addEventListener('beforeunload', e => { if (doc && JSON.stringify(doc) !== saved) { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('resize', () => highlight());
+
+(async () => {
+  try {
+    const r = await api('/api/model');
+    doc = r.doc; file = r.file; saved = JSON.stringify(doc);
+    $('file').textContent = SA ? `${file} · standalone (${SA.editorFile})` : file; $('aud').value = r.audience;
+    if (SA) {
+      // audience is fixed by the generator (the images embedded); export per view; Save writes this page anew
+      $('aud').disabled = true;
+      $('aud').title = 'Audience of this editor file (set when it was generated)';
+      $('export').classList.add('hidden');
+      for (const id of ['savejson', 'exsvg', 'expng']) $(id).classList.remove('hidden');
+      $('save').title = 'Save this editor file with the edited model (Ctrl+S)';
+      $('savejson').onclick = () => saveStandalone(true);
+      $('exsvg').onclick = () => exportView('svg');
+      $('expng').onclick = () => exportView('png');
+      $('badge').classList.toggle('hidden', SA.audience !== 'intern');
+    }
+    document.title = `Diagram Editor · ${file.split(/[\\/]/).pop()}`;
+    updateChrome();
+    await refresh();
+    if (!$('status').className) status('Ready. Drag blocks to move them, click to edit, Connect to add links.');
+  } catch (e) { status('Could not load the model: ' + e.message, 'err'); }
+})();
+</script>
+</body>
+</html>

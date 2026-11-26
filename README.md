@@ -46,6 +46,8 @@ the engine draws it.
   build.
 - **Device fronts from Visio stencils** when needed, without Windows and without Visio (your own or licensed
   stencils whose licence allows conversion).
+- **Environment model, editor, Visio:** one model for 2D, iso and rack, a browser editor for hand adjustments (also
+  as one offline HTML file) and a `.vsdx` export to keep editing in Visio.
 - **Your own device images:** hand the agent a photo or front image of a device and it builds a component from it,
   kept locally in your workspace.
 - **Deterministic:** the same scene gives the same SVG byte for byte; `tools/snapshot.mjs` checks this.
@@ -159,7 +161,8 @@ renames anything there:
 
 ### Roadmap / planned
 
-- **Reusing existing Visio diagrams (`.vsdx`): planned, not implemented yet.** The intended prompt:
+- **Reusing existing Visio diagrams (`.vsdx` import): planned, not implemented yet.** (Exporting to Visio works, see
+  [Visio export](#visio-export); this item is about reading finished drawings.) The intended prompt:
 
   > Our finished Visio diagrams are in `<folder>`. Reuse their layouts and building blocks for the new diagram.
 
@@ -260,7 +263,7 @@ The cloud agent needs Node.js ≥ 18 in its environment (available on GitHub run
    `stencils/stencil-index.json`, `brands.local.json`, `scenes/`, `out/`, `README.md`), then uses and extends B on
    every call; it never writes to A.
 
-Workflow, limits (20 files, 5 MB per file; the package has 13 extra files under 1 MB) and failure patterns:
+Workflow, limits (20 files, 5 MB per file; the package has 14 extra files, about 1.3 MB) and failure patterns:
 [docs/cowork.md](docs/cowork.md).
 
 ## Prompt examples
@@ -300,6 +303,8 @@ Every folder in [examples/](examples/) has the prompt (`prompt.md`), the generat
 | [09 Device fronts from Visio stencils](examples/09-stencils/) | 2d, iso, rack (only with your own or licensed stencils, no picture) |
 | [10 Metro storage cluster](examples/10-metro-storage-cluster/) | iso, 2d, rack |
 | [11 Glow on request](examples/11-glow-on-request/) | iso, 2d, rack |
+| [12 Two mirrored sites](examples/12-dual-site-mirror/) | iso, 2d |
+| [13 One environment model, all views](examples/13-environment-model/) | 2d, iso, rack (from one `*.model.json`; editor, Visio) |
 
 Regenerate all pictures (needs Chrome or Edge): `node tools/examples.mjs`.
 
@@ -348,6 +353,47 @@ it to SVG without Windows and Visio and stores it in an asset library; scenes re
 > allows conversion and copying. **Never commit** or publish stencils, the asset library (`asset-library/`,
 > ignored) or images made from them.
 
+## Environment model and editor
+
+For larger environments the agent can write one **environment model** (`*.model.json`: sites, devices by type,
+links, relations, optional layout overrides) instead of three scenes; `tools/model.mjs` generates the 2D, iso and
+rack scenes from it ([example 13](examples/13-environment-model/)). Devices with `"site": "*"` repeat for every site,
+`count` makes a cluster, the second site is laid out mirrored.
+
+Positions, labels, connections and notes can then be adjusted by hand in a small browser editor (tabs 2D / Iso /
+Rack, drag blocks and sites, connect blocks, free notes, undo/redo); it only writes overrides into the model.
+
+```
+node tools/edit.mjs examples/13-environment-model/two-site.model.json [--open]          local server (127.0.0.1)
+node tools/edit.mjs --standalone examples/13-environment-model/two-site.model.json      one offline HTML file
+node infra-diagrams.mjs editor two-site.model.json [--out two-site.editor.html]         (skill bundle)
+node infra-diagrams.mjs model two-site.editor.html --out scenes/                        scenes from the saved file
+```
+
+The standalone file (about 390 KB for two sites) holds the editor, the engine built for the browser (its SVGs are
+byte-identical to `render`), the data and the model; it needs no server and no network, so it also works from a
+synced SharePoint/OneDrive folder. **Save** writes the page again with the edited model inside; **SVG** / **PNG**
+export the current view. The local server's **Export** writes SVG/PNG of every view and a Visio file.
+
+## Visio export
+
+Every scene can also go to Microsoft Visio as a `.vsdx`, without Visio and without dependencies:
+
+```
+node tools/vsdx.mjs export <scene.json> [<scene2.json> ...] [--out f.vsdx] [--audience intern|extern] [--images auto|on|off]
+node tools/vsdx.mjs check <file.vsdx>                         structural check, no Visio needed
+node infra-diagrams.mjs vsdx export … | vsdx check …          (skill bundle)
+```
+
+Several scenes give one document with a page per scene. **2D** and **rack** become native Visio shapes (groups,
+devices, cabinets with unit numbers, legend); 2D links are dynamic connectors **glued** to connection points, so they
+follow when a block is moved. **Iso** pages are the drawn picture converted to polygons, lines and texts (one group
+per node, no glows). Device fronts become pictures only where a PNG renderer exists. The local editor's **Export**
+writes the same `.vsdx` with a page per view.
+
+This is a first version: the files are checked structurally (package parts, XML, shape ids, glue); feedback from
+real Visio use is still pending.
+
 ## Project structure
 
 ```
@@ -361,7 +407,8 @@ brands.json        brand register (names, categories; no vendor images)
 assets/            only the images of the demo brand; your own images go to assets/local/ (ignored)
 skills/            infra-diagrams/SKILL.md (source of the skill), cowork-diagnose/ (runtime test for Cowork)
 tools/             build-skill.mjs, pack-skill.mjs, examples.mjs, catalog.mjs, snapshot.mjs, review.mjs,
-                   promote.mjs, gallery.mjs, audience.mjs, stencil.mjs, workspace.mjs, check-public.mjs, gen/ …
+                   promote.mjs, gallery.mjs, audience.mjs, stencil.mjs, workspace.mjs, check-public.mjs,
+                   model.mjs (environment model), edit.mjs + edit.html (editor), vsdx.mjs (Visio export), gen/ …
 examples/          prompts, scenes and pictures
 scenes/            sample scenes per view, gen/ generators
 docs/              documentation
@@ -400,7 +447,7 @@ A minimal iso scene:
 ```
 
 - Building blocks with `"use": "<component>"` (catalogue: [docs/catalog.md](docs/catalog.md)), primitives with `"kind"`.
-- Levels/floors: `{ "use": "level", "id": "og1", "z": 8, "size": [16, 8], "title": "1. OG" }` are floor slabs;
+- Levels/floors: `{ "use": "level", "id": "og1", "z": 8, "size": [16, 8], "title": "FLOOR 1" }` are floor slabs;
   content stands on them with `"on": "og1"` (local z). `{ "use": "level", "riser": { "at": [x, y], "from": "eg", "to": "og2" } }`
   is a riser; beam points `[x, y, "eg"]` take the height of a level.
 - Brands on faces with `"brand": "<id>"` from `brands.json` (image internally, text externally as long as the brand
@@ -449,6 +496,63 @@ Footprint of a box with `"at": [x, y, z]` and `"size": [w, d, h]` as it appears 
   0.87 × unit px to the right and 0.5 × unit px down, along y 0.87 × unit px to the left and 0.5 × unit px down,
   along z 1 × unit px up. Devices are to scale: 1 U is 0.8 high, a 19" front about 9 wide (`server-1u`:
   `[9, 7, 0.8]`, `server-2u`: `[9, 7, 1.6]`).
+- Turned devices: `"facing": "x"` on a box turns it by 90°: the footprint becomes `[d, w]` and the front (drawn
+  front, brand image) moves to the lower-right face. Mirrored sites use it so that both halves show their fronts.
+- Relation arc (logical state, not a cable): `{ "use": "arc", "from": "sto-A", "to": "sto-B", "label": "ACTIVE-ACTIVE · SYNC REPLICATION" }`.
+  `from`/`to` = box id (top centre) or `[x, y, z]`; the arc stands in the vertical plane through both ends,
+  `"height"` = apex above the floor (default from the distance). `"style": "bold"` = fat double arrow with the text
+  in the shaft, `"heads"`: both (default) | end | start | none, `"dash": [8, 6]` for asynchronous, `"type"` takes
+  colour/dash/legend from the link table, `"legend"` adds an entry.
+- VMs on a cluster (`vm-layer`, primitive `vms`): a glass slab with flat VM tiles. **Default:** the cluster stays a
+  stack and the layer lies on the topmost host; the VMs belong to the cluster, not to one node:
+  ```json
+  { "use": "vm-layer", "on": ["esx-a-01", "esx-a-02", "esx-a-03"], "title": "VIRTUAL MACHINES · 4",
+    "vms": ["DC-01", "SQL-01", "File-01", { "label": "Backup proxy", "accent": true }] }
+  ```
+  `"on"`: one host id or a list; boxes whose footprints overlap (a stack) form one layer on the top box. **Only when
+  the prompt asks which host a VM runs on:** place the hosts side by side and give every VM its host,
+  `{ "label": "SQL-01", "on": "esx-a-02" }`; the layer then spans all hosts with a lane per host (host id at the
+  front of the lane, tiles over their host). Tiles form a grid (rows wrap, one text size for all, shrinks for long
+  names), readable up to about 8 VMs per host top. `"accent": true` (or a colour) highlights a VM; `"title"` sits at
+  the front edge; `"lift"` raises the layer (default 0 on a stack, 0.7 over side-by-side hosts), `"pad"` insets it
+  (negative = wider than the hosts), `"lanes": false` keeps one layer over side-by-side hosts. The draw order follows
+  the hosts (no `depth` needed). Colours are roles (`$accent`, `$accentSoft`, `$accentStrong`), so company palettes
+  apply; the classic design draws a flat, sober layer without glow.
+
+### Site templates (`"kind": "site"`, iso and 2D)
+
+Describe one site and place the others from it, so that all sites have the same structure (`engine/sites.mjs`):
+
+```json
+{ "nodes": [
+  { "kind": "site", "id": "A", "nodes": [
+    { "use": "zone", "poly": [[0, 0], [32, 0], [32, 24], [0, 24]], "fill": null, "label": [{ "text": "Site A", "edge": 2, "at": 0.5, "offset": -1.2, "size": 1.1 }] },
+    { "use": "firewall", "id": "fw-A", "at": [20, -2.1, 0] },
+    { "use": "storage-2u", "id": "sto-A", "at": [20, 16, 0] },
+    { "use": "tag", "for": "fw-A", "title": "FW-A" }
+  ] },
+  { "kind": "site", "id": "B", "from": "A" },
+  { "use": "line", "type": "vpn", "path": ["fw-A:right", "fw-B:front"] },
+  { "use": "arc", "from": "sto-A", "to": "sto-B", "label": "ACTIVE-ACTIVE" }
+] }
+```
+
+- `"mode"`: `mirror` (default), `symmetric` (iso, two sites) or `copy` (same orientation, shifted by `"offset"` or
+  the width plus `"gap"`). The extent of the template is its zone when it has one (lines leaving the site, e.g. to
+  the internet, do not move the axis).
+- Iso `mirror`: the site stands next to the template along x, its layout mirrored across the line x = `"axis"`
+  (default: right edge of the template's zone plus half the `"gap"`, 8). Fronts keep facing +y; path anchors swap
+  left ↔ right. Chain more sites: `{ "kind": "site", "id": "C", "from": "B" }`.
+- Iso `symmetric`: a true mirror image of the picture around a vertical screen line (grid line x − y = `"axis"`).
+  Boxes turn (`"facing"`), path anchors swap sides (front ↔ right, back ↔ left), zone labels stay on their side.
+- 2D (`mirror` and `symmetric` alike): left ↔ right around x = `"axis"` (default: right edge plus `"gap"`, 12);
+  link sides and zone label corners swap, devices side by side in a group are reversed (`"keepOrder": true` keeps them).
+- Ids: renamed whole words (`"rename"`, default the site ids in upper and lower case: `fw-A` → `fw-B`,
+  `esx-a-01` → `esx-b-01`), otherwise `<id>-<site>`. References inside the site (`for`, `on`, `under`, `from`, `to`,
+  path anchors, `via`, id coordinates, the hosts and VMs of a `vm-layer`) follow; titles, labels and texts are
+  renamed as whole words.
+- `"omit": ["tape-A"]` leaves parts of the template out, `"add": [...]` adds nodes for this site only.
+- Connections between sites (VPN, replication) go outside the sites and use the new ids.
 
 ### Rack view
 
@@ -489,10 +593,18 @@ A flat block diagram instead of iso, with the same tokens, font, brands and lege
 ```
 
 - `group`: container; its height follows from the stacked `devices` (or `size: [w, h]`)
+- VMs of a cluster: `"vms"` on the group draws a VM band across the card under the devices,
+  `"vms": ["DC-01", "SQL-01", { "label": "Backup proxy", "accent": true }]` (chips in even rows, title
+  "Virtual machines · n", `"vmTitle"` replaces it). Default without `"on"`: the VMs belong to the cluster. Only when
+  the prompt asks which host runs a VM, give every VM `"on": "<device id>"`: the band gets a column per host, aligned
+  under its front (row layout). `"vmStyle": "tray"` (with `"on"`) puts a small tray of chips under each host front instead
 - `device`: neutral without a brand, with `look` (server/storage/switch or a device type such as `backup-server`); with `brand` + `asset` (`front-1u`, `front-2u`, `front`) the front image of that role you added yourself; without an image or clearance a neutral front with the brand name. Height from the image format, otherwise `u` (height units) or `h`
 - Connection: `from`/`to` = `"id"`, `"id:side"`, `"id:side:0.3"` (share along the side) or `[x, y]`; `via` = corner points; `type` (lan, san, oob, wan, backup or your own under `"links"`), `arrow`: end/start/both/none, `mid` (share at which the line bends), `label`. Without a side the engine picks the facing side and draws straight lines where the elements overlap
 - Several lines per device: `"fromPort"` / `"toPort"` label the ends; every line on a shared side automatically gets its own connection point with a port marker (switch off with `"spread": false`), see [docs/designs.md](docs/designs.md#multiple-connections-per-device-ports)
 - `legend`: entries from the link types used; `at` places it on the grid, otherwise a corner as in iso
+- `arc`: relation (logical state) between two elements, a bow apart from the cables: `{ "kind": "arc", "from": "st-A", "to": "st-B", "label": "ACTIVE-ACTIVE · SYNC REPLICATION" }`; ends on the facing sides (`"id:side"` to choose), `"bend"`: up (default for a horizontal pair) | down | left | right, `"height"` in grid units, `"style": "bold"`, `"heads"`, `"dash"`, `"type"`, `"legend"` as in iso
+- `look`: an unknown look is an error with the list of looks (`"firewall"` is short for `firewall-1u`)
+- Several sites: site templates (above), `{ "kind": "site", "id": "B", "from": "A" }` mirrors site A left/right
 
 ## Licence
 

@@ -1,0 +1,7 @@
+{ "unit": 34, "nodes": [
+  { "use": "storage-2u", "id": "a", "at": [0, 4, 0] },
+  { "use": "storage-2u", "id": "b", "at": [20, 4, 0] },
+  { "use": "tag", "for": "a", "title": "Storage A", "sub": "active", "status": "active" },
+  { "use": "tag", "for": "b", "title": "Storage B", "sub": "active", "status": "active" },
+  { "use": "@candidate", "from": "a", "to": "b", "label": "ACTIVE-ACTIVE · SYNC" }
+] }

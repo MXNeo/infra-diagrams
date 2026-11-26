@@ -14,9 +14,9 @@ the Visio stencils when needed ([stencils.md](stencils.md)).
 | Limit (Cowork) | Value | infra-diagrams |
 |---|---|---|
 | Extra files per skill | 20 | 12, 14 with `LICENSE` and `NOTICE` from the public repository |
-| Size per file | 5 MB | largest: `infra-diagrams-data.json` ≈ 465 KB, `infra-diagrams.mjs` ≈ 370 KB |
-| Extra files in total | 10 MB | ≈ 1.1 MB |
-| `SKILL.md` | 1 MB | ≈ 15 KB |
+| Size per file | 5 MB | largest: `infra-diagrams.mjs` ≈ 580 KB, `infra-diagrams-data.json` ≈ 400 KB (public package; more with your own brand images) |
+| Extra files in total | 10 MB | ≈ 1.3 MB |
+| `SKILL.md` | 1 MB | ≈ 20 KB |
 | Personal skills | 50 | 2 (infra-diagrams, cowork-diagnose) |
 | Attachment in general | 200 MB | a large vendor stencil ≈ 40 MB (not part of the skill) |
 
@@ -29,8 +29,8 @@ Personal skills live in OneDrive under `/Documents/Cowork/skills/<name>/`: copy 
 | File | Contents |
 |---|---|
 | `SKILL.md` | Workflow for the agent (source: `skills/infra-diagrams/SKILL.md`) |
-| `infra-diagrams.mjs` | Engine and runtime tools as **one** ES module, CLI `init`, `status`, `render`, `stencil`, `check`; also importable (`build`, `theme`, …) |
-| `infra-diagrams-data.json` | `components/*.json`, `designs/*.json`, `tokens.json`, `brands.json`, the referenced brand images (Base64) |
+| `infra-diagrams.mjs` | Engine and runtime tools as **one** ES module, CLI `init`, `status`, `render`, `stencil`, `editor`, `model`, `vsdx`, `check`; also importable (`build`, `theme`, …) |
+| `infra-diagrams-data.json` | `components/*.json`, `designs/*.json`, `tokens.json`, `brands.json`, the referenced brand images (Base64); the standalone editor's page `tools/edit.html` and its browser engine `editor/runtime.js` |
 | `README.md`, `catalog.md`, `examples.md`, `LESSONS.md`, `designs.md`, `stencils.md`, `logo-usage.md`, `building-components.md`, `cowork.md`, `custom-images.md` | Reference for writing scenes; `examples.md` is generated from `examples/*/prompt.md` + scenes; links to files outside the package become plain text |
 | `LICENSE`, `NOTICE` | Licence and notices, if present in the project root (public repository) |
 
@@ -274,6 +274,28 @@ contains. For two large server stencils (44 MB) that is 13 KB. Run again, it tak
 mtime, after a copy size + SHA-256) and is byte-identical when nothing changed. `search` picks up the catalogue
 automatically if it is in the folder, or takes it directly as a file. Hits from files that are not local show
 `"local": false`, `download` and `bytes`; `extract` then reports which file to fetch.
+
+## Hand adjustments: the standalone editor file
+
+The sandbox has no screen and the user only sees files on SharePoint/OneDrive, so manual layout work goes through
+one self-contained HTML file per diagram instead of render round trips (details: README "Editor"):
+
+1. The agent writes the environment model `work/B/scenes/<name>.model.json` and runs
+   `node infra-diagrams.mjs editor work/B/scenes/<name>.model.json --out work/B/scenes/<name>.editor.html`
+   (one JSON line `{ ok, file, bytes }`, ≈ 390 KB for two sites; `--audience intern` only for internal documents, the
+   page then shows an INTERNAL badge), then uploads `<name>.editor.html` (and the model) to `scenes/` in B.
+2. The user opens the file from the synced folder (double-click; Chrome, Edge or Firefox; no network, no install),
+   drags blocks and sites, edits labels, adds connections and notes, and clicks **Save**. Chrome/Edge write back into
+   the same file (File System Access API; in a OneDrive-synced folder this updates SharePoint); other browsers
+   download it and the user puts it into the folder. **SVG** / **PNG** export the current view directly.
+3. The next session fetches `scenes/<name>.editor.html`, runs `model work/B/scenes/<name>.editor.html --out
+   work/B/scenes` (the scenes `<name>-2d.json`, `-iso.json`, `-rack-<site>.json`, `-racks.json`) and renders them as
+   usual; `editor … --extract` writes the edited model as JSON, `editor <name>.editor.html` rebuilds the file with a
+   newer engine and keeps the model.
+
+The file embeds the engine built for the browser (`tools/browser-build.mjs`: the same source modules, with a read-only
+virtual `fs` over the embedded data instead of `node:fs`), so its SVGs are byte-identical to `render`; only the PNG
+differs (drawn by the browser with its installed fonts). Only images the model uses are embedded.
 
 ## Formats
 

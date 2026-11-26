@@ -4,34 +4,34 @@
   "view": "rack",
   "racks": [
     {
-      "title": "Rack A1 · Serverraum",
+      "title": "Rack A1 · Server room",
       "units": 42,
       "items": [
-        { "u": 42, "use": "patch-24", "label": "Patchfeld A", "sub": "Etage 1" },
+        { "u": 42, "use": "patch-24", "label": "Patch panel A", "sub": "Floor 1" },
         { "u": 41, "use": "cable-1u" },
         { "u": 40, "use": "switch-48", "label": "Core-SW-01", "sub": "48 × 1G · 4 × SFP+" },
         { "u": 39, "use": "cable-1u" },
         { "u": 38, "use": "switch-48", "label": "Core-SW-02", "sub": "48 × 1G · 4 × SFP+" },
-        { "u": 37, "use": "patch-24", "label": "Patchfeld B", "sub": "Etage 2" },
+        { "u": 37, "use": "patch-24", "label": "Patch panel B", "sub": "Floor 2" },
         { "u": 35, "use": "firewall-1u", "brand": "fortinet", "label": "FG-01", "sub": "FortiGate · Gateway" },
         { "u": 28, "use": "server-2u", "brand": "dell", "label": "PVE-01", "sub": "Proxmox VE" },
         { "u": 26, "use": "server-2u", "brand": "dell", "label": "PVE-02", "sub": "Proxmox VE" },
         { "u": 24, "use": "server-2u", "brand": "dell", "label": "PVE-03", "sub": "Proxmox VE" },
-        { "u": 16, "use": "storage-4u", "label": "Backup-Storage", "sub": "24 × 3,5\"" },
-        { "u": 4, "use": "ups-2u", "label": "USV-02", "sub": "2 HE", "status": "passive" },
-        { "u": 1, "use": "ups-3u", "label": "USV-01", "sub": "3 kVA" }
+        { "u": 16, "use": "storage-4u", "label": "Backup storage", "sub": "24 × 3.5\"" },
+        { "u": 4, "use": "ups-2u", "label": "UPS-02", "sub": "2 U", "status": "passive" },
+        { "u": 1, "use": "ups-3u", "label": "UPS-01", "sub": "3 kVA" }
       ]
     },
     {
       "title": "Rack B1 · Backup",
       "units": 24,
       "items": [
-        { "u": 23, "use": "patch-48", "label": "Patchfeld C" },
+        { "u": 23, "use": "patch-48", "label": "Patch panel C" },
         { "u": 22, "use": "cable-1u" },
         { "u": 21, "use": "switch-24", "label": "Access-SW-01", "sub": "24 × 1G" },
         { "u": 17, "use": "server-1u", "brand": "dell", "label": "PBS-01", "sub": "Proxmox Backup" },
-        { "u": 14, "use": "storage-2u", "label": "Backup-NAS", "sub": "12 × 3,5\"" },
-        { "u": 1, "use": "ups-2u", "label": "USV-03", "status": "warn" }
+        { "u": 14, "use": "storage-2u", "label": "Backup NAS", "sub": "12 × 3.5\"" },
+        { "u": 1, "use": "ups-2u", "label": "UPS-03", "status": "warn" }
       ]
     }
   ]

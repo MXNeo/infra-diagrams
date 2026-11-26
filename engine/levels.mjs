@@ -1,4 +1,4 @@
-// Stacked levels (Ebenen / Stockwerke), opt-in. A "level" node is a floor slab; nodes with "on": "<level id>"
+// Stacked levels (floors), opt-in. A "level" node is a floor slab; nodes with "on": "<level id>"
 // stand on it (z local to the floor surface, x/y global as with platforms). A level node with "riser" is a
 // vertical shaft between levels. Beam path points may name a level as height ([x, y, "eg"]); a vertical step
 // (same x/y, other height) runs the beam up or down, e.g. inside a riser.

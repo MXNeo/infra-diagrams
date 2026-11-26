@@ -1,0 +1,227 @@
+{
+ "legend": {
+  "position": "bottom-left"
+ },
+ "nodes": [
+  {
+   "kind": "site",
+   "id": "A",
+   "nodes": [
+    {
+     "use": "zone",
+     "poly": [
+      [
+       0,
+       0
+      ],
+      [
+       34,
+       0
+      ],
+      [
+       34,
+       26
+      ],
+      [
+       0,
+       26
+      ]
+     ],
+     "fill": null,
+     "label": [
+      {
+       "text": "Site A",
+       "edge": 2,
+       "at": 0.5,
+       "offset": -1.3,
+       "size": 1.1,
+       "italic": true
+      },
+      {
+       "text": "network · servers · storage · backup",
+       "edge": 2,
+       "at": 0.5,
+       "offset": -2.4,
+       "size": 0.5
+      }
+     ]
+    },
+    {
+     "use": "firewall",
+     "id": "fw-A",
+     "at": [
+      21,
+      -2.1,
+      0
+     ]
+    },
+    {
+     "use": "server-2u",
+     "id": "esx1-A",
+     "at": [
+      5,
+      4,
+      0
+     ]
+    },
+    {
+     "use": "server-2u",
+     "id": "esx2-A",
+     "at": [
+      5,
+      4,
+      1.6
+     ]
+    },
+    {
+     "use": "server-2u",
+     "id": "esx3-A",
+     "at": [
+      5,
+      4,
+      3.2
+     ]
+    },
+    {
+     "use": "storage-2u",
+     "id": "sto-A",
+     "at": [
+      22,
+      17,
+      0
+     ]
+    },
+    {
+     "use": "backup-server",
+     "id": "bak-A",
+     "at": [
+      5,
+      17,
+      0
+     ]
+    },
+    {
+     "use": "line",
+     "type": "lan",
+     "path": [
+      "fw-A:left",
+      [
+       17,
+       0
+      ],
+      [
+       17,
+       7.5
+      ],
+      "esx1-A:right"
+     ]
+    },
+    {
+     "use": "line",
+     "type": "san",
+     "path": [
+      "esx1-A:front:0.8",
+      [
+       12.2,
+       14
+      ],
+      [
+       26.5,
+       14
+      ],
+      "sto-A:back"
+     ],
+     "bond": 2
+    },
+    {
+     "use": "line",
+     "type": "lan",
+     "path": [
+      "bak-A:right",
+      "sto-A:left"
+     ]
+    },
+    {
+     "use": "line",
+     "type": "wan",
+     "path": [
+      [
+       25,
+       -2.1
+      ],
+      [
+       25,
+       -12
+      ],
+      [
+       36.4,
+       -12
+      ]
+     ]
+    },
+    {
+     "use": "tag",
+     "for": "fw-A",
+     "title": "FW-A",
+     "sub": "edge · LAN | WAN",
+     "status": "active",
+     "size": 0.55
+    },
+    {
+     "use": "tag",
+     "for": "esx3-A",
+     "title": "ESX-A-01 … 03",
+     "sub": "vSphere",
+     "status": "active",
+     "size": 0.55
+    },
+    {
+     "use": "tag",
+     "for": "sto-A",
+     "title": "Storage A",
+     "sub": "active",
+     "status": "active",
+     "size": 0.55
+    },
+    {
+     "use": "tag",
+     "for": "bak-A",
+     "title": "Backup A",
+     "sub": "repository",
+     "status": "active",
+     "size": 0.55
+    }
+   ]
+  },
+  {
+   "kind": "site",
+   "id": "B",
+   "from": "A",
+   "mode": "mirror"
+  },
+  {
+   "use": "cloud",
+   "at": [
+    38,
+    -12
+   ],
+   "title": "Internet",
+   "size": 3
+  },
+  {
+   "use": "line",
+   "type": "vpn",
+   "path": [
+    "fw-A:right",
+    "fw-B:left"
+   ],
+   "legend": "Site-to-site VPN (IPsec)"
+  },
+  {
+   "use": "arc",
+   "from": "sto-A",
+   "to": "sto-B",
+   "label": "ACTIVE-ACTIVE · SYNC REPLICATION"
+  }
+ ]
+}

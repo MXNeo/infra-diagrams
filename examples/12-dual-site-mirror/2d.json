@@ -1,0 +1,197 @@
+{
+ "view": "2d",
+ "unit": 20,
+ "legend": {
+  "at": [
+   1,
+   46
+  ]
+ },
+ "nodes": [
+  {
+   "kind": "text",
+   "at": [
+    1,
+    1.2
+   ],
+   "text": "Two sites, mirrored · active-active storage",
+   "size": 20
+  },
+  {
+   "kind": "cloud",
+   "id": "inet",
+   "at": [
+    45,
+    3
+   ],
+   "title": "Internet"
+  },
+  {
+   "kind": "site",
+   "id": "A",
+   "nodes": [
+    {
+     "kind": "zone",
+     "at": [
+      1,
+      8
+     ],
+     "size": [
+      38,
+      36
+     ],
+     "title": "Site A",
+     "labelAt": "bottom-left"
+    },
+    {
+     "kind": "group",
+     "id": "fw-A",
+     "at": [
+      14,
+      4.5
+     ],
+     "size": [
+      12
+     ],
+     "title": "Firewall A",
+     "sub": "edge · LAN | WAN",
+     "color": "#F04A4A",
+     "devices": [
+      {
+       "id": "f-A",
+       "look": "firewall",
+       "label": "fw-a",
+       "sub": "firewall"
+      }
+     ]
+    },
+    {
+     "kind": "group",
+     "id": "cl-A",
+     "at": [
+      3,
+      20
+     ],
+     "size": [
+      34
+     ],
+     "layout": "row",
+     "gap": 1,
+     "title": "vSphere cluster A",
+     "sub": "3 hosts",
+     "color": "#3A8DDE",
+     "devices": [
+      {
+       "id": "esx-a-01",
+       "look": "server-2u",
+       "label": "esx-a-01",
+       "sub": "ESXi"
+      },
+      {
+       "id": "esx-a-02",
+       "look": "server-2u",
+       "label": "esx-a-02",
+       "sub": "ESXi"
+      },
+      {
+       "id": "esx-a-03",
+       "look": "server-2u",
+       "label": "esx-a-03",
+       "sub": "ESXi"
+      }
+     ]
+    },
+    {
+     "kind": "group",
+     "id": "st-A",
+     "at": [
+      25,
+      33
+     ],
+     "size": [
+      12
+     ],
+     "title": "Storage A",
+     "sub": "active",
+     "color": "#3CC98A",
+     "devices": [
+      {
+       "id": "s-A",
+       "look": "storage-2u",
+       "label": "storage-a",
+       "sub": "primary"
+      }
+     ]
+    },
+    {
+     "kind": "group",
+     "id": "bk-A",
+     "at": [
+      3,
+      33
+     ],
+     "size": [
+      12
+     ],
+     "title": "Backup A",
+     "sub": "repository",
+     "color": "#8E6CF0",
+     "devices": [
+      {
+       "id": "b-A",
+       "look": "backup-server",
+       "label": "backup-a"
+      }
+     ]
+    },
+    {
+     "from": "f-A",
+     "to": "cl-A",
+     "type": "lan"
+    },
+    {
+     "from": "esx-a-01",
+     "to": "b-A",
+     "type": "lan"
+    },
+    {
+     "from": "esx-a-02",
+     "to": "s-A",
+     "type": "san"
+    },
+    {
+     "from": "esx-a-03",
+     "to": "s-A",
+     "type": "san"
+    }
+   ]
+  },
+  {
+   "kind": "site",
+   "id": "B",
+   "from": "A"
+  },
+  {
+   "from": "f-A",
+   "to": "inet",
+   "type": "wan"
+  },
+  {
+   "from": "f-B",
+   "to": "inet",
+   "type": "wan"
+  },
+  {
+   "from": "f-A",
+   "to": "f-B",
+   "type": "vpn",
+   "label": "Site-to-site VPN"
+  },
+  {
+   "kind": "arc",
+   "from": "st-A",
+   "to": "st-B",
+   "label": "ACTIVE-ACTIVE · SYNC REPLICATION"
+  }
+ ]
+}

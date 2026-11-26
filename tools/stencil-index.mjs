@@ -15,7 +15,7 @@ export const CAT_FORMAT = 'infra-diagrams/stencil-index@1';
 export const CAT_NAME = 'stencil-index.json';
 export const CAT_SIDECARS = 'indexed';
 // stored in every catalogue: kept unchanged so catalogues written by different skill versions stay byte-identical
-export const CAT_NOTE = 'Katalog der Visio-Stencils dieses Ordners (node tools/stencil.mjs index <ordner>). Suchen ohne die Stencils zu laden: node tools/stencil.mjs search stencil-index.json "<suche>". Nur Master-Namen, keine Herstellerbilder.';
+export const CAT_NOTE = 'Catalogue of the Visio stencils in this folder (node tools/stencil.mjs index <folder>). Search without loading the stencils: node tools/stencil.mjs search stencil-index.json "<query>". Master names only, no vendor images.';
 
 export const catEmpty = () => ({ format: CAT_FORMAT, note: CAT_NOTE, files: [] });
 export const catText = c => JSON.stringify(c, null, 1) + '\n';

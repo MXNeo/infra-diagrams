@@ -1,0 +1,7 @@
+{ "nodes": [
+  { "use": "server-2u", "id": "esx-01", "at": [0, 0, 0] },
+  { "use": "server-2u", "id": "esx-02", "at": [0, 0, 1.6] },
+  { "use": "server-2u", "id": "esx-03", "at": [0, 0, 3.2] },
+  { "use": "@candidate", "on": ["esx-01", "esx-02", "esx-03"], "title": "VIRTUAL MACHINES · 6",
+    "vms": ["DC-01", "SQL-01", "File-01", { "label": "Backup proxy", "accent": true }, "DC-02", "App-01"] }
+] }

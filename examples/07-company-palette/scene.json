@@ -12,22 +12,22 @@
   "unit": 34,
   "legend": { "position": "top-left" },
   "nodes": [
-    { "use": "platform", "id": "rz", "at": [0, 0, 0], "size": [25, 10, 0.6], "title": "RECHENZENTRUM" },
+    { "use": "platform", "id": "rz", "at": [0, 0, 0], "size": [25, 10, 0.6], "title": "DATA CENTRE" },
     { "use": "server-2u", "id": "pve", "on": "rz", "at": [1, 1.5], "glow": "green" },
     { "use": "server-2u", "on": "rz", "at": [1, 1.5, 1.6] },
     { "use": "server-2u", "id": "pbs", "on": "rz", "at": [15, 1.5] },
-    { "use": "badge", "at": [12.5, 6.4, 0.6], "n": 1, "legend": "Backup ins Rechenzentrum" },
+    { "use": "badge", "at": [12.5, 6.4, 0.6], "n": 1, "legend": "Backup to the data centre" },
     { "use": "beam", "on": "rz", "path": [[10.2, 5], [14.8, 5]], "label": { "text": "Backup", "at": 0.45 }, "legend": false },
 
     { "use": "zone", "poly": [[31, -1], [41, -1], [41, 8.5], [31, 8.5]], "fill": null, "stroke": "#ffffff", "width": 2.5,
-      "label": { "text": "Cloud-Replikat", "edge": 1, "at": 0.5, "offset": -0.9, "size": 0.8, "color": "#ffffff", "italic": true } },
+      "label": { "text": "Cloud replica", "edge": 1, "at": 0.5, "offset": -0.9, "size": 0.8, "color": "#ffffff", "italic": true } },
     { "use": "vm-cube", "id": "vm1", "at": [32.5, 0.5, 0] },
     { "use": "vm-cube", "at": [36.5, 0.5, 0] },
     { "use": "vm-cube", "at": [32.5, 4.5, 0] },
-    { "use": "badge", "at": [26.8, 6.6, 0], "n": 2, "legend": "Replikation in die Cloud" },
-    { "use": "beam", "path": [[25.4, 5.5], [32, 5.5]], "label": { "text": "Replikation", "at": 0.62 }, "legend": false },
+    { "use": "badge", "at": [26.8, 6.6, 0], "n": 2, "legend": "Replication to the cloud" },
+    { "use": "beam", "path": [[25.4, 5.5], [32, 5.5]], "label": { "text": "Replication", "at": 0.62 }, "legend": false },
 
-    { "use": "tag", "for": "pve", "title": "PVE-01 / 02", "sub": "Produktion", "status": "active" },
+    { "use": "tag", "for": "pve", "title": "PVE-01 / 02", "sub": "Production", "status": "active" },
     { "use": "tag", "for": "pbs", "title": "PBS-01", "sub": "Backup", "status": "active" },
     { "use": "tag", "for": "vm1", "title": "DR-VMs", "status": "passive" }
   ]

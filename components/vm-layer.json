@@ -1,0 +1,38 @@
+{
+  "name": "vm-layer",
+  "kind": "vms",
+  "version": 1,
+  "approved": "2026-11-25",
+  "note": "Glass slab with flat VM tiles on the top of the cluster stack; lanes per host only for side-by-side hosts",
+  "params": {
+    "thick": 0.18,
+    "fill": "$accent",
+    "fillOpacity": 0.12,
+    "sideOpacity": 0.3,
+    "edge": "$accent",
+    "edgeWidth": 1.6,
+    "edgeOpacity": 0.9,
+    "glow": 0.45,
+    "divider": "$accent",
+    "label": "$accentStrong",
+    "labelSize": 0.42,
+    "tile": {
+      "h": 0.24,
+      "font": 0.5,
+      "top": { "from": "#46525F", "to": "#36404B", "dir": "diag" },
+      "front": "#262D36",
+      "side": "#1C2229",
+      "edge": "$edge",
+      "edgeOpacity": 0.4,
+      "text": "#ffffff"
+    },
+    "accent": {
+      "top": { "from": "$accentSoft", "to": "$accent", "dir": "diag" },
+      "front": "$accent",
+      "side": "$accentStrong",
+      "edge": "#ffffff",
+      "edgeOpacity": 0.7,
+      "text": "$bg"
+    }
+  }
+}

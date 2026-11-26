@@ -3,7 +3,7 @@
 // Both come from the same rack definition; device fronts are drawn once, in front-local px (engine/fronts.mjs).
 import fs from 'node:fs';
 import path from 'node:path';
-import { brandify, component, merge, frontStyle, glowOf, ROOT, similar } from './scene.mjs';
+import { brandify, component, merge, frontStyle, glowOf, ROOT, similar, tagSince } from './scene.mjs';
 import { STATUS, DEVICES, PALETTE, kit, front } from './fronts.mjs';
 import { isLib, libItem } from './library.mjs';
 import { imageSize } from './iso.mjs';
@@ -24,13 +24,13 @@ function geometry(rack, U) {
   return { f, n, P, cap, m, plinth, W, H, px: f + n, top: u => cap + m + (rack.units - u) * U };
 }
 
-// cabinet front: frame, title cap, interior, rails with cage-nut holes, HE numbers, plinth
+// cabinet front: frame, title cap, interior, rails with cage-nut holes, U numbers, plinth
 function cabinet(rack, g, U, k, opt) {
   const { f, n, P, cap, m, plinth, W, H, px } = g, ih = rack.units * U + 2 * m, e = 0.45 * U, C = k.pal;
   let s = k.rect(0, 0, W, H, C.frame, 3, ` stroke="${k.col(C.frameStroke)}" stroke-width="1"`);
   s += k.rect(0, 0, W, cap, k.grad(...C.cap), 3) + k.line(f, cap - 1, W - f, cap - 1, C.capLine, 1.5, ' opacity="0.75"');
   s += k.text(String(rack.title ?? '').toUpperCase(), f + 0.2 * U, cap * 0.48, 0.56 * U, { weight: 700, maxW: W * 0.62 });
-  s += k.text(`${rack.units} HE`, W - f - 0.2 * U, cap * 0.48, 0.42 * U, { color: C.muted, anchor: 'end', weight: 500 });
+  s += k.text(`${rack.units} U`, W - f - 0.2 * U, cap * 0.48, 0.42 * U, { color: C.muted, anchor: 'end', weight: 500 });
   s += k.rect(f, cap, W - 2 * f, ih, C.interior);
   for (const x of [px, px + P - e]) {
     s += k.rect(x, cap, e, ih, C.rail);
@@ -61,14 +61,14 @@ function place(rack, ctx, style, U, k, iso) {
     if (!base) throw new Error(`rack "${rack.title}": unknown device "${item.use}".${similar(item.use ?? '', Object.keys(DEVICES))} Rack devices: ${Object.keys(DEVICES).join(', ')}.`);
     const dev = merge(base, item);
     if (lib) { dev.photo = ref; if (item.brand === undefined) dev.brand = lib.vendor; if ((!item.use || base.fit) && !item.height) dev.h = lib.u ?? base.h; }
-    // base devices with "fit": the height follows the vendor image of their role (e.g. a 2 HE backup server)
+    // base devices with "fit": the height follows the vendor image of their role (e.g. a 2 U backup server)
     else if (base.fit && dev.brand && !item.height) { const r = ctx.brands[dev.brand]?.assets?.[dev.photo]; if (isLib(r)) dev.h = libItem(r, ctx.library).u ?? dev.h;
       // own image (asset add): rack units from its aspect ratio, a 19" front is about 10.86 : 1 per unit
       else if (r) { const [iw, ih] = imageSize(path.resolve(ROOT, r)); dev.h = Math.max(1, Math.round(10.86 * ih / iw)); } }
     if (item.height) dev.h = item.height;
     for (let u = dev.u; u < dev.u + dev.h; u++) {
-      if (u < 1 || u > rack.units) throw new Error(`rack "${rack.title}": ${item.label ?? item.use} at HE ${dev.u} does not fit into ${rack.units} HE`);
-      if (used[u]) throw new Error(`rack "${rack.title}": ${item.label ?? item.use} overlaps ${used[u]} at HE ${u}`);
+      if (u < 1 || u > rack.units) throw new Error(`rack "${rack.title}": ${item.label ?? item.use} at U ${dev.u} does not fit into ${rack.units} U`);
+      if (used[u]) throw new Error(`rack "${rack.title}": ${item.label ?? item.use} overlaps ${used[u]} at U ${u}`);
       used[u] = item.label ?? item.use;
     }
     out.push(dev);
@@ -91,7 +91,7 @@ function place(rack, ctx, style, U, k, iso) {
 function itemGlow(dev, g, U, iso, tint) {
   const gl = glowOf(dev.glow);
   if (!gl) return '';
-  // mostly above and below the device, sideways only over the rails (the HE numbers stay readable)
+  // mostly above and below the device, sideways only over the rails (the U numbers stay readable)
   const sp = (gl.spread ?? 1) * 0.55 * U, sx = (gl.spread ?? 1) * 0.2 * U, y = g.top(dev.u + dev.h - 1), h = dev.h * U;
   return `<rect x="${f2(g.px - sx)}" y="${f2(y - sp)}" width="${f2(g.P + 2 * sx)}" height="${f2(h + 2 * sp)}" rx="${f2(sp)}" fill="${tint(gl)}" opacity="${gl.opacity ?? 0.6}" filter="url(#${iso.blur(gl.blur ?? 0.3 * U)})"/>`;
 }
@@ -115,7 +115,12 @@ function callouts(devs, g, U, k, X, Y) {
   return { svg: s, w: list.length ? xt - X - g.W + w : 0 };
 }
 
-export function rack(scene, { iso, ctx, candidate, th }) {
+export function rack(scene, { iso, ctx, candidate, th, ids, geometry: wantGeo }) {
+  // "geometry" (opt-in, exporters such as tools/vsdx.mjs): cabinets and items in px of the SVG (flat style only)
+  const geo = wantGeo ? [] : null;
+  // "ids" (opt-in, editors): each item with an "id" wrapped in <g data-id data-rack data-u data-h>, each cabinet in <g data-rack>
+  const esc = v => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  const tagDev = (dev, ri, svg) => (ids && dev.id != null ? `<g data-id="${esc(dev.id)}" data-rack="${ri}" data-u="${dev.u}" data-h="${dev.h}">${svg}</g>` : svg);
   const approved = fs.existsSync(path.join(ROOT, 'components', 'rack.json')) ? component('rack').params : {};
   const opt = merge(merge(merge(STYLE, candidate?.kind === 'rack' ? candidate.params : approved), th?.components?.rack ?? {}), scene.rackStyle ?? {});
   opt.fronts = frontStyle(th, candidate);   // style of the drawn fronts ("fronts" component), shared with iso and 2D
@@ -153,9 +158,10 @@ export function rack(scene, { iso, ctx, candidate, th }) {
         edges: { color: pal.edge, width: 1, opacity: pal.edgeOpacity }, shadow: { opacity: 0.5, blur: 10, spread: 0.25, offset: [0.4, 0.4] },
       });
       devs.forEach((dev, j) => {
-        const ty = g.top(dev.u + dev.h - 1), hh = dev.h * U;
+        const ty = g.top(dev.u + dev.h - 1), hh = dev.h * U, k0 = iso.items.length;
         iso.box({ at: [xo + g.px * s, d, zf + (g.H - ty - hh) * s], size: [g.P * s, opt.protrude, hh * s], depth: base + 1 + j * 0.001,
           faces: { front: front(dev, g.P, U, k, opt), top: { fill: '#2C343E' }, side: { fill: '#0C0F12' } } });
+        if (ids && dev.id != null) tagSince(iso, k0, { id: dev.id, rack: i, u: dev.u, h: dev.h });
       });
       const rg = own(rack);
       if (rg) iso.glow({ at: [xo + w / 2, d / 2], footprint: [w, d], spread: rg.spread ?? 1.25, color: tint(rg), opacity: rg.opacity ?? 0.55, blur: rg.blur ?? 30 });
@@ -173,13 +179,23 @@ export function rack(scene, { iso, ctx, candidate, th }) {
       iso.add('glow', 0, `<g filter="url(#${iso.blur(gl.blur ?? 18)})"><ellipse cx="${f2(cx)}" cy="${f2(cy)}" rx="${f2(rx * (gl.spread ?? 1))}" ry="${f2(1.2 * U)}" fill="url(#${id})"/></g>`);
       iso.grow([cx, cy + 1.2 * U + 18]);
     };
-    racks.forEach(({ rack, g, devs }) => {
+    racks.forEach(({ rack, g, devs }, ri) => {
       const Y = H - g.H;   // racks stand on one floor line
       let s = cabinet(rack, g, U, k, opt);
       for (const dev of devs) s += itemGlow(dev, g, U, iso, tint);
-      for (const dev of devs) s += iso.face([g.px, g.top(dev.u + dev.h - 1)], [1, 0], [0, 1], g.P, dev.h * U, front(dev, g.P, U, k, opt));
+      for (const dev of devs) {
+        const f = iso.face([g.px, g.top(dev.u + dev.h - 1)], [1, 0], [0, 1], g.P, dev.h * U, front(dev, g.P, U, k, opt));
+        s += tagDev(dev, ri, f);
+        if (geo) geo.push({ kind: 'item', rack: ri, id: dev.id, u: dev.u, h: dev.h, use: dev.use, label: dev.label, sub: dev.sub, status: dev.status, blank: dev.draw === 'blank',
+          x: X + g.px, y: Y + g.top(dev.u + dev.h - 1), w: g.P, hpx: dev.h * U, front: `<g transform="translate(${f2(X)} ${f2(Y)})">${f}</g>`, led: iso.col(LED[dev.status] ?? dev.status ?? LED.active) });
+      }
+      if (geo) geo.push({ kind: 'rack', rack: ri, title: rack.title, units: rack.units, x: X, y: Y, w: g.W, h: g.H, U, cap: g.cap, plinth: g.plinth, m: g.m, f: g.f, n: g.n, px: g.px, P: g.P,
+        frame: iso.col(pal.frame), frameStroke: iso.col(pal.frameStroke), interior: iso.col(pal.interior), strip: iso.col(pal.strip), rail: iso.col(pal.rail), number: iso.col(pal.number), muted: iso.col(pal.muted), text: iso.col(pal.ink),
+        callout: iso.col(pal.callout), labels: opt.labels });
+      const k0 = iso.items.length;
       for (const fx of [0.14, 0.86]) s += k.rect(g.W * fx - 0.35 * U, g.H, 0.7 * U, feet * 0.45, pal.foot, 1) + k.circ(g.W * fx, g.H + feet * 0.62, feet * 0.36, pal.wheel, ` stroke="${iso.col(pal.wheelRing)}" stroke-width="1"`);
       iso.add('object', 0, `<g transform="translate(${f2(X)} ${f2(Y)})">${s}</g>`);
+      if (ids) tagSince(iso, k0, { rack: ri, uh: U, top: f2(Y + g.top(rack.units)), units: rack.units });
       iso.grow([X, Y]); iso.grow([X + g.W, H + feet]);
       const c = opt.labels === 'side' ? callouts(devs, g, U, k, X, Y) : { svg: '', w: 0 };
       if (c.svg) { iso.add('overlay', 0, `<g>${c.svg}</g>`); iso.grow([X + g.W + c.w, Y]); }
@@ -190,5 +206,6 @@ export function rack(scene, { iso, ctx, candidate, th }) {
     if (glowCol) floorGlow((X - opt.gap * U) / 2, (X - opt.gap * U) / 2 * 0.9, all, glowCol);
   }
   const out = iso.svg({ background: scene.background ?? '$bg', pad: scene.pad ?? 32, scale: scene.scale ?? 1 });
-  return { ...out, audience: ctx.audience, fallbacks: [...ctx.report], warnings: [...ctx.warnings] };
+  const g2 = geo ? { geometry: { view: 'rack', style: opt.style, background: iso.col(scene.background ?? '$bg'), fw: iso.fw, font: iso.tokens.font, items: geo } } : {};
+  return { ...out, audience: ctx.audience, fallbacks: [...ctx.report], warnings: [...ctx.warnings], ...g2 };
 }

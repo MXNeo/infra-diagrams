@@ -5,20 +5,20 @@
       "title": "Rack A1 · Front",
       "units": 24,
       "items": [
-        { "u": 24, "use": "patch-24", "label": "Patchfeld A" },
+        { "u": 24, "use": "patch-24", "label": "Patch panel A" },
         { "u": 23, "use": "switch-48", "label": "Core-SW-01", "sub": "48 × 1G · 4 × SFP+" },
         { "u": 22, "use": "cable-1u" },
-        { "u": 21, "asset": "lib:beispiel/s1-10d-2-5-front", "label": "MON-01", "sub": "S1 · 1 HE" },
+        { "u": 21, "asset": "lib:beispiel/s1-10d-2-5-front", "label": "MON-01", "sub": "S1 · 1 U" },
         { "u": 18, "use": "server-2u", "asset": "lib:beispiel/s2-24d-2-5-front", "label": "PVE-01", "sub": "S2" },
         { "u": 16, "use": "server-2u", "asset": "lib:beispiel/s2-24d-2-5-front", "label": "PVE-02", "sub": "S2" },
         { "u": 14, "use": "server-2u", "asset": "lib:beispiel/s2-24d-2-5-front", "label": "PVE-03", "sub": "S2" },
         { "u": 11, "asset": "lib:beispiel/s2x-24d-3-5-front", "label": "PBS-01", "sub": "S2X", "status": "passive" },
-        { "u": 4, "asset": "lib:beispiel/g6-front", "label": "GPU-01", "sub": "G6 · 6 HE" },
-        { "u": 1, "use": "ups-2u", "label": "USV-01", "sub": "3 kVA" }
+        { "u": 4, "asset": "lib:beispiel/g6-front", "label": "GPU-01", "sub": "G6 · 6 U" },
+        { "u": 1, "use": "ups-2u", "label": "UPS-01", "sub": "3 kVA" }
       ]
     },
     {
-      "title": "Rack A1 · Rückseite PVE",
+      "title": "Rack A1 · PVE rear",
       "units": 8,
       "items": [
         { "u": 6, "asset": "lib:beispiel/s2-8xpci-rear", "label": "PVE-01", "sub": "Rear" },

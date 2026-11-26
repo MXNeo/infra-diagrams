@@ -1,0 +1,14 @@
+{
+  "name": "arc",
+  "kind": "arc",
+  "version": 1,
+  "approved": "2026-11-25",
+  "note": "Relation arc for a logical state (active-active, synchronous replication, failover): slim line, small tips at both ends, label as a pill at the apex. \"style\": \"bold\" = fat double arrow bent into the bow with the text in the shaft (only when the prompt asks for it).",
+  "params": {
+    "style": "line",
+    "color": "#3CC98A",
+    "heads": "both",
+    "glow": 0.55,
+    "size": 0.5
+  }
+}

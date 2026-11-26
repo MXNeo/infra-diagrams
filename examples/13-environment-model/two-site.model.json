@@ -1,0 +1,36 @@
+{
+ "model": {
+  "title": "Two-site virtualisation with backup",
+  "sites": [
+   { "id": "a", "name": "Site A", "sub": "Primary data centre" },
+   { "id": "b", "name": "Site B", "sub": "Secondary data centre" }
+  ],
+  "devices": [
+   { "id": "inet", "type": "internet", "label": "INTERNET" },
+
+   { "site": "*", "id": "fw-{site}", "type": "firewall", "sub": "Perimeter firewall" },
+   { "site": "*", "id": "sw-{site}", "type": "switch", "sub": "Core switch · 48 × 25G" },
+   { "site": "*", "id": "hv-{site}", "type": "hypervisor", "count": 3, "group": "Hypervisor cluster {SITE}", "sub": "Hypervisor" },
+   { "site": "*", "id": "sto-{site}", "type": "storage", "sub": "All-flash array" },
+   { "site": "*", "id": "bak-{site}", "type": "backup", "sub": "Backup to disk" },
+   { "site": "a", "id": "tape-a", "type": "tape", "sub": "LTO library" },
+
+   { "site": "*", "id": "patch-{site}", "type": "patch", "sub": "Fibre to WAN / other site" },
+   { "site": "*", "id": "ups-{site}", "type": "ups", "u": 3 }
+  ],
+  "links": [
+   { "from": "fw-{site}", "to": "inet", "type": "wan" },
+   { "from": "fw-a", "to": "fw-b", "type": "vpn", "label": "Site-to-site VPN" },
+   { "from": "sw-{site}", "to": "fw-{site}", "type": "lan" },
+   { "from": "sw-{site}", "to": "hv-{site}", "type": "lan" },
+   { "from": "hv-{site}", "to": "sto-{site}", "type": "san" },
+   { "from": "hv-{site}", "to": "bak-{site}", "type": "backup" },
+   { "from": "bak-a", "to": "tape-a", "type": "tape" }
+  ],
+  "relations": [
+   { "from": "sto-a", "to": "sto-b", "type": "replication", "both": true, "label": "Active-active replication" },
+   { "from": "bak-a", "to": "bak-b", "type": "copy", "both": true, "label": "Nightly backup copy" }
+  ],
+  "layout": {}
+ }
+}

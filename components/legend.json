@@ -7,7 +7,7 @@
   "params": {
     "panel": true,
     "rule": false,
-    "title": "LEGENDE",
+    "title": "LEGEND",
     "position": "top-left",
     "font": 15,
     "fill": "$surfaceAlt",

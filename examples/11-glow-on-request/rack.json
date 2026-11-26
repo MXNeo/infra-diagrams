@@ -6,22 +6,22 @@
       "units": 24,
       "glow": "gold",
       "items": [
-        { "u": 23, "use": "patch-24", "label": "Patchfeld A" },
+        { "u": 23, "use": "patch-24", "label": "Patch panel A" },
         { "u": 21, "use": "switch-48", "label": "Core-SW-01", "sub": "48 × 1G · 4 × SFP+" },
         { "u": 15, "use": "server-2u", "brand": "dell", "label": "PVE-01", "sub": "Proxmox VE" },
         { "u": 13, "use": "server-2u", "brand": "dell", "label": "PVE-02", "sub": "Proxmox VE" },
         { "u": 11, "use": "server-2u", "brand": "dell", "label": "PVE-03", "sub": "Proxmox VE" },
-        { "u": 1, "use": "ups-2u", "label": "USV-01" }
+        { "u": 1, "use": "ups-2u", "label": "UPS-01" }
       ]
     },
     {
       "title": "Rack A2 · Backup",
       "units": 24,
       "items": [
-        { "u": 23, "use": "patch-24", "label": "Patchfeld B" },
+        { "u": 23, "use": "patch-24", "label": "Patch panel B" },
         { "u": 17, "use": "server-1u", "brand": "dell", "label": "PBS-01", "sub": "Backup", "glow": "gold" },
-        { "u": 14, "use": "storage-2u", "label": "Backup-NAS" },
-        { "u": 1, "use": "ups-2u", "label": "USV-02" }
+        { "u": 14, "use": "storage-2u", "label": "Backup NAS" },
+        { "u": 1, "use": "ups-2u", "label": "UPS-02" }
       ]
     }
   ]

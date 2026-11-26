@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { STATUS, deviceSvg } from './fronts.mjs';
+import { arcSvg } from './arc.mjs';
 
 const C = Math.cos(Math.PI / 6);
 const S = 0.5;
@@ -765,6 +766,116 @@ export class Iso {
     this.add('overlay', depth ?? x + y + z, `<g>${out}</g>`);
   }
 
+  // VM layer: glass slab with flat VM tiles on top of hosts. boxes (from "on", set by the scene): [{ id, at, size }].
+  // Boxes whose footprints overlap form one column (a stack); one column = one layer on its topmost box, the VMs
+  // belong to the cluster. Several columns side by side = one layer over all of them with a lane per column, a VM
+  // goes to the lane of the box named in its "on". Without boxes: at/size of the slab itself.
+  vms({ boxes, at, size, vms = [], title, lift, pad, lanes = true, thick = 0.18, fill = '$accent', fillOpacity = 0.12, sideOpacity = 0.3, edge = '$accent', edgeWidth = 1.6, edgeOpacity = 0.9, glow = 0.45, divider = '$accent', label = '$accentStrong', labelSize = 0.42, tile = {}, accent = {}, depth }) {
+    const u = this.u, T = { h: 0.24, gap: 0.3, maxW: 3.6, maxD: 1.6, font: 0.5, top: '#3E4955', front: '#262D36', side: '#1C2229', edge: '$edge', edgeOpacity: 0.4, text: '#ffffff', ...tile };
+    const A = { top: '$accentSoft', front: '$accent', side: '$accentStrong', edge: '#ffffff', edgeOpacity: 0.7, text: '$bg', ...accent };
+    const list = vms.map(v => (typeof v === 'string' ? { label: v } : v));
+    // columns: boxes with overlapping footprints (a stack) share one column
+    const cols = [];
+    for (const b of boxes ?? []) {
+      const [x, y, z = 0] = b.at ?? [0, 0, 0], [w, d, h] = b.size ?? [1, 1, 1];
+      const hit = cols.find(c => x < c.x1 - 1e-6 && x + w > c.x0 + 1e-6 && y < c.y1 - 1e-6 && y + d > c.y0 + 1e-6);
+      if (hit) Object.assign(hit, { x0: Math.min(hit.x0, x), y0: Math.min(hit.y0, y), x1: Math.max(hit.x1, x + w), y1: Math.max(hit.y1, y + d), top: Math.max(hit.top, z + h), ids: [...hit.ids, b.id] });
+      else cols.push({ x0: x, y0: y, x1: x + w, y1: y + d, top: z + h, ids: [b.id] });
+    }
+    if (!cols.length) {
+      const [x, y, z = 0] = at ?? [0, 0, 0], [w, d] = size ?? [8, 6];
+      cols.push({ x0: x, y0: y, x1: x + w, y1: y + d, top: z, ids: [] });
+      pad ??= 0;
+    }
+    const multi = cols.length > 1 && lanes !== false;
+    const p = pad ?? (multi ? -0.6 : 0.35);   // positive: inset from the host top, negative: wider than the hosts
+    const X0 = Math.min(...cols.map(c => c.x0)) + p, Y0 = Math.min(...cols.map(c => c.y0)) + p;
+    const X1 = Math.max(...cols.map(c => c.x1)) - p, Y1 = Math.max(...cols.map(c => c.y1)) - p;
+    const z = Math.max(...cols.map(c => c.top)) + (lift ?? (multi ? 0.7 : 0)), zt = z + thick;
+    // lanes: split the slab between neighbouring columns, along the axis on which they are spread
+    let segs;
+    if (multi) {
+      const cx = c => (c.x0 + c.x1) / 2, cy = c => (c.y0 + c.y1) / 2;
+      const alongX = Math.max(...cols.map(cx)) - Math.min(...cols.map(cx)) >= Math.max(...cols.map(cy)) - Math.min(...cols.map(cy));
+      const s = [...cols].sort((a, b) => (alongX ? a.x0 - b.x0 : a.y0 - b.y0));
+      segs = s.map((c, i) => {
+        const lo = i ? (alongX ? (s[i - 1].x1 + c.x0) / 2 : (s[i - 1].y1 + c.y0) / 2) : alongX ? X0 : Y0;
+        const hi = i < s.length - 1 ? (alongX ? (c.x1 + s[i + 1].x0) / 2 : (c.y1 + s[i + 1].y0) / 2) : alongX ? X1 : Y1;
+        const r = alongX ? [lo, Y0, hi, Y1] : [X0, lo, X1, hi];
+        // tiles stay over the host itself (not over the gap between hosts)
+        const inner = [Math.max(alongX ? lo : X0, c.x0), Math.max(alongX ? Y0 : lo, c.y0), Math.min(alongX ? hi : X1, c.x1), Math.min(alongX ? Y1 : hi, c.y1)];
+        return { r, inner, rise: z + thick - c.top, ids: c.ids, label: c.ids[0], vms: list.filter(v => c.ids.includes(v.on)) };
+      });
+      const lost = list.filter(v => !segs.some(sg => sg.vms.includes(v)));
+      if (lost.length) throw new Error(`vms: side-by-side hosts need "on": "<host id>" per VM (${segs.map(sg => sg.label).join(', ')}); missing or unknown for ${lost.map(v => `"${v.label}"`).join(', ')}`);
+      if (title != null) segs.at(-1).title = title;
+    } else segs = [{ r: [X0, Y0, X1, Y1], inner: [X0, Y0, X1, Y1], vms: list, title }];
+
+    const ac = this.col(edge), M = (x, y, zz, U, V) => this.matrix(this.P(x, y, zz), U, V);
+    for (const X of [X0, X1]) for (const Y of [Y0, Y1]) { this.P(X, Y, z); this.P(X, Y, zt); }   // picture bounds
+    segs.forEach(sg => {
+      const [x0, y0, x1, y1] = sg.r, W = (x1 - x0) * u, D = (y1 - y0) * u, H = thick * u;
+      const front = Math.abs(y1 - Y1) < 1e-6, side = Math.abs(x1 - X1) < 1e-6;
+      let out = '';
+      if (front) out += `<g transform="${M(x0, y1, zt, 'x', '-z')}"><rect width="${f2(W)}" height="${f2(H)}" fill="${this.col(fill)}" fill-opacity="${sideOpacity}"/></g>`;
+      if (side) out += `<g transform="${M(x1, y1, zt, '-y', '-z')}"><rect width="${f2(D)}" height="${f2(H)}" fill="${this.col(fill)}" fill-opacity="${sideOpacity * 0.75}"/></g>`;
+      let top = `<rect width="${f2(W)}" height="${f2(D)}" fill="${this.col(fill)}" fill-opacity="${fillOpacity}"/>`;
+      if (multi && x0 > X0 + 1e-6) top += `<line x1="0" y1="${f2(u * 0.3)}" x2="0" y2="${f2(D - u * 0.3)}" stroke="${this.col(divider)}" stroke-width="1.6" stroke-dasharray="8 7" opacity="0.7"/>`;
+      if (multi && y0 > Y0 + 1e-6) top += `<line x1="${f2(u * 0.3)}" y1="0" x2="${f2(W - u * 0.3)}" y2="0" stroke="${this.col(divider)}" stroke-width="1.6" stroke-dasharray="8 7" opacity="0.7"/>`;
+      // head row at the front of the lane: lane label (host id) left, title right (or left when alone)
+      const [ix0, iy0, ix1, iy1] = sg.inner, ins = 0.35;
+      const lab = multi && sg.label != null ? String(sg.label) : null, head = lab != null || sg.title != null ? labelSize * 2.1 : 0;
+      const hy = (iy1 - y0 - ins - head / 2) * u;
+      const tl = (v, xx, anchor, c) => this.textEl({ value: v, size: labelSize, color: c, anchor, weight: 700, spacing: 0.03 }, xx, hy);
+      // a raised lane appears shifted to the back left of its host: start the label that much further right
+      if (lab != null) top += tl(lab, (ix0 - x0 + ins + (sg.rise ?? 0)) * u, 'start', label);
+      if (sg.title != null) top += lab != null ? tl(sg.title, (ix1 - x0 - ins) * u, 'end', label) : tl(sg.title, (ix0 - x0 + ins) * u, 'start', label);
+      out += `<g transform="${M(x0, y0, zt, 'x', 'y')}">${top}</g>`;
+      // outline: the slab's outer rim only (lanes share one outline)
+      const rim = [];
+      const P = (x, y, zz) => this.P(x, y, zz);
+      if (Math.abs(y0 - Y0) < 1e-6) rim.push([P(x0, y0, zt), P(x1, y0, zt)]);
+      if (front) rim.push([P(x0, y1, zt), P(x1, y1, zt)], [P(x0, y1, z), P(x1, y1, z)]);
+      if (Math.abs(x0 - X0) < 1e-6) rim.push([P(x0, y0, zt), P(x0, y1, zt)]);
+      if (side) rim.push([P(x1, y0, zt), P(x1, y1, zt)], [P(x1, y0, z), P(x1, y1, z)]);
+      if (front && Math.abs(x0 - X0) < 1e-6) rim.push([P(x0, y1, zt), P(x0, y1, z)]);
+      if (front && side) rim.push([P(x1, y1, zt), P(x1, y1, z)]);
+      if (side && Math.abs(y0 - Y0) < 1e-6) rim.push([P(x1, y0, zt), P(x1, y0, z)]);
+      const g = `<g fill="none" stroke="${ac}" stroke-width="${edgeWidth}" stroke-linecap="round">${rim.map(([a, b]) => `<line x1="${f2(a[0])}" y1="${f2(a[1])}" x2="${f2(b[0])}" y2="${f2(b[1])}"/>`).join('')}</g>`;
+      if (glow) out += `<g opacity="${glow}" filter="url(#${this.blur(3)})">${g}</g>`;
+      out += `<g opacity="${edgeOpacity}">${g}</g>`;
+      // tiles: a grid in the free area behind the head row; columns chosen for the largest readable tile
+      const n = sg.vms.length;
+      if (n) {
+        const aw = ix1 - ix0 - 2 * ins, ad = iy1 - iy0 - 2 * ins - head - (head ? T.gap * 0.5 : 0), gp = T.gap;
+        let best;
+        for (let c = 1; c <= n; c++) {
+          const r = Math.ceil(n / c), tw = Math.min(T.maxW, (aw - (c - 1) * gp) / c), td = Math.min(T.maxD, (ad - (r - 1) * gp) / r);
+          if (tw <= 0 || td <= 0) continue;
+          const score = Math.min(tw / 2.2, td);
+          if (!best || score > best.score + 1e-9) best = { c, r, tw, td, score };
+        }
+        if (!best) throw new Error('vms: no room for the tiles on this layer (more hosts or a larger box)');
+        const { c, r, tw, td } = best, gw = c * tw + (c - 1) * gp, gd = r * td + (r - 1) * gp;
+        const ox = ix0 + ins + (aw - gw) / 2, oy = iy0 + ins + (ad - gd) / 2;
+        // one text size for all tiles of the layer: the largest that fits the longest name
+        const fs = Math.min(...sg.vms.map(v => this.fitText({ value: v.label, size: Math.min(T.font, td * 0.42), spacing: 0, fit: 0.86 }, tw * u).size));
+        sg.vms.forEach((v, i) => {
+          const S0 = v.accent ? { ...A, ...(typeof v.accent === 'string' ? { front: v.accent, top: v.accent } : {}) } : T;
+          const x = ox + (i % c) * (tw + gp), y = oy + Math.floor(i / c) * (td + gp), h = T.h;
+          const face = (O, U, V, w2, h2, f, txt) => `<g transform="${this.matrix(O, U, V)}"><rect width="${f2(w2)}" height="${f2(h2)}" fill="${this.paint(f)}" stroke="${this.paint(f)}" stroke-width="0.6"/>${txt ?? ''}</g>`;
+          const t = this.textEl({ value: v.label, size: fs, color: S0.text, weight: 700 }, tw * u / 2, td * u / 2);
+          out += face(P(x, y + td, zt + h), 'x', '-z', tw * u, h * u, S0.front) + face(P(x + tw, y + td, zt + h), '-y', '-z', td * u, h * u, S0.side) +
+            face(P(x, y, zt + h), 'x', 'y', tw * u, td * u, S0.top, t);
+          const a = P(x, y + td, zt + h), b = P(x + tw, y + td, zt + h), e = P(x + tw, y, zt + h), f = P(x + tw, y + td, zt);
+          out += `<g fill="none" stroke="${this.col(S0.edge)}" stroke-width="1" opacity="${S0.edgeOpacity}"><polyline points="${this.pts([a, b, e])}"/><polyline points="${this.pts([b, f])}"/></g>`;
+        });
+      }
+      // depth like a box: the lane's centre, so it is drawn after the host under it and before boxes in front
+      this.add('object', depth ?? (x0 + x1) / 2 + (y0 + y1) / 2 + z + thick / 2, `<g>${out}</g>`);
+    });
+  }
+
   // outline of whatever the filtered group paints: dilate its alpha, keep only the ring, colour it
   outlineFilter(w, c) {
     const key = `ol${w}${c}`;
@@ -914,13 +1025,27 @@ export class Iso {
     this.add('overlay', depth ?? from[0] + from[1] + zt, `<g>${out}</g>`);
   }
 
+  // Relation arc (logical state, engine/arc.mjs): from -> to ([x, y, z] or a box id, resolved to its top centre by
+  // the scene) in the vertical plane through both points, apex "height" units above the floor
+  arc({ from, to, z = 0, height, samples = 64, depth, ...o }) {
+    const [x0, y0, z0 = z] = from, [x1, y1, z1 = z] = to, len = Math.hypot(x1 - x0, y1 - y0);
+    const H = height ?? Math.max(z0, z1) + Math.min(20, Math.max(4, len * 0.45)), pts = [];
+    for (let i = 0; i <= samples; i++) {
+      const t = i / samples, zb = z0 + (z1 - z0) * t;
+      pts.push([(x0 + (x1 - x0) * t - (y0 + (y1 - y0) * t)) * C * this.u, (x0 + (x1 - x0) * t + y0 + (y1 - y0) * t) * S * this.u - (zb + (H - (z0 + z1) / 2) * Math.sin(Math.PI * t)) * this.u]);
+    }
+    const { svg, bounds } = arcSvg(this, pts, { ...o, u: this.u });
+    bounds.forEach(p => this.grow(p, 4));
+    this.add('overlay', depth ?? Math.max(x0 + y0 + z0, x1 + y1 + z1) + 0.5, `<g>${svg}</g>`);
+  }
+
   text({ at = [0, 0, 0], dir = [1, 0], ...t }) {
     this.add('floor', t.depth ?? 0, this.label3d(at, dir, t));
   }
 
   // Legend in a corner of the finished picture (screen space): swatch + text per entry.
   // panel: glass card; rule: open column with a line on the left; position: top-left / top-right / bottom-left / bottom-right
-  legendSvg({ entries = [], title = 'LEGENDE', panel = true, rule = false, position = 'top-left', font = 15, fill = '$surfaceAlt', fillOpacity = 0.85, stroke = '$accent', strokeOpacity = 0.45, text = '$textSoft', titleColor, radius, margin = 24 }, X, Y, W, H) {
+  legendSvg({ entries = [], title = 'LEGEND', panel = true, rule = false, position = 'top-left', font = 15, fill = '$surfaceAlt', fillOpacity = 0.85, stroke = '$accent', strokeOpacity = 0.45, text = '$textSoft', titleColor, radius, margin = 24 }, X, Y, W, H) {
     if (!entries.length) return '';
     const rowH = font * 1.9, sw = font * 2.6, padX = font * 1.1, titleH = title ? font * 2.2 : font * 0.6, k = font / this.u;
     const w = padX * 2 + sw + font * 0.8 + Math.max(...entries.map(e => String(e.text).length)) * font * 0.5 * this.fw;
@@ -972,4 +1097,4 @@ export class Iso {
   }
 }
 
-export const KINDS = ['box', 'beam', 'zone', 'glow', 'badge', 'line', 'chevrons', 'text', 'tunnel', 'tag', 'cloud', 'bundle', 'span'];
+export const KINDS = ['box', 'beam', 'zone', 'glow', 'badge', 'line', 'chevrons', 'text', 'tunnel', 'tag', 'cloud', 'bundle', 'span', 'arc', 'vms'];

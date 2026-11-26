@@ -10,5 +10,5 @@
   { "use": "@candidate", "path": [[5.6, 2], [9, 2], [9, 7.5], [12, 7.5]],
     "lanes": ["$cyan", "#3CC98A", "#F29A3A", "#8E6CF0"], "label": { "text": "LACP 4×10G", "seg": 1, "at": 0.5 } },
   { "use": "@candidate", "path": [[2.4, 4.2], [2.4, 9]], "lanes": ["$cyan", { "color": "#F04A4A", "dash": [6, 5] }],
-    "label": { "text": "Daten + Mgmt", "seg": 0, "at": 0.5 } }
+    "label": { "text": "Data + mgmt", "seg": 0, "at": 0.5 } }
 ] }

@@ -1,0 +1,165 @@
+{
+ "view": "rack",
+ "racks": [
+  {
+   "title": "Site A · Rack 1",
+   "units": 42,
+   "items": [
+    {
+     "id": "patch-a",
+     "u": 42,
+     "use": "patch-24",
+     "label": "patch-a",
+     "sub": "Fibre to WAN / other site"
+    },
+    {
+     "id": "fw-a",
+     "u": 40,
+     "use": "firewall-1u",
+     "label": "fw-a",
+     "sub": "Perimeter firewall",
+     "status": "active"
+    },
+    {
+     "id": "sw-a",
+     "u": 38,
+     "use": "switch-1u",
+     "label": "sw-a",
+     "sub": "Core switch · 48 × 25G",
+     "status": "active"
+    },
+    {
+     "id": "hv-a1",
+     "u": 35,
+     "use": "server-2u",
+     "label": "hv-a1",
+     "sub": "Hypervisor",
+     "status": "active"
+    },
+    {
+     "id": "hv-a2",
+     "u": 33,
+     "use": "server-2u",
+     "label": "hv-a2",
+     "sub": "Hypervisor",
+     "status": "active"
+    },
+    {
+     "id": "hv-a3",
+     "u": 31,
+     "use": "server-2u",
+     "label": "hv-a3",
+     "sub": "Hypervisor",
+     "status": "active"
+    },
+    {
+     "id": "sto-a",
+     "u": 15,
+     "use": "storage-2u",
+     "label": "sto-a",
+     "sub": "All-flash array",
+     "status": "active"
+    },
+    {
+     "id": "bak-a",
+     "u": 10,
+     "use": "backup-server",
+     "label": "bak-a",
+     "sub": "Backup to disk",
+     "status": "active"
+    },
+    {
+     "id": "tape-a",
+     "u": 5,
+     "use": "tape-library",
+     "label": "tape-a",
+     "sub": "LTO library",
+     "status": "active"
+    },
+    {
+     "id": "ups-a",
+     "u": 1,
+     "use": "ups-3u",
+     "label": "ups-a",
+     "sub": "UPS"
+    }
+   ]
+  },
+  {
+   "title": "Site B · Rack 1",
+   "units": 42,
+   "items": [
+    {
+     "id": "patch-b",
+     "u": 42,
+     "use": "patch-24",
+     "label": "patch-b",
+     "sub": "Fibre to WAN / other site"
+    },
+    {
+     "id": "fw-b",
+     "u": 40,
+     "use": "firewall-1u",
+     "label": "fw-b",
+     "sub": "Perimeter firewall",
+     "status": "active"
+    },
+    {
+     "id": "sw-b",
+     "u": 38,
+     "use": "switch-1u",
+     "label": "sw-b",
+     "sub": "Core switch · 48 × 25G",
+     "status": "active"
+    },
+    {
+     "id": "hv-b1",
+     "u": 35,
+     "use": "server-2u",
+     "label": "hv-b1",
+     "sub": "Hypervisor",
+     "status": "active"
+    },
+    {
+     "id": "hv-b2",
+     "u": 33,
+     "use": "server-2u",
+     "label": "hv-b2",
+     "sub": "Hypervisor",
+     "status": "active"
+    },
+    {
+     "id": "hv-b3",
+     "u": 31,
+     "use": "server-2u",
+     "label": "hv-b3",
+     "sub": "Hypervisor",
+     "status": "active"
+    },
+    {
+     "id": "sto-b",
+     "u": 10,
+     "use": "storage-2u",
+     "label": "sto-b",
+     "sub": "All-flash array",
+     "status": "active"
+    },
+    {
+     "id": "bak-b",
+     "u": 5,
+     "use": "backup-server",
+     "label": "bak-b",
+     "sub": "Backup to disk",
+     "status": "active"
+    },
+    {
+     "id": "ups-b",
+     "u": 1,
+     "use": "ups-3u",
+     "label": "ups-b",
+     "sub": "UPS"
+    }
+   ]
+  }
+ ]
+}

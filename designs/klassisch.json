@@ -1,6 +1,6 @@
 {
   "name": "klassisch",
-  "label": "Klassisch",
+  "label": "Classic",
   "version": 1,
   "approved": "2026-11-24",
   "note": "Business clean: white cards with a navy header bar, ring nodes, grey zones, line drawing",
@@ -60,7 +60,7 @@
         4,
         3
       ],
-      "legend": "Out-of-Band-Management"
+      "legend": "Out-of-band management"
     },
     "backup": {
       "color": "#6D4C9F",
@@ -78,7 +78,7 @@
         3,
         3
       ],
-      "legend": "Replikation"
+      "legend": "Replication"
     },
     "log": {
       "color": "#7B5EA7",
@@ -92,12 +92,12 @@
     "rj45": {
       "color": "#3A7CC3",
       "width": 1.6,
-      "legend": "RJ45 (Kupfer)"
+      "legend": "RJ45 (copper)"
     },
     "fiber": {
       "color": "#E0A100",
       "width": 1.6,
-      "legend": "LWL (Glasfaser)"
+      "legend": "Fibre optic"
     }
   },
   "components": {
@@ -121,6 +121,13 @@
         "caption": 12,
         "sub": 10.5,
         "capH": 19
+      },
+      "vm": {
+        "fill": "$surfaceAlt",
+        "stroke": "$edge",
+        "text": "$text",
+        "tint": "$accent",
+        "tintOpacity": 0.06
       },
       "hub": {
         "style": "ring",
@@ -419,6 +426,33 @@
         "outline": "all"
       }
     },
+    "vm-layer": {
+      "fill": "$accentSoft",
+      "fillOpacity": 0.9,
+      "sideOpacity": 1,
+      "edge": "$edge",
+      "edgeWidth": 1,
+      "edgeOpacity": 1,
+      "glow": 0,
+      "divider": "$edge",
+      "label": "$accent",
+      "tile": {
+        "top": "#FFFFFF",
+        "front": "#E8EBEF",
+        "side": "#D3D8DE",
+        "edge": "$edge",
+        "edgeOpacity": 1,
+        "text": "$text"
+      },
+      "accent": {
+        "top": "$accent",
+        "front": "$accentStrong",
+        "side": "$accentStrong",
+        "edge": "$edge",
+        "edgeOpacity": 1,
+        "text": "#FFFFFF"
+      }
+    },
     "vm-cube": {
       "faces": {
         "top": {
@@ -522,6 +556,9 @@
       "shadow": {
         "opacity": 0.12
       }
+    },
+    "arc": {
+      "glow": 0
     }
   }
 }

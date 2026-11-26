@@ -3,20 +3,20 @@
   "unit": 20,
   "legend": { "at": [58, 33] },
   "nodes": [
-    { "kind": "text", "at": [2, 1.6], "text": "Rechenzentrum · Gerätefronten aus der Asset-Library", "size": 20 },
-    { "kind": "group", "id": "pve", "at": [2, 22], "size": [36], "layout": "row", "gap": 1.5, "title": "Proxmox-Cluster", "sub": "3 × Server S2 · Ceph", "color": "$proxmoxOrange", "devices": [
+    { "kind": "text", "at": [2, 1.6], "text": "Data centre · device fronts from the asset library", "size": 20 },
+    { "kind": "group", "id": "pve", "at": [2, 22], "size": [36], "layout": "row", "gap": 1.5, "title": "Proxmox cluster", "sub": "3 × Server S2 · Ceph", "color": "$proxmoxOrange", "devices": [
       { "id": "pve1", "asset": "lib:beispiel/s2-24d-2-5-front", "label": "pve-01", "sub": "S2 · 24 × 2,5\"" },
       { "id": "pve2", "asset": "lib:beispiel/s2-24d-2-5-front", "label": "pve-02", "sub": "S2 · 24 × 2,5\"" },
       { "id": "pve3", "asset": "lib:beispiel/s2-24d-2-5-front", "label": "pve-03", "sub": "S2 · 24 × 2,5\"" }
     ] },
     { "kind": "group", "id": "mgmt", "at": [41, 22], "size": [14], "title": "Management", "sub": "Monitoring · Jumphost", "color": "#8A94A3", "devices": [
-      { "id": "mon", "asset": "lib:beispiel/s1-10d-2-5-front", "label": "mon-01", "sub": "S1 · 1 HE" }
+      { "id": "mon", "asset": "lib:beispiel/s1-10d-2-5-front", "label": "mon-01", "sub": "S1 · 1 U" }
     ] },
-    { "kind": "group", "id": "rear", "at": [58, 22], "size": [16], "title": "pve-01 Rückseite", "sub": "Verkabelung · 8 × PCIe", "color": "$cyan", "devices": [
+    { "kind": "group", "id": "rear", "at": [58, 22], "size": [16], "title": "pve-01 rear", "sub": "Cabling · 8 × PCIe", "color": "$cyan", "devices": [
       { "id": "pve1r", "asset": "lib:beispiel/s2-8xpci-rear", "label": "pve-01", "sub": "S2 Rear" }
     ] },
     { "kind": "group", "id": "bak", "at": [24, 34.5], "size": [16], "title": "Backup", "sub": "Proxmox Backup Server", "color": "#8E6CF0", "devices": [
-      { "id": "pbs", "asset": "lib:beispiel/s2x-24d-3-5-front", "label": "pbs-01", "sub": "S2X · 24 × 3,5\"" }
+      { "id": "pbs", "asset": "lib:beispiel/s2x-24d-3-5-front", "label": "pbs-01", "sub": "S2X · 24 × 3.5\"" }
     ] },
     { "kind": "hub", "id": "lan", "at": ["pve2", 14], "r": 2.4, "title": "LAN", "color": "$cyan" },
     { "kind": "hub", "id": "san", "at": [18.95, 31.5], "r": 2.4, "title": "SAN", "sub": "25G", "color": "#3CC98A" },

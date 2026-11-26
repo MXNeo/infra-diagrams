@@ -8,12 +8,12 @@
     "wan": { "color": "#F29A3A", "legend": "WAN / Internet" },
     "san": { "color": "#3CC98A", "legend": "SAN / Storage" },
     "vpn": { "color": "#F06BA8", "dash": [8, 5], "legend": "VPN" },
-    "oob": { "color": "#8A94A3", "dash": [6, 5], "legend": "Out-of-Band-Management" },
+    "oob": { "color": "#8A94A3", "dash": [6, 5], "legend": "Out-of-band management" },
     "backup": { "color": "#8E6CF0", "dash": [10, 6], "legend": "Backup" },
-    "replication": { "color": "#F04A4A", "dash": [3, 4], "legend": "Replikation" },
+    "replication": { "color": "#F04A4A", "dash": [3, 4], "legend": "Replication" },
     "log": { "color": "#A47CF8", "dash": [2, 4], "legend": "Log / SIEM" },
-    "rj45": { "color": "#4F8EF7", "legend": "RJ45 (Kupfer)" },
-    "fiber": { "color": "#F2C94C", "legend": "LWL (Glasfaser)" }
+    "rj45": { "color": "#4F8EF7", "legend": "RJ45 (copper)" },
+    "fiber": { "color": "#F2C94C", "legend": "Fibre optic" }
   },
   "components": {}
 }

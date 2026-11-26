@@ -3,14 +3,14 @@
   "unit": 20,
   "nodes": [
     { "kind": "group", "id": "fw", "at": [17, 7], "size": [13], "title": "Perimeter", "sub": "Firewall", "color": "#F04A4A", "devices": [
-      { "id": "fw1", "look": "switch", "label": "fw-01", "sub": "aktiv" }
+      { "id": "fw1", "look": "switch", "label": "fw-01", "sub": "Active" }
     ] },
-    { "kind": "group", "id": "pve", "at": [5.5, 20], "size": [36], "layout": "row", "gap": 1.5, "title": "Proxmox-Cluster", "sub": "3 Knoten", "color": "$proxmoxOrange", "glow": "gold", "devices": [
+    { "kind": "group", "id": "pve", "at": [5.5, 20], "size": [36], "layout": "row", "gap": 1.5, "title": "Proxmox cluster", "sub": "3 nodes", "color": "$proxmoxOrange", "glow": "gold", "devices": [
       { "id": "pve1", "look": "server", "label": "pve-01" },
       { "id": "pve2", "look": "server", "label": "pve-02" },
       { "id": "pve3", "look": "server", "label": "pve-03" }
     ] },
-    { "kind": "group", "id": "bak", "at": [29, 33], "size": [14], "title": "Backup", "sub": "Backup-Server", "color": "#8E6CF0", "devices": [
+    { "kind": "group", "id": "bak", "at": [29, 33], "size": [14], "title": "Backup", "sub": "Backup server", "color": "#8E6CF0", "devices": [
       { "id": "pbs", "look": "backup-server", "label": "pbs-01" }
     ] },
     { "kind": "cloud", "id": "inet", "at": ["fw", 2.5], "size": 8, "title": "INTERNET" },

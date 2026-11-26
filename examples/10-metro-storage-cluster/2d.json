@@ -8,7 +8,7 @@
     12,
     7
    ],
-   "legend": "Quorum (Witness)"
+   "legend": "Quorum (witness)"
   },
   "copy": {
    "color": "#C77DFF",
@@ -16,7 +16,7 @@
     10,
     6
    ],
-   "legend": "Backup-Kopie (Veeam Backup Copy)"
+   "legend": "Backup copy (Veeam Backup Copy)"
   },
   "tape": {
    "color": "#F06BA8",
@@ -24,7 +24,7 @@
     4,
     4
    ],
-   "legend": "Tape-Out"
+   "legend": "Tape-out"
   }
  },
  "legend": {
@@ -40,7 +40,7 @@
     1,
     1.2
    ],
-   "text": "Metro-Storage-Cluster · RZ 1, RZ 2 und Quorum-Standort",
+   "text": "Metro storage cluster · DC 1, DC 2 and quorum site",
    "size": 20
   },
   {
@@ -53,7 +53,7 @@
     37,
     39
    ],
-   "title": "RZ 1"
+   "title": "DC 1"
   },
   {
    "kind": "zone",
@@ -65,7 +65,7 @@
     37,
     39
    ],
-   "title": "RZ 2",
+   "title": "DC 2",
    "labelAt": "top-right"
   },
   {
@@ -78,7 +78,7 @@
     14.5,
     9
    ],
-   "title": "Quorum-Standort"
+   "title": "Quorum site"
   },
   {
    "kind": "group",
@@ -92,7 +92,7 @@
    ],
    "layout": "row",
    "gap": 1,
-   "title": "vSphere-Cluster RZ 1",
+   "title": "vSphere cluster DC 1",
    "sub": "3 Hosts · VMware vSphere",
    "color": "#3CC98A",
    "devices": [
@@ -129,15 +129,15 @@
    "size": [
     10
    ],
-   "title": "Storage-Knoten A",
-   "sub": "synchroner Spiegel",
+   "title": "Storage node A",
+   "sub": "synchronous mirror",
    "color": "#3CC98A",
    "devices": [
     {
      "id": "s1",
      "look": "storage-2u",
      "label": "storage-a",
-     "sub": "12 × 3,5\""
+     "sub": "12 × 3.5\""
     }
    ]
   },
@@ -163,7 +163,7 @@
    "size": [
     11
    ],
-   "title": "Firewall RZ 1",
+   "title": "Firewall DC 1",
    "sub": "Frontend · WAN",
    "color": "#F04A4A",
    "devices": [
@@ -171,7 +171,7 @@
      "id": "f1",
      "brand": "fortinet",
      "asset": "front",
-     "label": "fw-rz1",
+     "label": "fw-dc1",
      "sub": "FortiGate"
     }
    ]
@@ -186,14 +186,14 @@
    "size": [
     10
    ],
-   "title": "Veeam-Repository",
-   "sub": "NAS-Workload",
+   "title": "Veeam repository",
+   "sub": "NAS workload",
    "color": "#8E6CF0",
    "devices": [
     {
      "id": "b1",
      "look": "backup-server",
-     "label": "repo-rz1",
+     "label": "repo-dc1",
      "sub": "Backup to Disk"
     }
    ]
@@ -210,7 +210,7 @@
    ],
    "layout": "row",
    "gap": 1,
-   "title": "vSphere-Cluster RZ 2",
+   "title": "vSphere cluster DC 2",
    "sub": "3 Hosts · VMware vSphere",
    "color": "#3CC98A",
    "devices": [
@@ -247,15 +247,15 @@
    "size": [
     10
    ],
-   "title": "Storage-Knoten B",
-   "sub": "synchroner Spiegel",
+   "title": "Storage node B",
+   "sub": "synchronous mirror",
    "color": "#3CC98A",
    "devices": [
     {
      "id": "s2",
      "look": "storage-2u",
      "label": "storage-b",
-     "sub": "12 × 3,5\""
+     "sub": "12 × 3.5\""
     }
    ]
   },
@@ -281,7 +281,7 @@
    "size": [
     11
    ],
-   "title": "Firewall RZ 2",
+   "title": "Firewall DC 2",
    "sub": "Frontend · WAN",
    "color": "#F04A4A",
    "devices": [
@@ -289,7 +289,7 @@
      "id": "f2",
      "brand": "fortinet",
      "asset": "front",
-     "label": "fw-rz2",
+     "label": "fw-dc2",
      "sub": "FortiGate"
     }
    ]
@@ -304,14 +304,14 @@
    "size": [
     10
    ],
-   "title": "Veeam-Repository",
-   "sub": "NAS-Workload",
+   "title": "Veeam repository",
+   "sub": "NAS workload",
    "color": "#8E6CF0",
    "devices": [
     {
      "id": "b2",
      "look": "backup-server",
-     "label": "repo-rz2",
+     "label": "repo-dc2",
      "sub": "Backup to Disk"
     }
    ]
@@ -326,14 +326,14 @@
    "size": [
     10.5
    ],
-   "title": "Tape-Library",
-   "sub": "nur RZ 2",
+   "title": "Tape library",
+   "sub": "DC 2 only",
    "color": "#F06BA8",
    "devices": [
     {
      "id": "tape",
      "look": "tape-library",
-     "label": "tape-rz2",
+     "label": "tape-dc2",
      "sub": "LTO"
     }
    ]
@@ -455,7 +455,7 @@
    "to": "s2:left",
    "type": "replication",
    "arrow": "both",
-   "label": "1 · synchrone Replikation"
+   "label": "1 · synchronous replication"
   },
   {
    "from": "wit:bottom:0.42",
@@ -504,7 +504,7 @@
    ],
    "type": "copy",
    "label": {
-    "text": "4 · nachts, geänderte Blöcke",
+    "text": "4 · nightly, changed blocks",
     "at": 0.3
    }
   },
@@ -523,7 +523,7 @@
    ],
    "type": "copy",
    "label": {
-    "text": "5 · nachts, geänderte Blöcke",
+    "text": "5 · nightly, changed blocks",
     "at": 0.3
    }
   },
@@ -541,7 +541,7 @@
     ]
    ],
    "type": "tape",
-   "label": "6 · wöchentlich"
+   "label": "6 · weekly"
   }
  ]
 }

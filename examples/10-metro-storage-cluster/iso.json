@@ -6,7 +6,7 @@
     12,
     7
    ],
-   "legend": "Quorum (Witness)"
+   "legend": "Quorum (witness)"
   },
   "copy": {
    "color": "#C77DFF",
@@ -14,7 +14,7 @@
     10,
     6
    ],
-   "legend": "Backup-Kopie (Veeam Backup Copy)"
+   "legend": "Backup copy (Veeam Backup Copy)"
   },
   "tape": {
    "color": "#F06BA8",
@@ -22,7 +22,7 @@
     4,
     4
    ],
-   "legend": "Tape-Out"
+   "legend": "Tape-out"
   }
  },
  "legend": {
@@ -108,7 +108,7 @@
    ],
    "label": [
     {
-     "text": "RZ 1",
+     "text": "DC 1",
      "edge": 0,
      "at": 0.5,
      "offset": 1.2,
@@ -118,7 +118,7 @@
      "italic": true
     },
     {
-     "text": "Rechenzentrum 1 · aktiv",
+     "text": "Data centre 1 · active",
      "edge": 0,
      "at": 0.5,
      "offset": 2.4,
@@ -156,7 +156,7 @@
    ],
    "label": [
     {
-     "text": "RZ 2",
+     "text": "DC 2",
      "edge": 1,
      "at": 0.5,
      "offset": -1.2,
@@ -166,7 +166,7 @@
      "italic": true
     },
     {
-     "text": "Rechenzentrum 2 · aktiv · mit Tape",
+     "text": "Data centre 2 · active · with tape",
      "edge": 1,
      "at": 0.5,
      "offset": -2.4,
@@ -204,7 +204,7 @@
    ],
    "label": [
     {
-     "text": "Quorum-Standort",
+     "text": "Quorum site",
      "edge": 0,
      "at": 0.5,
      "offset": -1,
@@ -214,7 +214,7 @@
      "italic": true
     },
     {
-     "text": "dritter Standort · nur Witness",
+     "text": "third site · witness only",
      "edge": 0,
      "at": 0.5,
      "offset": -2.2,
@@ -348,7 +348,7 @@
     "text": "Frontend",
     "seg": 2
    },
-   "legend": "Frontend-Netz (LAN)"
+   "legend": "Front-end network (LAN)"
   },
   {
    "use": "beam",
@@ -383,7 +383,7 @@
     1.4
    ],
    "n": "3",
-   "legend": "Backup to Disk am eigenen Standort"
+   "legend": "Backup to disk at the same site"
   },
   {
    "use": "server-2u",
@@ -519,7 +519,7 @@
     "text": "Frontend",
     "seg": 3
    },
-   "legend": "Frontend-Netz (LAN)"
+   "legend": "Front-end network (LAN)"
   },
   {
    "use": "beam",
@@ -554,7 +554,7 @@
     1.4
    ],
    "n": "3",
-   "legend": "Backup to Disk am eigenen Standort"
+   "legend": "Backup to disk at the same site"
   },
   {
    "use": "beam",
@@ -581,7 +581,7 @@
     1.4
    ],
    "n": "6",
-   "legend": "Tape-Out wöchentlich, alle Backup-Daten (nur RZ 2)"
+   "legend": "Weekly tape-out, all backup data (DC 2 only)"
   },
   {
    "use": "beam",
@@ -633,7 +633,7 @@
     1.4
    ],
    "n": "1",
-   "legend": "Synchrone Replikation RZ 1 ↔ RZ 2"
+   "legend": "Synchronous replication DC 1 ↔ DC 2"
   },
   {
    "use": "server-1u",
@@ -684,7 +684,7 @@
     1.2
    ],
    "n": "2",
-   "legend": "Quorum: Witness ↔ beide Storage-Knoten"
+   "legend": "Quorum: witness ↔ both storage nodes"
   },
   {
    "use": "badge",
@@ -694,7 +694,7 @@
     1.2
    ],
    "n": "2",
-   "legend": "Quorum: Witness ↔ beide Storage-Knoten"
+   "legend": "Quorum: witness ↔ both storage nodes"
   },
   {
    "use": "line",
@@ -765,7 +765,7 @@
     1.4
    ],
    "n": "4",
-   "legend": "Backup-Kopie nachts RZ 1 → RZ 2 (geänderte Blöcke)"
+   "legend": "Nightly backup copy DC 1 → DC 2 (changed blocks)"
   },
   {
    "use": "badge",
@@ -775,7 +775,7 @@
     1.4
    ],
    "n": "5",
-   "legend": "Backup-Kopie nachts RZ 2 → RZ 1 (geänderte Blöcke)"
+   "legend": "Nightly backup copy DC 2 → DC 1 (changed blocks)"
   },
   {
    "use": "cloud",
@@ -790,7 +790,7 @@
    "use": "tag",
    "for": "esx1-top",
    "title": "ESX-01 … 03",
-   "sub": "vSphere-Cluster RZ 1 · Dell",
+   "sub": "vSphere cluster DC 1 · Dell",
    "status": "active",
    "size": 0.62
   },
@@ -798,62 +798,62 @@
    "use": "tag",
    "for": "esx2-top",
    "title": "ESX-04 … 06",
-   "sub": "vSphere-Cluster RZ 2 · Dell",
+   "sub": "vSphere cluster DC 2 · Dell",
    "status": "active",
    "size": 0.62
   },
   {
    "use": "tag",
    "for": "sto1",
-   "title": "Storage-Knoten A",
-   "sub": "synchron gespiegelt",
+   "title": "Storage node A",
+   "sub": "synchronously mirrored",
    "status": "active",
    "size": 0.58
   },
   {
    "use": "tag",
    "for": "sto2",
-   "title": "Storage-Knoten B",
-   "sub": "synchron gespiegelt",
+   "title": "Storage node B",
+   "sub": "synchronously mirrored",
    "status": "active",
    "size": 0.58
   },
   {
    "use": "tag",
    "for": "wit",
-   "title": "Quorum-Witness",
-   "sub": "Zeuge für beide Knoten",
+   "title": "Quorum witness",
+   "sub": "Witness for both nodes",
    "status": "active",
    "size": 0.58
   },
   {
    "use": "tag",
    "for": "bak1",
-   "title": "Veeam-Repository",
-   "sub": "NAS-Workload · RZ 1",
+   "title": "Veeam repository",
+   "sub": "NAS workload · DC 1",
    "status": "active",
    "size": 0.58
   },
   {
    "use": "tag",
    "for": "bak2",
-   "title": "Veeam-Repository",
-   "sub": "NAS-Workload · RZ 2",
+   "title": "Veeam repository",
+   "sub": "NAS workload · DC 2",
    "status": "active",
    "size": 0.58
   },
   {
    "use": "tag",
    "for": "tape",
-   "title": "Tape-Library",
-   "sub": "Tape-Out wöchentlich",
+   "title": "Tape library",
+   "sub": "Weekly tape-out",
    "status": "active",
    "size": 0.58
   },
   {
    "use": "tag",
    "for": "fw1",
-   "title": "FW-RZ1",
+   "title": "FW-DC1",
    "sub": "Firewall · Frontend",
    "status": "active",
    "size": 0.58
@@ -861,7 +861,7 @@
   {
    "use": "tag",
    "for": "fw2",
-   "title": "FW-RZ2",
+   "title": "FW-DC2",
    "sub": "Firewall · Frontend",
    "status": "active",
    "size": 0.58

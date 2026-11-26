@@ -28,7 +28,7 @@ function write(lib, target, make) {
     fs.renameSync(file, path.join(lib, '_archive', `${target}.v${old.version ?? 1}.json`));
   }
   fs.writeFileSync(file, JSON.stringify(make(version), null, 2) + '\n');
-  fs.appendFileSync(path.join(ROOT, 'CHANGELOG.md'), `- ${date} \`${target}\` v${version}: Variante ${variant} aus \`${name}\` freigegeben${comment ? ` – ${comment}` : ''}\n`);
+  fs.appendFileSync(path.join(ROOT, 'CHANGELOG.md'), `- ${date} \`${target}\` v${version}: variant ${variant} from \`${name}\` approved${comment ? ` – ${comment}` : ''}\n`);
   console.log(`${target} v${version} <- ${name}/${variant}`);
   return version;
 }

@@ -9,7 +9,7 @@
         {
           "u": 20,
           "use": "patch-24",
-          "label": "Patchfeld",
+          "label": "Patch panel",
           "sub": "24 Ports"
         },
         {
@@ -27,25 +27,25 @@
         {
           "u": 12,
           "use": "backup-server",
-          "label": "Backup-Server",
-          "sub": "24 × 3,5\""
+          "label": "Backup server",
+          "sub": "24 × 3.5\""
         },
         {
           "u": 10,
           "use": "storage-2u",
           "label": "Storage",
-          "sub": "12 × 3,5\""
+          "sub": "12 × 3.5\""
         },
         {
           "u": 5,
           "use": "tape-library",
-          "label": "Tape-Library",
-          "sub": "LTO, 4 Magazine"
+          "label": "Tape library",
+          "sub": "LTO, 4 magazines"
         },
         {
           "u": 1,
           "use": "ups-2u",
-          "label": "USV",
+          "label": "UPS",
           "sub": "3 kVA"
         }
       ]

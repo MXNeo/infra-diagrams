@@ -3,8 +3,9 @@
 // Packs the runtime of this library into one flat folder for a Custom Skill (Microsoft 365 Copilot Cowork, Claude, …)
 // within the Cowork limits (20 extra files, 5 MB per file, 10 MB in total, SKILL.md at most 1 MB):
 //   SKILL.md                    skills/infra-diagrams/SKILL.md
-//   infra-diagrams.mjs          engine + runtime tools in ONE ES module, CLI: render | stencil | asset | init | status | check
-//   infra-diagrams-data.json    components, designs, tokens.json, brands.json and the brand images (base64)
+//   infra-diagrams.mjs          engine + runtime tools in ONE ES module, CLI: render | stencil | asset | init | status | editor | model | vsdx | check
+//   infra-diagrams-data.json    components, designs, tokens.json, brands.json and the brand images (base64), plus the
+//                               standalone editor's page (tools/edit.html) and browser engine (editor/runtime.js)
 //   *.md                        reference: scene format, catalogue, designs, stencils, rules, examples, Cowork workflow
 //   LICENSE, NOTICE             from the project root when present (the public repository has them)
 // Relative links in the bundled documents point to the flat file names; links to files that are not in the
@@ -24,6 +25,8 @@ import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { parseModule } from './bundler.mjs';
+import { browserRuntime } from './browser-build.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
@@ -41,55 +44,8 @@ const die = m => { console.error(`build-skill: ${m}`); process.exit(1); };
 // `import * as ns from 'node:…'`, `export const|let|function|async function|class name`, `await import('./x.mjs')`.
 // Entry modules (CLIs) become async functions, all others blocks evaluated in ESM order at load time.
 
-const ENTRIES = { render: 'engine/render.mjs', stencil: 'tools/stencil.mjs', workspace: 'tools/workspace.mjs', asset: 'tools/asset.mjs' };
-const ROOT_EXPR = "path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')";
-const IMPORT = /^import\s+(.+?)\s+from\s+'([^']+)';?[ \t]*$/;
-
-function parse(rel) {
-  let src = read(rel);
-  const imports = [], dyn = [];
-  const lines = src.split('\n').map(line => {
-    const m = line.match(IMPORT);
-    if (!m) { if (/^import\b/.test(line)) die(`${rel}: unsupported import form: ${line}`); return line; }
-    const [, clause, spec] = m, c = clause.trim();
-    const im = { spec, def: null, named: [], ns: null };
-    const d = c.match(/^([A-Za-z_$][\w$]*)\s*(?:,\s*(.*))?$/);
-    let rest = c;
-    if (d && !c.startsWith('{') && !c.startsWith('*')) { im.def = d[1]; rest = d[2] ?? ''; }
-    if (/^\*\s+as\s+([\w$]+)$/.test(rest)) im.ns = rest.match(/^\*\s+as\s+([\w$]+)$/)[1];
-    else if (rest.startsWith('{')) {
-      for (const n of rest.replace(/[{}]/g, '').split(',').map(s => s.trim()).filter(Boolean)) {
-        if (/\sas\s/.test(n)) die(`${rel}: alias in import not supported: ${n}`);
-        im.named.push(n);
-      }
-    } else if (rest) die(`${rel}: unsupported import form: ${line}`);
-    if (!spec.startsWith('node:') && (im.def || im.ns)) die(`${rel}: local modules only with named imports: ${line}`);
-    if (!spec.startsWith('node:')) im.spec = posix(path.join(path.dirname(rel), spec));
-    imports.push(im);
-    return '';
-  });
-  src = lines.join('\n').replace(/^#!.*\n/, '');
-  src = src.split(ROOT_EXPR).join('__ROOT');
-  if (/import\.meta/.test(src)) die(`${rel}: import.meta only supported as project root (${ROOT_EXPR})`);
-  src = src.replace(/\bimport\((['"])([^'"]+)\1\)/g, (_, q, s) => {
-    const t = posix(path.join(path.dirname(rel), s));
-    dyn.push(t);
-    return `__ns[${JSON.stringify(t)}]`;
-  });
-  if (/\bimport\(/.test(src)) die(`${rel}: dynamic import only with a fixed path`);
-  const exports = [], reexports = [];
-  src = src.replace(/^export\s+(const|let|function|async function|class)\s+([A-Za-z_$][\w$]*)/gm, (_, k, n) => { exports.push(n); return `${k} ${n}`; });
-  // export { a, b }: names imported from a local module are passed on (the outer variable exists already), own names exported
-  src = src.replace(/^export\s*\{([^}]*)\};?[ \t]*$/gm, (_, list) => {
-    for (const n of list.split(',').map(x => x.trim()).filter(Boolean)) {
-      if (/\sas\s/.test(n)) die(`${rel}: alias in export not supported: ${n}`);
-      (imports.some(im => !im.spec.startsWith('node:') && im.named.includes(n)) ? reexports : exports).push(n);
-    }
-    return '';
-  });
-  if (/^export\b/m.test(src)) die(`${rel}: unsupported export form (only export const|let|function|class <name>, export { name })`);
-  return { rel, src, imports, dyn, exports, reexports };
-}
+const ENTRIES = { render: 'engine/render.mjs', stencil: 'tools/stencil.mjs', workspace: 'tools/workspace.mjs', asset: 'tools/asset.mjs', editor: 'tools/editor-cmd.mjs', model: 'tools/model-cmd.mjs', vsdx: 'tools/vsdx-cmd.mjs' };
+const parse = rel => parseModule(rel, { read, die });
 
 function bundle() {
   const mods = new Map(), order = [];
@@ -135,6 +91,9 @@ function bundle() {
 //   node infra-diagrams.mjs stencil search|extract|lib|index|reindex|catalog …
 //   node infra-diagrams.mjs asset add <image> --brand <id> --role <role> [--crop x0,y0,x1,y1] [--workspace <folder-B>] [--json]
 //   node infra-diagrams.mjs init|status --workspace <folder-B> [--json]
+//   node infra-diagrams.mjs editor <model.json | file.editor.html> [--out <file>.editor.html] [--audience intern|extern] [--extract]
+//   node infra-diagrams.mjs model <model.json | file.editor.html> [--out <dir>]
+//   node infra-diagrams.mjs vsdx export <scene.json> [<scene2.json> ...] [--out file.vsdx] [--audience intern|extern] [--images auto|on|off] [--json] | vsdx check <file.vsdx>
 //   node infra-diagrams.mjs check
 // Project files (components/, designs/, tokens.json, brands.json, assets/) come from infra-diagrams-data.json next to
 // this file; everything else (scenes, library, own images, output) is read and written on the real file system.
@@ -212,6 +171,10 @@ if (process.argv[1] && __same(__n_path.default.resolve(process.argv[1]), __self)
        node infra-diagrams.mjs stencil search|extract|lib|index|reindex|catalog …   (without arguments: help)
        node infra-diagrams.mjs asset add <image> --brand <id> --role <role> [--crop x0,y0,x1,y1] [--workspace <folder-B>] [--json]
        node infra-diagrams.mjs init|status --workspace <folder-B> [--stencils <listing of A>] [--json]
+       node infra-diagrams.mjs editor <model.json | file.editor.html> [--out <file>.editor.html] [--audience intern|extern] [--extract]
+       node infra-diagrams.mjs model <model.json | file.editor.html> [--out <dir>]
+       node infra-diagrams.mjs vsdx export <scene.json> [<scene2.json> ...] [--out file.vsdx] [--audience intern|extern] [--images auto|on|off] [--json]
+       node infra-diagrams.mjs vsdx check <file.vsdx> [--json]
        node infra-diagrams.mjs check [--json]\`;
   if (cmd === 'render') {
     // default output: ./out in the working directory (the skill folder itself may be read-only)
@@ -227,6 +190,18 @@ if (process.argv[1] && __same(__n_path.default.resolve(process.argv[1]), __self)
   } else if (cmd === 'init' || cmd === 'status') {
     process.argv = [process.argv[0], __self, cmd, ...rest];
     await __main_workspace();
+  } else if (cmd === 'editor') {
+    // standalone editor file for a model (one JSON line { ok, file, bytes }), or --extract its model again
+    process.argv = [process.argv[0], __self, ...rest];
+    await __main_editor();
+  } else if (cmd === 'model') {
+    // the scenes of an environment model (or of a saved editor file), to render one by one
+    process.argv = [process.argv[0], __self, ...rest];
+    await __main_model();
+  } else if (cmd === 'vsdx') {
+    // Visio export (.vsdx) of one or more scenes, one page each, or the structural check of a .vsdx
+    process.argv = [process.argv[0], __self, ...rest];
+    await __main_vsdx();
   } else if (cmd === 'check') {
     // the PNG route as render uses it: backend, the browser found (incl. Playwright roots such as /opt/<folder>/chromium-*)
     // and whether --no-sandbox is added (Linux container or root, or INFRA_DIAGRAMS_CHROME_NO_SANDBOX)
@@ -269,6 +244,9 @@ function dataBundle() {
     if (!fs.existsSync(path.join(ROOT, r))) die(`asset ${r} missing`);
     add(r);
   }
+  // standalone editor ("editor" command, tools/standalone.mjs): the page template and the engine built for the browser
+  text['tools/edit.html'] = read('tools/edit.html');
+  text['editor/runtime.js'] = browserRuntime();
   return { format: 'infra-diagrams/skill-data@1', note: 'Project files for infra-diagrams.mjs (tools/build-skill.mjs). Do not edit by hand.', text, base64 };
 }
 
@@ -470,7 +448,7 @@ for (const [name, f] of files) for (const audience of ['intern', 'extern']) {
   const walk = (d, r = '') => fs.readdirSync(path.join(d, r), { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(d, r ? `${r}/${e.name}` : e.name) : [r ? `${r}/${e.name}` : e.name]);
   const scenes = [
     ...walk(path.join(ROOT, 'scenes')).filter(f => f.endsWith('.json') && !f.startsWith('gen/')).map(f => `scenes/${f}`),
-    ...walk(path.join(ROOT, 'examples')).filter(f => f.endsWith('.json')).map(f => `examples/${f}`),
+    ...walk(path.join(ROOT, 'examples')).filter(f => f.endsWith('.json') && !f.endsWith('.model.json')).map(f => `examples/${f}`),   // models are not scenes
   ];
   let same = 0, skipped = [];
   const cliDiff = [];
@@ -660,6 +638,36 @@ console.log(JSON.stringify(r));
     try { r = JSON.parse(d.out); } catch { /* reported below */ }
     const bad = r ? Object.entries(r).filter(([, v]) => !v).map(([k]) => k) : ['runner failed'];
     report(!bad.length, `PNG detection (simulated Linux): ${r ? Object.keys(r).length - bad.length : 0}/${r ? Object.keys(r).length : '?'} cases${bad.length ? `, failed: ${bad.join(', ')} ${d.err.trim()}` : ''}`);
+  }
+
+  // 9. standalone editor: "editor" of the bundle gives the same file as tools/edit.mjs --standalone, and --extract
+  //    returns the embedded model unchanged
+  {
+    const model = path.join(ROOT, 'examples', '13-environment-model', 'two-site.model.json');
+    if (fs.existsSync(model)) {
+      const fa = path.join(tmp, 'editor-src', 'two-site.editor.html'), fb = path.join(tmp, 'editor-bundle', 'two-site.editor.html'), fx = path.join(tmp, 'editor-bundle', 'x.json');
+      const ea = run([path.join(ROOT, 'tools', 'edit.mjs'), '--standalone', model, '--out', fa]), eb = run([B, 'editor', model, '--out', fb]);
+      const ex = run([B, 'editor', fb, '--extract', '--out', fx]);
+      const jb = (() => { try { return JSON.parse(eb.out); } catch { return null; } })();
+      const ok = ea.status === 0 && eb.status === 0 && ex.status === 0 && hash(fa) === hash(fb) &&
+        JSON.stringify(JSON.parse(fs.readFileSync(fx, 'utf8'))) === JSON.stringify(JSON.parse(fs.readFileSync(model, 'utf8')));
+      report(ok, `editor: standalone file ${ok ? `identical (${(jb.bytes / 1024).toFixed(0)} KB), --extract gives the model back` : `differs ${ea.out}${ea.err}${eb.out}${eb.err}${ex.out}`.trim()}`);
+    }
+  }
+
+  // 10. Visio export: "vsdx export" of the bundle gives the same .vsdx as tools/vsdx.mjs (2D, iso and rack pages, without
+  //     pictures so no browser is needed), and "vsdx check" of the bundle passes it
+  {
+    const ex = ['2d.json', 'iso.json', 'racks.json'].map(f => path.join(ROOT, 'examples', '13-environment-model', f));
+    if (ex.every(f => fs.existsSync(f))) {
+      const fa = path.join(tmp, 'vsdx-src', 'views.vsdx'), fb = path.join(tmp, 'vsdx-bundle', 'views.vsdx');
+      const va = run([path.join(ROOT, 'tools', 'vsdx.mjs'), 'export', ...ex, '--out', fa, '--images', 'off', '--json']);
+      const vb = run([B, 'vsdx', 'export', ...ex, '--out', fb, '--images', 'off', '--json']);
+      const vc = vb.status === 0 ? run([B, 'vsdx', 'check', fb, '--json']) : { status: 1, out: '', err: '' };
+      const jc = (() => { try { return JSON.parse(vc.out); } catch { return null; } })();
+      const ok = va.status === 0 && vb.status === 0 && vc.status === 0 && hash(fa) === hash(fb);
+      report(ok, `vsdx: ${ok ? `export identical (${(fs.statSync(fb).size / 1024).toFixed(0)} KB, ${jc?.summary ?? 'checked'})` : `differs ${va.err}${vb.err}${vc.out}${vc.err}`.trim()}`);
+    }
   }
 
   const c = run([B, 'check']);

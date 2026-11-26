@@ -35,6 +35,8 @@ const DESC = {
   cloud: 'Floating cloud (internet, S3, SaaS)',
   bundle: 'Cable bundle of several coloured strands (LACP, VLANs)',
   span: 'Double arrow across an area, flat on the floor',
+  arc: 'Relation arc for a logical state (active-active, replication, failover) over the scene, apart from the cables; from/to = box id or [x, y, z]; plus label, style (line | bold), heads, dash, color, type, legend',
+  vms: 'VM layer: glass slab with flat VM tiles on the top of a host stack ("on": host ids; one layer for a stack, a lane per host for side-by-side hosts with "on" per VM); vms, title, accent tiles',
   level: 'Level/floor (slab), content stands on it with "on"; with "riser" a riser',
   riser: 'Riser between levels (created from level.riser, do not use directly)',
 };
@@ -51,11 +53,13 @@ const STYLE_KINDS = {
 
 // 2D kinds are not exported by engine/flat.mjs; kept here by hand
 const KINDS_2D = [
-  ['group', 'at, size: [w, h?], title, sub, color, glow, devices: [...]', 'Container card, height from the stacked devices'],
+  ['group', 'at, size: [w, h?], title, sub, color, glow, devices: [...], vms, vmStyle (band | tray), vmTitle', 'Container card, height from the stacked devices; "vms": VM band under the devices (a column per host when every VM has "on")'],
   ['device', 'at, w, brand, asset, look (server/storage/switch), u, h, text, label, sub, glow', 'Device front: neutral without a brand (look); with brand + asset a front image you added yourself (internal, or external once cleared), otherwise a neutral front with the vendor name'],
   ['hub', 'at, r, title, sub, color, glow', 'Round network node (LAN, SAN, core)'],
   ['cloud', 'at, size, title, sub, color', 'Cloud (internet, WAN, S3)'],
   ['text', 'at, text, size, anchor, color, weight', 'Free text, e.g. a title'],
+  ['arc', 'from, to (id, "id:side" or [x, y]), label, style (line | bold), bend (up/down/left/right), height, heads, dash, color, type, legend', 'Relation arc for a logical state (active-active, replication), a bow apart from the cables'],
+  ['site', 'id, nodes | from, mode (mirror | symmetric | copy), gap, axis, offset, rename, omit, add, keepOrder', 'Site template (also iso): describe one site, place the others as mirror image or copy'],
   ['glow', 'under (id or list), tone, opacity, spread, blur', 'Light under an element, only on request; shorthand: "glow" on the element'],
   ['(connection)', 'from, to, via, type, arrow, mid, label, color, dash, width', 'Orthogonal line; a node without kind but with "from"'],
 ];

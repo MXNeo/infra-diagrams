@@ -1,6 +1,6 @@
 // Drawn device fronts, shared by every view: the rack view (flat and iso cabinet), the front face of iso boxes
 // ("device" layer of a face, engine/iso.mjs) and 2D devices ("look", engine/flat.mjs). One drawing per device type,
-// so a tape library looks the same everywhere. Fronts are drawn in front-local px: W wide, U px per rack unit (HE).
+// so a tape library looks the same everywhere. Fronts are drawn in front-local px: W wide, U px per rack unit (U).
 // Colours: chassis parts from PALETTE (designs change them with "components": { "rack": { "palette": … } } or
 // "components": { "fronts": { "palette": … } }), highlights with role tokens ($accent, $ok …).
 // Style ("fronts" component, kind "fronts"): "detail" (default, the rack fronts as approved with the rack) or "bold"
@@ -12,7 +12,7 @@ const f2 = v => +v.toFixed(2);
 export const STATUS = { active: '$ok', passive: '$neutral', warn: '$warn', error: '$error' };
 const LED = STATUS;
 
-// device types: height in HE (rack units), front type and its options; every key can be overridden per item.
+// device types: height in U (rack units), front type and its options; every key can be overridden per item.
 // photo: brands.json role of the vendor front (rack view: only with "brand"), fit: height follows that image.
 // No device type has a brand of its own: a vendor comes only from the scene ("brand" on the rack item or 2D device).
 export const DEVICES = {
@@ -80,7 +80,7 @@ const port = (k, x, y, w, h, i, { led = true, strip = false } = {}) =>
   k.rect(x + w * 0.35, y + h * (strip ? 0.74 : 0.7), w * 0.3, h * 0.14, '#1C222A') +
   (led && (i * 7) % 5 > 0 ? k.rect(x + w * 0.14, y + h * (strip ? 0.3 : 0.16), w * 0.18, h * 0.1, LED.active) : '');
 
-// chassis: body, top highlight, rack ears with one screw per HE
+// chassis: body, top highlight, rack ears with one screw per U
 function chassis(k, W, H, U, body = k.pal.body) {
   const e = 0.45 * U, P = k.pal;
   let s = k.rect(0, 0, W, H, k.grad(...body), 1.5) + k.rect(1, 0.5, W - 2, 1, '#ffffff', 0, ` opacity="${P.shine}"`) + k.rect(0, H - 1, W, 1, '#000000', 0, ' opacity="0.6"');
@@ -191,7 +191,7 @@ export function front(dev, W, U, k, opt) {
     }
   }
   if (plate) {
-    // label plate in the zone at the top left: status dot, name, second line for devices of 2 HE and more
+    // label plate in the zone at the top left: status dot, name, second line for devices of 2 U and more
     const ph = Math.min(0.66 * U, H - 0.24 * U) + (dev.sub && dev.h > 1 ? 0.5 * U : 0), py = dev.h > 1 ? 0.18 * U : (H - ph) / 2;
     s += k.rect(x0, py, zone, ph, k.pal.plate, 2, ` fill-opacity="0.94" stroke="${opt.iso.col('$accent')}" stroke-opacity="0.55" stroke-width="0.8"`) +
       k.circ(x0 + 0.26 * U, py + 0.33 * U, 0.08 * U, status) +
@@ -298,11 +298,11 @@ function frontBold(dev, W, U, k, opt) {
   return dev.photo ? { fill: '#1A1F26', image: dev.photo, svg: s } : { fill: P.body[1], svg: s };
 }
 
-// rack units of a front from its aspect ratio (19" front: 482.6 mm wide, 44.45 mm per HE)
+// rack units of a front from its aspect ratio (19" front: 482.6 mm wide, 44.45 mm per U)
 export const unitsOf = (W, H) => Math.max(1, Math.round(10.86 * H / W));
 
 // "device" layer of a face (iso box front, 2D device): { "type": "tape-library", ...options } drawn W x H px.
-// Height in HE from "h", else from the face's aspect ratio. iso.fronts = { style, palette } from the scene's theme.
+// Height in U from "h", else from the face's aspect ratio. iso.fronts = { style, palette } from the scene's theme.
 export function deviceSvg(iso, spec, W, H) {
   const base = DEVICES[spec.type ?? spec.draw];
   if (!base && !spec.draw) throw new Error(`device front "${spec.type}" unknown (${Object.keys(DEVICES).join(', ')})`);

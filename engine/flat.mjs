@@ -4,9 +4,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Iso, color, bondPaths, imageSize } from './iso.mjs';
-import { ROOT, merge, component, brandContext, brandify, theme, styleParams, frontStyle, glowRequests, unknownBrand, similar, nodeLabel, KINDS_2D } from './scene.mjs';
+import { ROOT, merge, component, brandContext, brandify, theme, styleParams, frontStyle, glowRequests, unknownBrand, similar, nodeLabel, KINDS_2D, tagSince } from './scene.mjs';
 import { DEVICES, unitsOf } from './fronts.mjs';
 import { isLib, libItem } from './library.mjs';
+import { arcSvg, bow } from './arc.mjs';
 
 const f2 = v => +v.toFixed(2);
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
@@ -24,13 +25,16 @@ const LOOK = {
   hub: { style: 'solid', ring: 2.5, size: 20 },
   cloud: { fill: '#13202B', fillOpacity: 0.9, size: 15 },
   link: { width: 2.2, radius: 8, arrow: [10, 9], label: 11.5 },
+  arc: { label: 13, gap: 10 },
   zone: { color: '$accent', width: 1.6, dash: [10, 6], radius: 10, opacity: 0.7, label: 'text', labelAt: 'top-left', size: 13 },
+  // VMs of a cluster card ("vms" on a group): band under the devices (default) or a tray per host ("vmStyle": "tray")
+  vm: { chip: 20, font: 11.5, gap: 5, pad: 7, head: 15, cols: 2, minChip: 120, fill: '#26303B', stroke: '$edge', text: '$textSoft', accent: '$accent', accentText: '$bg', tint: '$accent', tintOpacity: 0.09, title: 'Virtual machines' },
 };
 
 // neutral fronts: brands without a released image (extern) get the one for their asset plus the brand name on the
 // left, devices without brand use "look" (server, switch, storage) and show "text" there. Any other look that names a
 // device type of engine/fronts.mjs (tape-library, backup-server, ups-2u, switch-2u …) gets the drawn front shared with
-// rack and iso, height from its HE (or "u"), text and brand name on a small plate
+// rack and iso, height from its U (or "u"), text and brand name on a small plate
 const FRONTS = {
   'front-1u': { fill: '#D9DCDF', panel: { bays: { rows: 1, cols: 10, x: 0.22, w: 0.72, y: 0.16, h: 0.68, color: '#2A2E35', led: '#3CC98A' } } },
   'front-2u': { fill: '#D9DCDF', panel: { bays: { rows: 2, cols: 6, x: 0.22, w: 0.72, y: 0.14, h: 0.72, color: '#2A2E35', led: '#3CC98A' } } },
@@ -43,7 +47,7 @@ const FRONTS = {
 const PUFFS = [[-1.05, 0.12, 0.5], [-0.5, -0.22, 0.68], [0.3, -0.38, 0.82], [1.0, 0.0, 0.58], [0, 0.18, 0.55], [-0.55, 0.28, 0.42], [0.62, 0.3, 0.45]];
 const NORM = { left: [-1, 0], right: [1, 0], top: [0, -1], bottom: [0, 1] };
 
-export function build2d(scene, { candidate, audience } = {}) {
+export function build2d(scene, { candidate, audience, ids, geometry } = {}) {
   const u = scene.unit ?? 20;
   const th = theme(scene, { candidate });
   const iso = new Iso(th.tokens, { unit: u, root: ROOT });
@@ -59,6 +63,8 @@ export function build2d(scene, { candidate, audience } = {}) {
   // text shrunk to fit max px width (condensed font ~0.5 em per character, times the font's width factor)
   const fit = (value, px, max) => Math.min(px, max / (Math.max(String(value).length, 1) * 0.5 * fw));
   const shapes = {};   // id -> { x, y, w, h, shape } in px, for link anchors and glows
+  // "geometry" (opt-in, exporters such as tools/vsdx.mjs): what was placed where, in px of the SVG, in drawing order
+  const geo = geometry ? [] : null, rec = o => { if (geo) geo.push(o); return o; };
   const put = (id, r) => { if (id) shapes[id] = r; iso.grow([r.x, r.y], 2); iso.grow([r.x + r.w, r.y + r.h], 2); return r; };
   const center = s => [s.x + s.w / 2, s.y + s.h / 2];
   // grid point -> px; a coordinate may name an element drawn before, e.g. [22, "pve2"] = level with pve2's centre
@@ -92,7 +98,17 @@ export function build2d(scene, { candidate, audience } = {}) {
   const drawnLook = d => (d.look && !FRONTS[d.look] && DEVICES[d.look] ? d.look : null);
   // drawn front of such a look, with a plate (brand name or text) where the type has one
   const drawn = (dl, w, h, value) => ({ fill: '#13171C', device: { type: dl, h: unitsOf(w, h), ...(value ? { badge: { text: { value, size: 0.34 * h / unitsOf(w, h) / u, fit: 0.85, color: '#E6EDF5', opacity: 0.9 } } } : {}) } });
-  function device(d, x, y, w) {
+  // short names of drawn looks; an unknown look is an error (it used to draw an empty grey front)
+  const LOOK_ALIAS = { firewall: 'firewall-1u', ups: 'ups-2u', patch: 'patch-24', tape: 'tape-library', backup: 'backup-server', 'storage-1u': 'storage-2u' };
+  function device(d, x, y, w, vms) {
+    if (d.look != null) {
+      if (LOOK_ALIAS[d.look] && !FRONTS[d.look]) d = { ...d, look: LOOK_ALIAS[d.look] };
+      if (!FRONTS[d.look] && !DEVICES[d.look]) {
+        const looks = [...Object.keys(FRONTS), ...Object.keys(DEVICES)];
+        throw new Error(`2d: device ${d.id != null ? `"${d.id}" ` : ''}has unknown "look": "${d.look}".${similar(d.look, looks)} Looks: ${looks.join(', ')}. ` +
+          'No matching look (e.g. clients, phones, special hardware): do not borrow another device type; add an own image with asset add (docs/custom-images.md) and use it as "asset".');
+      }
+    }
     // "asset": "lib:<vendor>/<slug>" without "brand": the vendor of the library entry is the brand
     if (!d.brand && isLib(d.asset)) d = { ...d, brand: libItem(d.asset, ctx.library).vendor };
     const h = d.h ? d.h * u : w / ratio(d), D = look.device;
@@ -106,7 +122,8 @@ export function build2d(scene, { candidate, audience } = {}) {
       spec = brandify({ fill: fb.fill, brand: { id, asset, pad: 0, fit: 'stretch', fallback: d.fallback ?? (dl ? fb : { ...fb, text: name }) } }, ctx);
     } else if (drawnLook(d)) spec = drawn(drawnLook(d), w, h, d.text);
     else spec = { ...FRONTS[d.look ?? 'server'], ...(d.text ? { text: { value: d.text, x: 0.12, size: Math.min(h * 0.42, 13) / u, color: '#E6EDF5', weight: 700 } } : {}) };
-    let out = iso.face([x, y], [1, 0], [0, 1], w, h, spec) +
+    const front = iso.face([x, y], [1, 0], [0, 1], w, h, spec);
+    let out = front +
       `<rect x="${f2(x)}" y="${f2(y)}" width="${f2(w)}" height="${f2(h)}" fill="none" stroke="#000" stroke-opacity="0.55"/>`;
     const cap = d.label != null || d.sub != null;
     let capH = cap ? D.capH : 0;
@@ -121,9 +138,72 @@ export function build2d(scene, { candidate, audience } = {}) {
       if (d.label != null) out += txt(d.label, D.caption, x, y + h + D.capH * 0.55, { anchor: 'start', color: '$textSoft', weight: 600 });
       if (d.sub != null) out += txt(d.sub, D.sub, x + w, y + h + D.capH * 0.55, { anchor: 'end', color: '$textMuted', weight: 500 });
     }
+    // VMs on this host ("vmStyle": "tray" on the group): a tray of chips right under the caption
+    let vmH = 0;
+    if (vms?.length) { const t = vmTray(vms, x, y + h + capH, w); out += t.svg; vmH = t.h; }
     iso.add('object', 0, `<g>${out}</g>`);
     put(d.id, { x, y, w, h, shape: 'rect' });
-    return h + capH;
+    if (geo) rec({ kind: 'device', id: d.id, x, y, w, h, label: d.label, sub: d.sub, caption: D.style === 'box' ? 'box' : 'line', capH, front,
+      fill: col(typeof spec.fill === 'object' ? spec.fill?.to ?? spec.fill?.from ?? '#1E242B' : spec.fill ?? '#1E242B'),
+      text: { color: col('$textSoft'), sub: col('$textMuted'), size: D.caption, subSize: D.sub, boxFill: col(D.boxFill ?? '$accentSoft'), boxStroke: col(D.boxStroke ?? '$edge'), boxText: col('$text') } });
+    return h + capH + vmH;
+  }
+
+  // ---------- VMs ("vms" on a group): rounded chips with the VM name, accent for highlighted VMs ----------
+  const vmOf = v => (typeof v === 'string' ? { label: v } : v);
+  function vmChip(vm, x, y, w) {
+    const V = look.vm, v = vmOf(vm), acc = v.accent ? col(v.accent === true ? V.accent : v.accent) : null, h = V.chip;
+    return `<rect x="${f2(x)}" y="${f2(y)}" width="${f2(w)}" height="${f2(h)}" rx="${f2(h * 0.28)}" fill="${acc ?? col(V.fill)}"` +
+      (acc ? '' : ` stroke="${col(V.stroke)}" stroke-opacity="0.22"`) + '/>' +
+      `<rect x="${f2(x + 6)}" y="${f2(y + h / 2 - 3.5)}" width="7" height="7" rx="1.5" fill="none" stroke="${acc ? col(V.accentText) : col('$textMuted')}" stroke-width="1.2" opacity="0.8"/>` +
+      txt(v.label, fit(v.label, V.font, w - 24), x + 17, y + h / 2, { anchor: 'start', color: acc ? V.accentText : V.text, weight: acc ? 700 : 600 });
+  }
+  // "vmStyle": "tray": the VMs of one host in a small dashed tray under its front, chips in "cols" columns
+  function vmTray(vms, x, y, w) {
+    const V = look.vm, cols = Math.min(V.cols, vms.length), top = y + V.gap, cw = (w - 2 * V.pad - (cols - 1) * V.gap) / cols;
+    const rows = Math.ceil(vms.length / cols), th = V.head + V.pad + rows * V.chip + (rows - 1) * V.gap;
+    let svg = `<rect x="${f2(x)}" y="${f2(top)}" width="${f2(w)}" height="${f2(th)}" rx="6" fill="${col(V.tint)}" fill-opacity="${f2(V.tintOpacity * 0.8)}" stroke="${col(V.tint)}" stroke-opacity="0.45" stroke-dasharray="4 3"/>` +
+      txt(`VMs · ${vms.length}`, 9.5, x + V.pad, top + V.head / 2 + 2, { anchor: 'start', color: '$textMuted', weight: 600, spacing: 0.6 });
+    vms.forEach((vm, i) => { svg += vmChip(vm, x + V.pad + (i % cols) * (cw + V.gap), top + V.head + Math.floor(i / cols) * (V.chip + V.gap), cw); });
+    return { svg, h: V.gap + th };
+  }
+  // VMs of a group; an "on" that names no device of the group is an error
+  function vmList(g, devs) {
+    const vms = g.vms.map(vmOf), ids = devs.map(d => d.id), name = g.id ?? g.title;
+    for (const v of vms) if (v.on != null && !ids.includes(v.on)) throw new Error(`2d: VM "${v.label}" in group "${name}": "on" must name a device of the group (${ids.join(', ')})`);
+    if (vms.some(v => v.on != null) && vms.some(v => v.on == null)) throw new Error(`2d: group "${name}": give every VM an "on" (its host) or none (VMs of the cluster)`);
+    if (g.vmStyle != null && !['band', 'tray'].includes(g.vmStyle)) throw new Error(`2d: group "${name}": "vmStyle" is band (default) or tray, not "${g.vmStyle}"`);
+    if (g.vmStyle === 'tray' && vms.some(v => v.on == null)) throw new Error(`2d: group "${name}": "vmStyle": "tray" needs "on": "<device id>" on every VM`);
+    return vms;
+  }
+  // default: one VM band across the card under the devices. With "on" per VM a column per host, aligned under its
+  // front (row layout); without "on" the VMs belong to the cluster and fill the band as a grid of chips
+  function vmBand(g, vms, devs, x, y, w) {
+    const V = look.vm, c = col(V.tint), top = y + 12, head = 22;
+    let svg = '', bh;
+    if (vms.some(v => v.on != null)) {
+      const cols = devs.map(d => ({ s: shapes[d.id], vms: vms.filter(v => v.on === d.id) }));
+      const rows = Math.max(1, ...cols.map(k => k.vms.length));
+      bh = head + rows * V.chip + (rows - 1) * V.gap + V.pad;
+      cols.forEach((k, i) => {
+        const next = cols[i + 1]?.s;
+        if (next && Math.abs(next.y - k.s.y) < 1) { const mx = (k.s.x + k.s.w + next.x) / 2; svg += `<line x1="${f2(mx)}" y1="${f2(top + 6)}" x2="${f2(mx)}" y2="${f2(top + bh - 6)}" stroke="${c}" stroke-opacity="0.5" stroke-dasharray="3 4"/>`; }
+        // small tick at the top of the column: it belongs to the host above
+        svg += `<path d="M${f2(k.s.x + k.s.w / 2 - 5)},${f2(top)} L${f2(k.s.x + k.s.w / 2)},${f2(top + 5)} L${f2(k.s.x + k.s.w / 2 + 5)},${f2(top)}" fill="${c}" opacity="0.8"/>`;
+        k.vms.forEach((v, r) => { svg += vmChip(v, k.s.x + 4, top + head + r * (V.chip + V.gap), k.s.w - 8); });
+      });
+    } else {
+      // as many chips per row as fit, rows filled evenly (6 VMs in 5 places: 2 rows of 3)
+      const inner = w - 2 * V.pad, n = vms.length, most = Math.max(1, Math.min(n, Math.floor((inner + V.gap) / (V.minChip + V.gap))));
+      const rows = Math.ceil(n / most), cols = Math.ceil(n / rows), cw = (inner - (cols - 1) * V.gap) / cols;
+      bh = head + rows * V.chip + (rows - 1) * V.gap + V.pad;
+      vms.forEach((v, i) => { svg += vmChip(v, x + V.pad + (i % cols) * (cw + V.gap), top + head + Math.floor(i / cols) * (V.chip + V.gap), cw); });
+    }
+    const title = g.vmTitle ?? `${V.title} · ${vms.length}`;
+    svg = `<rect x="${f2(x)}" y="${f2(top)}" width="${f2(w)}" height="${f2(bh)}" rx="7" fill="${c}" fill-opacity="${V.tintOpacity}" stroke="${c}" stroke-opacity="0.55"/>` +
+      txt(String(title).toUpperCase(), 10, x + V.pad + 2, top + head / 2 + 1, { anchor: 'start', color: c, weight: 700, spacing: 1.1 }) + svg;
+    iso.add('object', 0, `<g>${svg}</g>`);
+    return 12 + bh;
   }
 
   // ---------- group container: title, subtitle, accent colour, devices stacked inside ----------
@@ -132,17 +212,21 @@ export function build2d(scene, { candidate, audience } = {}) {
     const head = g.title ? (g.sub ? G.head : G.head * 0.72) : 0, bottom = G.style === 'classic' && G.titleAt === 'bottom';
     let y = gy + (bottom ? 0 : head) + G.pad;
     const devs = g.devices ?? [];
+    // VMs of the cluster (only with "vms"): band under the devices (default) or a tray per host ("vmStyle": "tray")
+    const vms = Array.isArray(g.vms) && g.vms.length ? vmList(g, devs) : null, tray = vms && g.vmStyle === 'tray';
+    const trayOf = d => (tray ? vms.filter(v => v.on === d.id) : null);
     if (g.layout === 'row') {
       // devices side by side, centred, "gap" grid units apart (default 3 x the stacking gap)
       const gap = g.gap != null ? g.gap * u : 3 * G.gap, n = devs.length;
       const ws = devs.map(d => (d.w ? d.w * u : (w - 2 * G.pad - gap * (n - 1)) / n));
       let x = gx + (w - ws.reduce((a, b) => a + b, 0) - gap * (n - 1)) / 2, hmax = 0;
-      devs.forEach((d, i) => { hmax = Math.max(hmax, device(d, x, y, ws[i])); x += ws[i] + gap; });
+      devs.forEach((d, i) => { hmax = Math.max(hmax, device(d, x, y, ws[i], trayOf(d))); x += ws[i] + gap; });
       y += hmax;
     } else devs.forEach((d, i) => {
       const dw = d.w ? d.w * u : w - 2 * G.pad;
-      y += device(d, gx + (w - dw) / 2, y, dw) + (i < g.devices.length - 1 ? G.gap : 0);
+      y += device(d, gx + (w - dw) / 2, y, dw, trayOf(d)) + (i < g.devices.length - 1 ? G.gap : 0);
     });
+    if (vms && !tray) y += vmBand(g, vms, devs, gx + G.pad, y, w - 2 * G.pad);
     const h = g.size[1] ? g.size[1] * u : y + G.pad + (bottom ? head : 0) - gy, r = G.radius;
     const box = `x="${f2(gx)}" y="${f2(gy)}" width="${f2(w)}" height="${f2(h)}" rx="${r}"`;
     let out = '';
@@ -164,6 +248,8 @@ export function build2d(scene, { candidate, audience } = {}) {
       }
       iso.add('floor', 0, `<g>${out}</g>`);
       put(g.id, { x: gx, y: gy, w, h, shape: 'rect' });
+      if (geo) rec({ kind: 'group', id: g.id, x: gx, y: gy, w, h, style: 'classic', title: g.title, sub: g.sub, fill, stroke, color: c, radius: r, head, pad: G.pad, titleAt: bottom ? 'bottom' : 'top',
+        titleSize: G.title, subSize: G.sub, titleColor: col(G.titleColor ?? '$text'), subColor: col(G.subColor ?? '$textSoft') });
       return;
     }
     const clip = iso.id('cp');
@@ -189,6 +275,12 @@ export function build2d(scene, { candidate, audience } = {}) {
     } else out += head_;
     iso.add('floor', 0, `<g>${out}</g>`);
     put(g.id, { x: gx, y: gy, w, h, shape: 'rect' });
+    if (geo) {
+      const glass = G.style === 'glass';
+      rec({ kind: 'group', id: g.id, x: gx, y: gy, w, h, style: glass ? 'glass' : 'card', title: G.upper && g.title ? g.title.toUpperCase() : g.title, sub: g.sub, color: c, radius: r, head,
+        strip: glass ? 0 : G.strip, tint: G.tint, pad: G.pad, titleAt: 'top', fill: glass ? color.mix(c, col('$bg'), 0.93) : col(G.fill), stroke: glass ? c : col(G.edgeColor ?? '$edge'),
+        strokeOpacity: glass ? 0.85 : G.edge, titleSize: G.title, subSize: G.sub, titleColor: glass ? c : col(G.titleColor ?? '$text'), subColor: col(G.subColor ?? '$textMuted') });
+    }
   }
 
   // ---------- hub: round network node (LAN, SAN, ...) or a flat switch ----------
@@ -217,6 +309,8 @@ export function build2d(scene, { candidate, audience } = {}) {
       }
       iso.add('object', 0, `<g>${out}</g>`);
       put(n.id, { x, y, w: W, h: Hh, shape: 'rect' });
+      if (geo) rec({ kind: 'hub', style: 'switch', id: n.id, x, y, w: W, h: Hh, title: n.title, sub: n.sub, color: c, fill: col(H.body ?? '#4A525C'), size: H.size,
+        labelFill: col(H.labelFill ?? color.mix(c, '#ffffff', 0.78)), textColor: col('$text'), subColor: col('$textSoft') });
       return;
     }
     let out;
@@ -231,6 +325,8 @@ export function build2d(scene, { candidate, audience } = {}) {
     if (n.sub) out += txt(n.sub, H.size * 0.5, cx, cy + H.size * 0.55, { color: H.style === 'ring' ? '$textMuted' : '#E6EDF5', weight: 500 });
     iso.add('object', 0, `<g>${out}</g>`);
     put(n.id, { x: cx - r, y: cy - r, w: 2 * r, h: 2 * r, shape: 'circle' });
+    if (geo) rec({ kind: 'hub', style: H.style, id: n.id, x: cx - r, y: cy - r, w: 2 * r, h: 2 * r, title: n.title, sub: n.sub, color: c, ring: H.ring, size: H.size,
+      fill: H.style === 'ring' ? col(H.fill ?? '$surfaceAlt') : color.shade(c, -0.45), stroke: H.style === 'ring' ? c : color.shade(c, 0.3), textColor: col(tc), subColor: col(H.style === 'ring' ? '$textMuted' : '#E6EDF5') });
   }
 
   // ---------- cloud: Internet / WAN / S3, same puffs as the iso cloud, flat ----------
@@ -243,6 +339,8 @@ export function build2d(scene, { candidate, audience } = {}) {
       (n.sub ? txt(n.sub, K.size * 0.7, 0, 0.12 * k + K.size, { color: '$textMuted', weight: 500 }) : '');
     iso.add('object', 0, `<g transform="translate(${f2(cx)} ${f2(cy)})">${out}</g>`);
     put(n.id, { x: cx - 1.5 * k, y: cy - 1.15 * k, w: 3 * k, h: 1.85 * k, shape: 'rect' });
+    if (geo) rec({ kind: 'cloud', id: n.id, cx, cy, k, puffs: PUFFS, x: cx - 1.5 * k, y: cy - 1.15 * k, w: 3 * k, h: 1.85 * k, title: n.title, sub: n.sub, color: c, fill: col(K.fill),
+      fillOpacity: K.fillOpacity, line: K.line ?? 1.6, size: K.size, textColor: col('$text'), subColor: col('$textMuted') });
   }
 
   // ---------- zone: dashed area for a room, site or fire section, label as text or in a box ----------
@@ -264,6 +362,11 @@ export function build2d(scene, { candidate, audience } = {}) {
     }
     iso.add('floor', -1, `<g>${out}</g>`);
     put(n.id, { x, y, w, h, shape: 'rect' });
+    if (geo) {
+      rec({ kind: 'zone', id: n.id, x, y, w, h, title: n.title == null ? undefined : Z.label !== 'box' && Z.upper !== false ? String(n.title).toUpperCase() : n.title, label: Z.label,
+        labelAt: n.labelAt ?? Z.labelAt, color: c, width: Z.width, dash: Z.dash, radius: Z.radius, opacity: Z.opacity, fill: n.fill || Z.fill ? col(n.fill ?? Z.fill) : null,
+        fillOpacity: Z.fillOpacity ?? 1, size: Z.size, labelColor: col(Z.labelColor ?? (Z.label === 'box' ? '$text' : c)), labelFill: col(Z.labelFill ?? '#F8CBAD'), labelStroke: col(Z.labelStroke ?? c) });
+    }
   }
 
   // ---------- connector: orthogonal route between element anchors or via waypoints ----------
@@ -496,6 +599,9 @@ export function build2d(scene, { candidate, audience } = {}) {
       q.forEach(p => iso.grow(p, 4));
     });
     iso.add('shadow', 0, `<g>${svg}</g>`);
+    const gl = geo && rec({ kind: 'link', type: L.type ?? 'lan', pts: pts.map(p => [...p]), from: { id: A.s ? A.id : undefined, side: A.side, pt: pts[0] }, to: { id: B.s ? B.id : undefined, side: B.side, pt: pts.at(-1) },
+      color: c, dash, width: bond ? L.width ?? type.width ?? K.bondWidth ?? width : width, arrow, bond, bondGap: gap, radius: K.radius, fromPort: L.fromPort, toPort: L.toPort,
+      labelFill: col(K.labelFill ?? '$surfaceAlt'), labelColor: col('$text'), labelSize: K.label, pill: K.pill });
     // port markers and labels at the element ends
     if (ms || L.fromPort != null || L.toPort != null) {
       const span = bond ? (bond - 1) * gap * (L.bondFan ?? K.bondFan ?? 1.8) : 0;
@@ -512,6 +618,7 @@ export function build2d(scene, { candidate, audience } = {}) {
       let o = `<ellipse cx="${f2(m[0])}" cy="${f2(m[1])}" rx="${f2(horiz ? rx : ry)}" ry="${f2(horiz ? ry : rx)}" fill="none" stroke="${col(lb.color ?? K.bondRing ?? '$textMuted')}" stroke-width="1.2"/>`;
       o += horiz ? txt(lb.text, fs_, m[0], m[1] - ry - fs_ * 0.75, { color: '$textMuted', weight: 600 })
         : txt(lb.text, fs_, m[0] + ry + 4, m[1], { anchor: 'start', color: '$textMuted', weight: 600 });
+      if (gl) gl.bondLabel = { text: lb.text, at: m, horiz };
       iso.add('overlay', 0, `<g>${o}</g>`);
     }
     // label: pill on the longest segment (or "seg"), "at" along it
@@ -520,9 +627,48 @@ export function build2d(scene, { candidate, audience } = {}) {
       const p = route, s = lb.seg ?? longest(p);
       const t = lb.at ?? 0.5, m = [p[s][0] + (p[s + 1][0] - p[s][0]) * t, p[s][1] + (p[s + 1][1] - p[s][1]) * t];
       const fs_ = K.label, w = String(lb.text).length * fs_ * 0.5 * fw + fs_ * 1.2, h = fs_ * 1.7;
+      if (gl) gl.label = { text: lb.text, at: m, w, h };
       iso.add('overlay', 0, `<g><rect x="${f2(m[0] - w / 2)}" y="${f2(m[1] - h / 2)}" width="${f2(w)}" height="${f2(h)}" rx="${f2(K.pill === 'box' ? 2 : h / 2)}" fill="${col(K.labelFill ?? '$surfaceAlt')}" stroke="${c}" stroke-width="1.2"/>` +
         txt(lb.text, fs_, m[0], m[1], { color: '$text', weight: 600 }) + '</g>');
     }
+  }
+
+  // ---------- arc: logical relation between two elements (engine/arc.mjs), a bow apart from the cabling ----------
+  // from/to: element id (optionally "id:side"), or [x, y]; ends on the sides facing each other, "gap" px off them.
+  // bend: up (default for a horizontal pair) | down | left (default for a vertical pair) | right; height in grid units
+  function arc(n0) {
+    const n = has('arc') ? merge(component('arc', th).params, n0) : n0, A0 = look.arc;
+    const end = e => {
+      if (Array.isArray(e)) return { pt: pos(e) };
+      const [id, side] = String(e).split(':'), s = shapes[id];
+      if (!s) throw new Error(`2d: arc: no element with id "${id}".${similar(id, Object.keys(shapes))}`);
+      if (side && !NORM[side]) throw new Error(`2d: arc end "${e}": side left|right|top|bottom`);
+      return { s, side };
+    };
+    const A = end(n.from), B = end(n.to), ca = A.s ? center(A.s) : A.pt, cb = B.s ? center(B.s) : B.pt;
+    const horiz = Math.abs(cb[0] - ca[0]) >= Math.abs(cb[1] - ca[1]);
+    A.side ??= horiz ? (cb[0] > ca[0] ? 'right' : 'left') : (cb[1] > ca[1] ? 'bottom' : 'top');
+    B.side ??= horiz ? (ca[0] > cb[0] ? 'right' : 'left') : (ca[1] > cb[1] ? 'bottom' : 'top');
+    const g = n.gap ?? A0.gap;
+    const at = E => { if (E.pt) return E.pt; const p = onSide(E.s, E.side), d = NORM[E.side]; return [p[0] + d[0] * g, p[1] + d[1] * g]; };
+    const pa = at(A), pb = at(B), len = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]);
+    const bend = n.bend ?? (horiz ? 'up' : 'left'), nv = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[bend];
+    if (!nv) throw new Error(`2d: arc "bend": up|down|left|right, not "${bend}"`);
+    const h = n.height != null ? n.height * u : Math.min(Math.max(len * 0.45, 2 * u), 10 * u);
+    const type = n.type != null ? types[n.type] ?? {} : {};
+    const c = n.color ?? type.color ?? '#3CC98A', dash = n.dash ?? type.dash;
+    const bowPts = bow(pa, pb, nv, h);
+    const { svg, bounds } = arcSvg(iso, bowPts, { ...n, color: c, dash, u, px: n.labelSize ?? A0.label });
+    if (geo) {
+      const L = typeof n.label === 'string' ? { text: n.label } : n.label ?? {};
+      rec({ kind: 'arc', type: n.type, pts: bowPts, from: { id: A.s ? String(n.from).split(':')[0] : undefined, side: A.side, pt: pa }, to: { id: B.s ? String(n.to).split(':')[0] : undefined, side: B.side, pt: pb },
+        gap: g, normal: nv, height: h, color: col(c), dash, heads: n.heads ?? 'both', style: n.style ?? 'line', width: n.width, label: L.text,
+        labelSize: L.size != null ? L.size * u : n.labelSize ?? A0.label, labelFill: col(n.fill ?? '#11161C'), labelColor: col(L.color ?? n.text ?? '#ffffff') });
+    }
+    bounds.forEach(p => iso.grow(p, 4));
+    iso.add('overlay', 0, `<g>${svg}</g>`);
+    const legend = n.legend ?? (n.type != null ? type.legend ?? n.type : null);
+    if (legend && n.legend !== false && !used.some(e => e.key === `arc:${legend}`)) used.push({ key: `arc:${legend}`, swatch: 'line', color: col(c), dash, text: legend });
   }
 
   // ---------- glow (only on request): soft light under an element or around several ("under": [ids]) ----------
@@ -540,7 +686,7 @@ export function build2d(scene, { candidate, audience } = {}) {
   const DRAW = {
     group, hub, cloud, zone,
     device: d => device(d, ...pos(d.at), (d.w ?? 12) * u),
-    text: t => { const [x, y] = pos(t.at); iso.add('overlay', 0, txt(t.text, t.size ?? 14, x, y, { anchor: t.anchor ?? 'start', color: t.color ?? '$text', weight: t.weight ?? 600, opacity: t.opacity })); iso.grow([x, y], (t.size ?? 14) * 0.8); },
+    text: t => { const [x, y] = pos(t.at); if (geo) rec({ kind: 'text', id: t.id, x, y, text: t.text, size: t.size ?? 14, anchor: t.anchor ?? 'start', color: col(t.color ?? '$text'), weight: t.weight ?? 600, opacity: t.opacity }); iso.add('overlay', 0, txt(t.text, t.size ?? 14, x, y, { anchor: t.anchor ?? 'start', color: t.color ?? '$text', weight: t.weight ?? 600, opacity: t.opacity })); iso.grow([x, y], (t.size ?? 14) * 0.8); },
   };
   // "glow" on a group, a device (also inside a group), hub, cloud or zone (opt-in): a glow node under it, the same
   // as { "kind": "glow", "under": "<id>", ... }; true takes the tone of the glow component
@@ -562,22 +708,30 @@ export function build2d(scene, { candidate, audience } = {}) {
   });
   const kindOf = n => n.kind ?? (n.from ? 'link' : undefined);
   // zones first (they lie under everything), then the other elements in scene order
-  for (const n of nodes) if (kindOf(n) === 'zone') zone(n);
+  // "ids" (opt-in, editors): the drawn parts of a node wrapped in <g data-n="<scene node index>" data-id="<id>">
+  const tagged = (n, draw) => {
+    if (!ids) return draw(n);
+    const k0 = iso.items.length, r = draw(n);
+    tagSince(iso, k0, { n: nodes.indexOf(n) - req.glows.length, id: n.id });
+    return r;
+  };
+  for (const n of nodes) if (kindOf(n) === 'zone') tagged(n, zone);
   for (const n of nodes) {
     const k = kindOf(n);
-    if (k === 'link' || k === 'glow' || k === 'zone') continue;
+    if (k === 'link' || k === 'glow' || k === 'zone' || k === 'arc') continue;
     if (!DRAW[k]) {
       throw new Error(k == null ? `2d: node ${n.id != null ? `"${n.id}"` : ''} needs "kind" (${KINDS_2D.join(', ')}) or "from"/"to" for a line`
         : `2d: unknown kind "${k}" in node ${n.id ?? ''}.${similar(k, KINDS_2D)} 2D kinds: ${KINDS_2D.join(', ')}.`);
     }
-    DRAW[k](n);
+    tagged(n, DRAW[k]);
   }
   for (const n of nodes) if (kindOf(n) === 'glow') glow(n);
   const links = nodes.filter(n => kindOf(n) === 'link').map(resolve);
   if (links.some(r => spreads(r.A) || spreads(r.B))) spreadPorts(links);
   links.forEach(route);
   if (links.some(r => r.A.spread || r.B.spread)) nudge(links);
-  links.forEach(link);
+  links.forEach(r => tagged(r.L, () => link(r)));
+  for (const n of nodes) if (kindOf(n) === 'arc') tagged(n, arc);
 
   // legend: glass card from the iso engine, entries from the connector types in use, then "items";
   // "at": [x, y] puts it on the grid, otherwise it goes into a corner ("position") like in iso scenes
@@ -594,5 +748,12 @@ export function build2d(scene, { candidate, audience } = {}) {
     } else legend = { ...style, entries };
   }
   const out = iso.svg({ background: scene.background ?? '$bg', pad: scene.pad ?? 32, scale: scene.scale ?? 1, legend });
-  return { ...out, audience: ctx.audience, fallbacks: [...ctx.report], warnings: [...ctx.warnings] };
+  if (geo && scene.legend) {
+    const st = merge(styleParams('legend', th), isObj(scene.legend) ? scene.legend : {});
+    rec({ kind: 'legend', at: st.at ? st.at.map(v => v * u) : null, position: st.position ?? 'top-left', margin: st.at ? 0 : st.margin ?? 24, font: st.font ?? 15, title: st.title ?? 'LEGEND',
+      panel: st.panel ?? true, fill: col(st.fill ?? '$surfaceAlt'), fillOpacity: st.fillOpacity ?? 0.85, stroke: col(st.stroke ?? '$accent'), strokeOpacity: st.strokeOpacity ?? 0.45,
+      text: col(st.text ?? '$textSoft'), titleColor: col(st.titleColor ?? st.stroke ?? '$accent'), entries: [...used, ...(scene.legend.items ?? [])].map(e => ({ ...e, color: e.color != null ? col(e.color) : undefined })) });
+  }
+  const g2 = geo ? { geometry: { view: '2d', unit: u, background: col(scene.background ?? '$bg'), fw, font: th.tokens.font, items: geo } } : {};
+  return { ...out, audience: ctx.audience, fallbacks: [...ctx.report], warnings: [...ctx.warnings], ...g2 };
 }

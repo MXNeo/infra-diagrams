@@ -8,13 +8,14 @@ Regenerate the demo images (column "Image", audience as in `tools/gallery.mjs`) 
 
 How to build new components: [building-components.md](building-components.md).
 
-## Approved components (29)
+## Approved components (31)
 
 Use them in a scene with `{ "use": "<name>", ... }`. Your own values on the node override the component's
 parameters (objects are merged, lists and values replaced).
 
 | Name | kind | Version | extends | Note | Key parameters | Image |
 |---|---|---|---|---|---|---|
+| `arc` | `arc` | v1 (2026-11-25) |  | Relation arc for a logical state (active-active, synchronous replication, failover): slim line, small tips at both ends, label as a pill at the apex. "style": "bold" = fat double arrow bent into the bow with the text in the shaft (only when the prompt asks for it). | `style`: "line", `color`: "#3CC98A", `heads`: "both", `glow`: 0.55, `size`: 0.5 | [Demo](catalog/arc.png) |
 | `backup-server` | `box` | v1 (2026-11-25) | `server-2u` | Backup server 4U: 24 × 3.5", footprint like server-2u, height follows the vendor image | changes `size`, `fitFront`, `faces` (brand `null`) | [Demo](catalog/backup-server.png) |
 | `badge` | `badge` | v1 (2026-10-29) |  | Flat disc, white ring, shadow on the floor | `style`: "flat", `r`: 0.65, `colors`: ["$accentDeep","$accentBright"], `ring`: "#ffffff", `ringWidth`: 3, `size`: 0.85, `shadow`: {"opacity":0.2} | [Demo](catalog/badge.png) |
 | `beam` | `beam` | v1 (2026-10-29) |  | Flat band on the floor, text lies on the floor | `z`: 0, `width`: 0.5, `thick`: 0.08, `colors`: ["$accentStrong","$accent"], `arrow`: {"len":0.9,"width":1.2}, `label`: {…} | [Demo](catalog/beam.png) |
@@ -43,6 +44,7 @@ parameters (objects are merged, lists and values replaced).
 | `tunnel` | `tunnel` | v1 (2026-11-22) |  | Glass tube: connections run visibly through the tunnel | `style`: "tube", `r`: 0.9, `color`: "$accent", `fill`: "$accent", `fillOpacity`: 0.16, `glow`: 0.6, `label`: {…} | [Demo](catalog/tunnel.png) |
 | `ups-2u` | `box` | v1 (2026-11-25) | `server-2u` | UPS 2U: ventilation, display with charge level, buttons | changes `size`, `faces` (brand `null`) | [Demo](catalog/ups-2u.png) |
 | `vm-cube` | `box` | v1 (2026-10-29) |  | Gradients per face + soft floor shadow | `size`: [2,2,2], `faces`: {…}, `edges`: {…}, `shadow`: {…} | [Demo](catalog/vm-cube.png) |
+| `vm-layer` | `vms` | v1 (2026-11-25) |  | Glass slab with flat VM tiles on the top of the cluster stack; lanes per host only for side-by-side hosts | `thick`: 0.18, `fill`: "$accent", `fillOpacity`: 0.12, `sideOpacity`: 0.3, `edge`: "$accent", `edgeWidth`: 1.6, `edgeOpacity`: 0.9, `glow`: 0.45, … | [Demo](catalog/vm-layer.png) |
 | `zone` | `zone` | v1 (2026-10-29) |  | Grey-blue dashed line + faint fill, visible on white too | `stroke`: "$accentMuted", `width`: 2.5, `dash`: [10,8], `fill`: "$accentPale", `fillOpacity`: 0.6, `label`: {…} | [Demo](catalog/zone.png) |
 
 ## Style components (6)
@@ -55,7 +57,7 @@ Not placed in a scene; they define how the engine draws something.
 | `crossing` | `crossing` | v1 (2026-11-22) |  | Bridge with round ramps: the upper path arches over the lower one. How crossing floor beams are drawn (bridge) | `mode`: "bridge", `height`: 0.8, `ramp`: 1.1, `clear`: 0.15 | [Demo](catalog/crossing.png) |
 | `diagram-2d` | `diagram-2d` | v2 (2026-11-24) |  | Own connection points, small port squares on the device edge with port names. Look of the 2D diagram (`"view": "2d"`), changeable in the scene with `"style"` | `group`: {…}, `hub`: {"style":"solid","ring":2.5,"size":20}, `cloud`: {…}, `link`: {…} | [Demo](catalog/diagram-2d.png) |
 | `fronts` | `fronts` | v1 (2026-11-25) |  | Detailed: fronts like the rack view (ports with LEDs, bays, barcodes). Style of the drawn device fronts (rack, iso, 2D) | `style`: "detail" | [Demo](catalog/fronts.png) |
-| `legend` | `legend` | v1 (2026-11-24) |  | Glass card with cyan edge, top left. Look of the legend (iso and 2D) | `panel`: true, `rule`: false, `title`: "LEGENDE", `position`: "top-left", `font`: 15, `fill`: "$surfaceAlt", `fillOpacity`: 0.85, `stroke`: "$accent", … | [Demo](catalog/legend.png) |
+| `legend` | `legend` | v1 (2026-11-24) |  | Glass card with cyan edge, top left. Look of the legend (iso and 2D) | `panel`: true, `rule`: false, `title`: "LEGEND", `position`: "top-left", `font`: 15, `fill`: "$surfaceAlt", `fillOpacity`: 0.85, `stroke`: "$accent", … | [Demo](catalog/legend.png) |
 | `rack` | `rack` | v1 (2026-11-24) |  | Flat front view like a rack plan, U numbers on the left, labels at the side with leader lines. Look of the rack view (`"view": "rack"`), changeable in the scene with `"rackStyle"` | `style`: "flat", `labels`: "side", `numbers`: "left", `uh`: 26, `fill`: "blank", `gap`: 2.5 | [Demo](catalog/rack.png) |
 
 ## Primitives (iso)
@@ -78,6 +80,8 @@ Raw basic shapes of the isometric engine, used in a scene with `{ "kind": "<prim
 | `cloud` | Floating cloud (internet, S3, SaaS) | `at` = [0, 0], `size` = 3, `style` = 'float', `lift` = 1.6, `title`, `color` = '$accent', `fill` = '#13202B', `fillOpacity` = 0.85, `glow` = 0.7, `text` = '$text', `textSize`, `shadow` = 0.45 |
 | `bundle` | Cable bundle of several coloured strands (LACP, VLANs) | `path`, `z` = 0, `lanes` = ['$cyan', '#3CC98A', '#F29A3A'], `gap` = 0.22, `width` = 2.4, `radius` = 0.6, `style` = 'glow', `glow` = 0.6, `tray` = '#151B22', `trayStroke` = '#ffffff', `dots` = true, `label` |
 | `span` | Double arrow across an area, flat on the floor | `from`, `to`, `z` = 0, `style` = 'arrow', `width` = 1.1, `head` = [1.4, 2.0], `colors` = ['$navy', '$cyan'], `color` = '$cyan', `glow` = 0.5, `lift` = 2.2, `label`, `text` = '#ffffff', `size`, `fill` = '#11161C' |
+| `arc` | Relation arc for a logical state (active-active, replication, failover) over the scene, apart from the cables; from/to = box id or [x, y, z]; plus label, style (line \| bold), heads, dash, color, type, legend | `from`, `to`, `z` = 0, `height`, `samples` = 64 |
+| `vms` | VM layer: glass slab with flat VM tiles on the top of a host stack ("on": host ids; one layer for a stack, a lane per host for side-by-side hosts with "on" per VM); vms, title, accent tiles | `boxes`, `at`, `size`, `vms` = [], `title`, `lift`, `pad`, `lanes` = true, `thick` = 0.18, `fill` = '$accent', `fillOpacity` = 0.12, `sideOpacity` = 0.3, `edge` = '$accent', `edgeWidth` = 1.6, `edgeOpacity` = 0.9, `glow` = 0.45, `divider` = '$accent', `label` = '$accentStrong', `labelSize` = 0.42, `tile` = {}, `accent` = {} |
 | `level` | Level/floor (slab), content stands on it with "on"; with "riser" a riser | `id`, `at` = [0, 0, 0], `z`, `size` = [16, 9], `title`, `riser` = { at, from, to, title, size, style } |
 | `riser` | Riser between levels (created from level.riser, do not use directly) | `at`, `size` = [1.4, 1.4], `z0` = 0, `z1` = 4, `style` = 'glass', `color` = '$cyan', `fill` = '#1E252E', `fillOpacity` = 1, `glassOpacity` = 0.14, `glow` = 0.6, `rungs` = 1, `title` |
 
@@ -124,10 +128,12 @@ Glow only on request: `"glow": "gold"` on an entry (light behind the device), on
 
 | kind | Parameters | Purpose |
 |---|---|---|
-| `group` | at, size: [w, h?], title, sub, color, glow, devices: [...] | Container card, height from the stacked devices |
+| `group` | at, size: [w, h?], title, sub, color, glow, devices: [...], vms, vmStyle (band \| tray), vmTitle | Container card, height from the stacked devices; "vms": VM band under the devices (a column per host when every VM has "on") |
 | `device` | at, w, brand, asset, look (server/storage/switch), u, h, text, label, sub, glow | Device front: neutral without a brand (look); with brand + asset a front image you added yourself (internal, or external once cleared), otherwise a neutral front with the vendor name |
 | `hub` | at, r, title, sub, color, glow | Round network node (LAN, SAN, core) |
 | `cloud` | at, size, title, sub, color | Cloud (internet, WAN, S3) |
 | `text` | at, text, size, anchor, color, weight | Free text, e.g. a title |
+| `arc` | from, to (id, "id:side" or [x, y]), label, style (line \| bold), bend (up/down/left/right), height, heads, dash, color, type, legend | Relation arc for a logical state (active-active, replication), a bow apart from the cables |
+| `site` | id, nodes \| from, mode (mirror \| symmetric \| copy), gap, axis, offset, rename, omit, add, keepOrder | Site template (also iso): describe one site, place the others as mirror image or copy |
 | `glow` | under (id or list), tone, opacity, spread, blur | Light under an element, only on request; shorthand: "glow" on the element |
 | `(connection)` | from, to, via, type, arrow, mid, label, color, dash, width | Orthogonal line; a node without kind but with "from" |

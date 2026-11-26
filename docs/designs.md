@@ -116,16 +116,16 @@ its `legend` text (`"legend": false` on the type hides it).
 | `wan` | WAN / Internet | `#F29A3A` | `#E07B00`, 1.4 px | `#D9822B`, 1.6 px |
 | `san` | SAN / Storage | `#3CC98A` | `#4E9A3A`, 1.4 px | `#2E8540`, 1.6 px |
 | `vpn` | VPN | `#F06BA8` dashed [8,5] | `#C2185B` dashed [6,4], 1.4 px | `#8E24AA` dashed [7,4], 1.6 px |
-| `oob` | Out-of-Band-Management | `#8A94A3` dashed [6,5] | `#8C96A0` dashed [5,4], 1.2 px | `#8A939C` dashed [4,3], 1.3 px |
+| `oob` | Out-of-band management | `#8A94A3` dashed [6,5] | `#8C96A0` dashed [5,4], 1.2 px | `#8A939C` dashed [4,3], 1.3 px |
 | `backup` | Backup | `#8E6CF0` dashed [10,6] | `#7A4FC9` dashed [8,5], 1.4 px | `#6D4C9F` dashed [9,5], 1.6 px |
-| `replication` | Replikation | `#F04A4A` dashed [3,4] | `#C0392B` dashed [3,3], 1.4 px | `#B42318` dashed [3,3], 1.6 px |
+| `replication` | Replication | `#F04A4A` dashed [3,4] | `#C0392B` dashed [3,3], 1.4 px | `#B42318` dashed [3,3], 1.6 px |
 | `log` | Log / SIEM | `#A47CF8` dashed [2,4] | `#8E44AD` dashed [2,3], 1.2 px | `#7B5EA7` dashed [2,3], 1.3 px |
-| `rj45` | RJ45 (Kupfer) | `#4F8EF7` | `#5B9BD5`, 1.4 px | `#3A7CC3`, 1.6 px |
-| `fiber` | LWL (Glasfaser) | `#F2C94C` | `#ED9B00`, 1.4 px | `#E0A100`, 1.6 px |
+| `rj45` | RJ45 (copper) | `#4F8EF7` | `#5B9BD5`, 1.4 px | `#3A7CC3`, 1.6 px |
+| `fiber` | Fibre optic | `#F2C94C` | `#ED9B00`, 1.4 px | `#E0A100`, 1.6 px |
 
-The legend column shows the texts exactly as the designs ship them (some are German: `Replikation` = replication,
-`Kupfer` = copper, `LWL (Glasfaser)` = fibre). For English legends, override them in the scene, e.g.
-`"links": { "replication": { "legend": "Replication" }, "fiber": { "legend": "Fibre" } }`.
+The legend column shows the texts exactly as the designs ship them. For other legend texts (another wording or
+language), override them in the scene, e.g.
+`"links": { "replication": { "legend": "Async replication" }, "fiber": { "legend": "Fibre" } }`.
 
 Without a width, the view's default width applies (2D 2.4 px, iso `line` 3.5 px). A type that is in no table is drawn
 in `$accent` and named like the type in the legend. Fields per type: `color`, `dash` (`[dash, gap]` in px),

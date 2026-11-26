@@ -6,11 +6,11 @@
     { "kind": "group", "id": "oob", "at": [2, 8], "size": [13], "title": "Management", "sub": "Out-of-Band · iDRAC", "color": "#8A94A3", "devices": [
       { "id": "msw", "look": "switch", "label": "mgmt-sw", "sub": "1 GbE" }
     ] },
-    { "kind": "group", "id": "fw", "at": [17, 8], "size": [13], "title": "Perimeter", "sub": "FortiGate HA-Cluster", "color": "#F04A4A", "devices": [
-      { "id": "fg1", "brand": "fortinet", "asset": "front", "label": "FG-01", "sub": "aktiv" },
+    { "kind": "group", "id": "fw", "at": [17, 8], "size": [13], "title": "Perimeter", "sub": "FortiGate HA cluster", "color": "#F04A4A", "devices": [
+      { "id": "fg1", "brand": "fortinet", "asset": "front", "label": "FG-01", "sub": "Active" },
       { "id": "fg2", "brand": "fortinet", "asset": "front", "label": "FG-02", "sub": "Standby" }
     ] },
-    { "kind": "group", "id": "pve", "at": [17, 21], "size": [36], "layout": "row", "gap": 1.5, "title": "Proxmox-Cluster", "sub": "3 Knoten · Ceph HCI", "color": "$proxmoxOrange", "glow": { "tone": "orange", "opacity": 0.22 }, "devices": [
+    { "kind": "group", "id": "pve", "at": [17, 21], "size": [36], "layout": "row", "gap": 1.5, "title": "Proxmox cluster", "sub": "3 nodes · Ceph HCI", "color": "$proxmoxOrange", "glow": { "tone": "orange", "opacity": 0.22 }, "devices": [
       { "id": "pve1", "brand": "dell", "asset": "front-2u", "label": "pve-01", "sub": "PowerEdge R760" },
       { "id": "pve2", "brand": "dell", "asset": "front-2u", "label": "pve-02", "sub": "PowerEdge R760" },
       { "id": "pve3", "brand": "dell", "asset": "front-2u", "label": "pve-03", "sub": "PowerEdge R760" }
@@ -32,7 +32,7 @@
     { "from": "pve2:bottom", "to": "san", "type": "san", "arrow": "start" },
     { "from": "pve3:bottom", "to": "san", "type": "san", "arrow": "start" },
     { "from": "san:bottom", "to": "pbs:left", "type": "san" },
-    { "from": "bak:top", "to": "s3", "type": "backup", "label": "Offsite-Kopie" },
+    { "from": "bak:top", "to": "s3", "type": "backup", "label": "Offsite copy" },
     { "from": "oob:right", "to": "fw:left", "type": "oob" },
     { "from": "oob:bottom:0.7", "to": "pve:left", "type": "oob" },
     { "from": "oob:bottom:0.3", "to": "bak:bottom:0.5", "via": [[5.9, 44], [54, 44]], "type": "oob" }
