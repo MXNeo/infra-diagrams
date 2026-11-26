@@ -134,6 +134,6 @@ ${dyn.map(t => `  ${JSON.stringify(t)}: { ${mods.get(t).exports.map(n => `get ${
     const m = mods.get(r), id = `__x_${r.replace(/\W/g, '_')}`;
     out += `\n// ======== ${r} ========\nfunction ${id}(o) { ({ ${m.exports.join(', ')} } = o); }\n{\n${prologue(m)}\n${m.src.trim()}\n${id}({ ${m.exports.join(', ')} });\n}\n`;
   }
-  out += `\nwindow.InfraEngine = { load: __load, editorRender, editorMeta, editorScenes, build, normalise };\n})();\n`;
+  out += `\nwindow.InfraEngine = { load: __load, editorRender, editorMeta, editorScenes, editorTheme, build, normalise, to2d, MODEL_TYPES, MODEL_TIERS, MODEL_UNITS,\n  MODEL_REFS, withIncluded, fromIsoEntry, NOTE_TYPES, ICONS, ICON_NAMES, MARK_OFFSETS, markAnchor, SHAPES, isoLayoutIssues, MODEL_SITES };\n})();\n`;
   return out;
 }

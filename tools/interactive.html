@@ -1,0 +1,590 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interactive diagram</title>
+<!-- Interactive export (tools/interactive.mjs). Self-contained: no external requests. -->
+<style>
+:root {
+  --bg: #0b1016; --chrome: #11171f; --chrome2: #161e28; --line: #243142; --text: #e6edf5; --soft: #93a4b8; --mute: #66778c;
+  --accent: #4cc3ff; --hl: #ffcf4a; --warn: #f2a33a; --bad: #ff6b6b; --ok: #3cc98a; --ai: #c49bff;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace; --sans: system-ui, "Segoe UI", Roboto, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 14px/1.45 var(--sans); }
+body { display: flex; flex-direction: column; overflow: hidden; }
+button, input, select { font: inherit; color: inherit; }
+header { display: flex; align-items: center; gap: 8px 12px; padding: 8px 16px; background: var(--chrome); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+header h1 { font-size: 15px; font-weight: 650; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40vw; }
+.tabs { display: flex; gap: 2px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 2px; overflow-x: auto; max-width: 100%; }
+.tabs button { border: 0; background: none; padding: 4px 12px; border-radius: 6px; cursor: pointer; color: var(--soft); white-space: nowrap; }
+.tabs button[aria-selected="true"] { background: var(--chrome2); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); }
+.zoom { display: flex; gap: 4px; }
+.zoom button { width: 30px; height: 28px; border: 1px solid var(--line); background: var(--chrome2); border-radius: 6px; cursor: pointer; }
+.chip { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+.chip.on { color: var(--warn); } .chip.masked { color: var(--accent); } .chip.off { color: var(--soft); }
+.spacer { flex: 1; }
+main { flex: 1; display: flex; min-height: 0; }
+#stage { flex: 1; position: relative; overflow: hidden; cursor: grab; touch-action: none; min-height: 0; }
+#stage.panning { cursor: grabbing; }
+.view { position: absolute; inset: 0; display: none; }
+.view.active { display: block; }
+.view > svg { width: 100%; height: 100%; display: block; }
+.view > h2 { display: none; }
+.hint { position: absolute; left: 12px; bottom: 10px; font-size: 12px; color: var(--mute); pointer-events: none; }
+/* highlight */
+.ix-ent { cursor: pointer; transition: opacity .12s; }
+svg.ix-focus .ix-ent { opacity: .14; }
+svg.ix-focus .ix-ent.ix-near { opacity: .75; }
+svg.ix-focus .ix-ent.ix-on { opacity: 1; }
+.ix-box { fill: none; stroke: var(--hl); pointer-events: none; }
+.ix-box.hover { stroke-width: 3; stroke-dasharray: 10 6; opacity: .9; }
+.ix-box.sel { stroke-width: 5; }
+.ix-box.match { stroke: var(--accent); stroke-width: 3; opacity: .85; }
+.ix-box.bad { stroke: var(--bad); stroke-width: 5; } .ix-box.warn { stroke: var(--warn); stroke-width: 4; } .ix-box.undoc { stroke: var(--soft); stroke-width: 3; stroke-dasharray: 4 6; }
+.ix-badge { pointer-events: none; } .ix-badge text { font: 600 13px var(--sans); fill: #0b1016; }
+/* details */
+.d-title { font-size: 16px; font-weight: 650; margin: 0; overflow-wrap: anywhere; }
+.d-sub { color: var(--soft); font-size: 13px; margin: 2px 0 8px; }
+.d-sec { margin-top: 10px; }
+.d-sec h4 { margin: 0 0 4px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--mute); font-weight: 600; }
+dl.kv { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 0; }
+dl.kv dt { color: var(--soft); } dl.kv dd { margin: 0; overflow-wrap: anywhere; }
+.mono { font-family: var(--mono); font-size: 12.5px; }
+table.ifs { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+table.ifs th { text-align: left; color: var(--mute); font-weight: 600; font-size: 11px; padding: 2px 6px 2px 0; }
+table.ifs td { padding: 2px 6px 2px 0; border-top: 1px solid var(--line); vertical-align: top; }
+table.ifs td.mono { white-space: nowrap; }
+.ai { color: var(--ai); font-size: 11px; border: 1px solid var(--ai); border-radius: 4px; padding: 0 4px; margin-left: 4px; white-space: nowrap; }
+.none { color: var(--mute); font-style: italic; }
+a { color: var(--accent); }
+.conn { display: flex; flex-wrap: wrap; gap: 4px; }
+.conn button, .mem button, .lvl button { border: 1px solid var(--line); background: var(--chrome2); border-radius: 6px; padding: 1px 8px; cursor: pointer; font-size: 12.5px; }
+.conn button:hover, .mem button:hover, .lvl button:hover { border-color: var(--accent); }
+.conn small { color: var(--soft); }
+/* hover tooltip: compact facts (name, role, management address, OS) */
+#tip { position: fixed; z-index: 9; pointer-events: none; width: max-content; max-width: min(300px, calc(100vw - 16px)); padding: 7px 10px;
+  background: rgba(17, 23, 31, .97); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 28px rgba(0, 0, 0, .45); font-size: 12.5px; display: none; }
+#tip b { display: block; font-size: 13.5px; overflow-wrap: anywhere; }
+#tip .t-role { color: var(--soft); }
+#tip dl { display: grid; grid-template-columns: max-content 1fr; gap: 0 10px; margin: 4px 0 0; }
+#tip dt { color: var(--mute); } #tip dd { margin: 0; }
+/* side panel */
+#panel { width: 380px; flex: none; background: var(--chrome); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+.p-head { padding: 12px 14px 8px; border-bottom: 1px solid var(--line); display: grid; gap: 8px; }
+.ptabs { display: flex; gap: 2px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 2px; }
+.ptabs button { flex: 1; border: 0; background: none; padding: 4px 6px; border-radius: 6px; cursor: pointer; color: var(--soft); font-size: 13px; white-space: nowrap; }
+.ptabs button[aria-selected="true"] { background: var(--chrome2); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); }
+.ptabs .n { font-size: 11px; color: var(--bad); margin-left: 3px; }
+.p-head input[type=search] { width: 100%; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); }
+.filters { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.filters select { width: 100%; padding: 4px 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); font-size: 12.5px; min-width: 0; }
+.p-meta { display: flex; justify-content: space-between; color: var(--soft); font-size: 12px; gap: 8px; }
+.p-body { overflow: auto; flex: 1; padding: 6px 0 12px; }
+.row { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; padding: 6px 14px; cursor: pointer; border-left: 3px solid transparent; }
+.row:hover { background: var(--chrome2); }
+.row.sel { border-left-color: var(--hl); background: var(--chrome2); }
+.row .n { font-weight: 600; overflow-wrap: anywhere; } .row .h { grid-column: 1; color: var(--soft); font-size: 12.5px; overflow-wrap: anywhere; } .row .h.mono { font-size: 12px; }
+.row .r { grid-row: 1 / span 2; grid-column: 2; align-self: center; font-size: 11.5px; color: var(--soft); text-align: right; }
+.row.member { padding-left: 30px; }
+.grp { padding: 10px 14px 2px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--mute); }
+.detail { padding: 8px 14px; }
+.back { border: 0; background: none; color: var(--accent); cursor: pointer; padding: 0; margin-bottom: 8px; }
+details.issues { margin: 0 14px 6px; font-size: 12.5px; color: var(--warn); }
+details.issues ul { margin: 4px 0 0; padding-left: 18px; color: var(--soft); }
+.src { padding: 10px 14px 0; font-size: 11.5px; color: var(--mute); }
+#appendix { display: none; }
+@media (max-width: 760px) {
+  header { padding: 6px 10px; }
+  header h1 { max-width: 100%; flex-basis: 100%; }
+  main { flex-direction: column; }
+  #panel { width: auto; height: 45vh; border-left: 0; border-top: 1px solid var(--line); }
+  .hint { display: none; }
+}
+@media print {
+  @page { size: A4 landscape; margin: 10mm; }
+  html, body { height: auto; overflow: visible; background: #fff; color: #111; display: block; }
+  header, #panel, #tip, .hint, .zoom { display: none !important; }
+  main, #stage { display: block; overflow: visible; }
+  .view { position: static; display: block !important; break-after: page; }
+  .view > h2 { display: block; font-size: 12pt; margin: 0 0 2mm; color: #111; }
+  .view > svg { height: 175mm; }
+  svg.ix-focus .ix-ent { opacity: 1 !important; } .ix-box { display: none; }
+  #appendix { display: block; font-size: 9.5pt; color: #111; }
+  #appendix h2 { font-size: 14pt; margin: 0 0 1mm; }
+  #appendix .a-note { margin: 0 0 3mm; color: #555; }
+  #appendix h3 { font-size: 11pt; margin: 4mm 0 1mm; break-after: avoid; }
+  #appendix table { border-collapse: collapse; width: 100%; }
+  #appendix td, #appendix th { border: 1px solid #bbb; padding: .8mm 2mm; text-align: left; vertical-align: top; }
+  #appendix th { background: #eef1f5; }
+  #appendix tr { break-inside: avoid; }
+  #appendix td:first-child { white-space: nowrap; }
+  #appendix tr.member td:first-child { padding-left: 6mm; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title"></h1>
+  <div class="tabs" id="tabs" role="tablist"></div>
+  <div class="zoom"><button id="zout" title="Zoom out" aria-label="Zoom out">−</button><button id="zfit" title="Fit" aria-label="Fit to window">⤢</button><button id="zin" title="Zoom in" aria-label="Zoom in">+</button></div>
+  <span class="spacer"></span>
+  <span class="chip" id="aud"></span>
+</header>
+<main>
+  <div id="stage"><div class="hint" id="hint">Hover to highlight · click for details · scroll to zoom · drag to pan</div></div>
+  <aside id="panel">
+    <div class="p-head">
+      <div class="ptabs" id="ptabs" role="tablist" hidden></div>
+      <input type="search" id="q" placeholder="Search name, hostname, IP, OS …" autocomplete="off" spellcheck="false" aria-label="Search devices">
+      <div class="filters" id="filters">
+        <select id="fSite" aria-label="Site"></select>
+        <select id="fRole" aria-label="Role"></select>
+        <select id="fNet" aria-label="Network"></select>
+      </div>
+      <div class="p-meta"><span id="count"></span><span id="cover"></span></div>
+    </div>
+    <div class="p-body" id="pbody"></div>
+  </aside>
+</main>
+<div id="tip" role="tooltip"></div>
+<section id="appendix"><!--interactive-appendix--></section>
+<!--interactive-data-->
+<script>
+(function () {
+'use strict';
+const D = JSON.parse(document.getElementById('ix-data').textContent);
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const SVGNS = 'http://www.w3.org/2000/svg';
+const dev = Object.fromEntries(D.devices.map(d => [d.id, d]));
+const site = Object.fromEntries(D.sites.map(s => [s.id, s]));
+const info = D.info || {}, nets = Object.fromEntries((D.networks || []).map(n => [n.id, n]));
+const hasDetails = D.details !== 'off';
+const name = id => (dev[id] ? dev[id].label || id : id);
+const roleOf = id => (info[id] && info[id].role) || (dev[D.leaf[id]] || {}).role || '';
+const linkLabel = l => (D.linkTypes[l.type] && D.linkTypes[l.type].legend) || l.type;
+
+// ---------- header ----------
+document.title = D.title;
+$('title').textContent = D.title;
+const aud = $('aud');
+aud.className = 'chip ' + D.details;
+aud.textContent = D.details === 'on' ? 'Internal · contains addresses' : D.details === 'masked' ? 'Reduced details · no addresses' : 'No device details';
+aud.title = D.details === 'on' ? 'This file contains hostnames and IP addresses. Do not pass it on outside the project.' : '';
+
+// ---------- views ----------
+const stage = $('stage'), V = [];
+D.views.forEach((v, vi) => {
+  const div = document.createElement('div');
+  div.className = 'view'; div.dataset.view = v.id;
+  div.innerHTML = `<h2 id="view-${esc(v.id)}">${esc(v.label)}</h2>` + v.svg;   // the heading only in print (PDF bookmark)
+  stage.insertBefore(div, $('hint'));
+  const svg = div.querySelector('svg');
+  svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+  const vb = svg.viewBox.baseVal, home = { x: vb.x, y: vb.y, w: vb.width, h: vb.height };
+  const ents = [], byDev = {}, byLink = {};
+  for (const el of svg.querySelectorAll('[data-id],[data-n]')) {
+    if (el.parentElement.closest('[data-id],[data-n]')) continue;
+    let t = null;
+    const id = el.getAttribute('data-id'), n = el.getAttribute('data-n'), m = n != null && v.nodes[n];
+    if (id != null && D.leaf[id]) t = { dev: D.leaf[id], leaf: dev[D.leaf[id]].members.length > 1 && id !== D.leaf[id] ? id : null };
+    else if (m && m[0] === 'L') t = { link: m[1] };
+    else if (m && m[0] === 'T') { const d = D.leaf[m[1]]; t = { dev: d, leaf: dev[d].members.length > 1 ? null : m[1] }; }
+    if (!t) continue;
+    el.classList.add('ix-ent');
+    const e = { el, ...t };
+    ents.push(e);
+    if (t.dev) (byDev[t.dev] = byDev[t.dev] || []).push(e); else (byLink[t.link] = byLink[t.link] || []).push(e);
+    // print / PDF: every device in the drawing links to its row in the appendix
+    if (t.dev) { const a = document.createElementNS(SVGNS, 'a'); a.setAttribute('href', '#dev-' + (t.leaf || t.dev)); el.replaceWith(a); a.appendChild(el); }
+  }
+  const boxes = document.createElementNS(SVGNS, 'g');
+  svg.appendChild(boxes);
+  V.push({ id: v.id, label: v.label, div, svg, home, vb: { ...home }, ents, byDev, byLink, boxes });
+  const b = document.createElement('button');
+  b.textContent = v.label; b.setAttribute('role', 'tab'); b.onclick = () => show(vi);
+  $('tabs').appendChild(b);
+});
+let cur = 0, booted = false;
+function show(i) {
+  cur = i;
+  V.forEach((v, k) => { v.div.classList.toggle('active', k === i); $('tabs').children[k].setAttribute('aria-selected', k === i); });
+  paint();
+  if (booted) syncHash();
+}
+const setVB = v => v.svg.setAttribute('viewBox', `${v.vb.x} ${v.vb.y} ${v.vb.w} ${v.vb.h}`);
+function zoom(f, cx, cy) {
+  const v = V[cur], r = v.svg.getBoundingClientRect();
+  const k = Math.max(v.vb.w / r.width, v.vb.h / r.height);   // svg units per pixel ("meet")
+  const ox = v.vb.x + (v.vb.w - r.width * k) / 2, oy = v.vb.y + (v.vb.h - r.height * k) / 2;
+  const px = cx == null ? v.vb.x + v.vb.w / 2 : ox + (cx - r.left) * k, py = cy == null ? v.vb.y + v.vb.h / 2 : oy + (cy - r.top) * k;
+  const w = Math.min(v.home.w * 4, Math.max(v.home.w / 12, v.vb.w / f)), s = w / v.vb.w;
+  v.vb = { x: px - (px - v.vb.x) * s, y: py - (py - v.vb.y) * s, w, h: v.vb.h * s };
+  setVB(v);
+  if (preview || ext) paint();   // a level's badges keep their size on screen
+}
+stage.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+window.addEventListener('resize', () => { if (preview || ext) paint(); });   // a level's badges keep their size on screen
+$('zin').onclick = () => zoom(1.4); $('zout').onclick = () => zoom(1 / 1.4);
+$('zfit').onclick = () => { const v = V[cur]; v.vb = { ...v.home }; setVB(v); if (preview || ext) paint(); };
+let drag = null, moved = false;
+stage.addEventListener('pointerdown', e => { if (e.button) return; drag = { x: e.clientX, y: e.clientY, vb: { ...V[cur].vb } }; moved = false; });
+window.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!moved && Math.hypot(dx, dy) < 5) return;
+  moved = true; stage.classList.add('panning'); hideTip();
+  const v = V[cur], r = v.svg.getBoundingClientRect(), k = Math.max(v.vb.w / r.width, v.vb.h / r.height);
+  v.vb = { ...drag.vb, x: drag.vb.x - dx * k, y: drag.vb.y - dy * k };
+  setVB(v);
+});
+window.addEventListener('pointerup', () => { drag = null; stage.classList.remove('panning'); });
+
+// ---------- targets, focus ----------
+const targetOf = el => { const v = V[cur]; const t = el && el.closest && el.closest('.ix-ent'); return t ? v.ents.find(e => e.el === t) : null; };
+const linksOf = d => D.links.map((l, i) => [l, i]).filter(([l]) => l.from === d || l.to === d);
+let hover = null, sel = null, found = null, level = null;   // hover / sel: { dev, leaf } | { link }; found: Set of device ids matching the search
+let ptab = null, ext = null, preview = null;   // open level tab { lv, id }; its focus; a level's temporary focus (hover)
+function paint() {
+  const v = V[cur], fx = preview || (ptab ? ext : null), f = hover || (fx ? null : sel), matches = ptab ? null : found;
+  v.boxes.textContent = '';
+  if (!hover && fx) return paintFocus(v, fx);
+  const on = new Set(), near = new Set();
+  if (f && f.dev) {
+    for (const e of v.byDev[f.dev] || []) (f.leaf && e.leaf && e.leaf !== f.leaf ? near : on).add(e);
+    for (const [l, i] of linksOf(f.dev)) { (v.byLink[i] || []).forEach(e => on.add(e)); for (const e of v.byDev[l.from === f.dev ? l.to : l.from] || []) near.add(e); }
+  } else if (f && f.link != null) {
+    const l = D.links[f.link];
+    (v.byLink[f.link] || []).forEach(e => on.add(e));
+    for (const d of [l.from, l.to]) (v.byDev[d] || []).forEach(e => on.add(e));
+  } else if (matches) {
+    for (const d of matches) (v.byDev[d] || []).forEach(e => on.add(e));
+    D.links.forEach((l, i) => { if (matches.has(l.from) && matches.has(l.to)) (v.byLink[i] || []).forEach(e => near.add(e)); });
+  }
+  v.svg.classList.toggle('ix-focus', !!(f || matches));
+  for (const e of v.ents) { e.el.classList.toggle('ix-on', on.has(e)); e.el.classList.toggle('ix-near', near.has(e) && !on.has(e)); }
+  const box = (t, cls) => {
+    if (!t || !t.dev) return;
+    const els = (v.byDev[t.dev] || []).filter(e => !t.leaf || !e.leaf || e.leaf === t.leaf).map(e => e.el);
+    if (!els.length) return;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const el of els) { const b = el.getBBox(); x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + b.width); y1 = Math.max(y1, b.y + b.height); }
+    const p = 8, r = document.createElementNS(SVGNS, 'rect');
+    Object.entries({ x: x0 - p, y: y0 - p, width: x1 - x0 + 2 * p, height: y1 - y0 + 2 * p, rx: 10, class: 'ix-box ' + cls }).forEach(([k, x]) => r.setAttribute(k, x));
+    v.boxes.appendChild(r);
+  };
+  if (matches && !f) for (const d of matches) box({ dev: d }, 'match');
+  if (sel) box(sel, 'sel');
+  if (hover && (!sel || hover.dev !== sel.dev || hover.leaf !== sel.leaf)) box(hover, 'hover');
+}
+const svgEl = (tag, attrs, parent) => { const e = document.createElementNS(SVGNS, tag); for (const [k, x] of Object.entries(attrs)) e.setAttribute(k, x); if (parent) parent.appendChild(e); return e; };
+function bboxOf(els) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const el of els) { const b = el.getBBox(); x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + b.width); y1 = Math.max(y1, b.y + b.height); }
+  return isFinite(x0) ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
+}
+// a level's focus (see ctx.focus): devices / members lit, boxes per status, links, badges above members
+function paintFocus(v, f) {
+  const on = new Set(), near = new Set();
+  const own = id => { const d = D.leaf[id]; if (!d) return { all: [], mine: [] }; const all = v.byDev[d] || []; return { all, mine: d === id ? all : all.filter(e => e.leaf === id) }; };
+  const ents = id => { const o = own(id); return o.mine.length ? o.mine : o.all; };   // a member without its own element in this view: its cluster
+  for (const id of [...(f.on || []), ...(f.bad || []), ...(f.warn || []), ...(f.undoc || [])]) ents(id).forEach(e => on.add(e));
+  for (const id of f.near || []) ents(id).forEach(e => near.add(e));
+  for (const i of f.links || []) (v.byLink[i] || []).forEach(e => on.add(e));
+  v.svg.classList.add('ix-focus');
+  for (const e of v.ents) { e.el.classList.toggle('ix-on', on.has(e)); e.el.classList.toggle('ix-near', near.has(e) && !on.has(e)); }
+  const rectOf = id => {
+    const o = own(id), r = f.rects && f.rects[v.id] && f.rects[v.id][id];
+    if (!o.mine.length && r) return { x: r[0], y: r[1], w: r[2], h: r[3] };
+    return bboxOf((o.mine.length ? o.mine : o.all).map(e => e.el));
+  };
+  const draw = (id, cls) => { const b = rectOf(id); if (b) svgEl('rect', { x: b.x - 8, y: b.y - 8, width: b.w + 16, height: b.h + 16, rx: 10, class: 'ix-box ' + cls }, v.boxes); };
+  const marked = new Set([...(f.bad || []), ...(f.warn || []), ...(f.undoc || [])]);
+  for (const id of f.on || []) if (!marked.has(id)) draw(id, 'sel');
+  for (const id of f.undoc || []) draw(id, 'undoc');
+  for (const id of f.warn || []) draw(id, 'warn');
+  for (const id of f.bad || []) draw(id, 'bad');
+  // badges keep their size on screen: drawn in screen pixels times the view's units per pixel at paint time
+  const r = v.svg.getBoundingClientRect(), u = r.width ? Math.max(v.vb.w / r.width, v.vb.h / r.height) : 1, stack = {};
+  for (const b of f.badges || []) {
+    const bb = rectOf(b.id); if (!bb) continue;
+    const k = stack[b.id] = (stack[b.id] || 0) + 1, w = Math.max(60, String(b.text).length * 7.4 + 18), h = 22;
+    const g = svgEl('g', { class: 'ix-badge', transform: `translate(${bb.x + bb.w / 2},${bb.y - 6 * u}) scale(${u})` }, v.boxes), x = -w / 2, y = -10 - k * (h + 4);
+    svgEl('rect', { x, y, width: w, height: h, rx: 11, fill: b.color || '#ffcf4a', stroke: '#0b1016', 'stroke-width': 1.2 }, g);
+    svgEl('text', { x: 0, y: y + h / 2 + 4.5, 'text-anchor': 'middle' }, g).textContent = b.text;
+    if (k === 1) svgEl('path', { d: `M-5,${y + h} L0,${y + h + 6} L5,${y + h}`, fill: b.color || '#ffcf4a' }, g);
+  }
+}
+
+// ---------- detail view ----------
+const sug = (d, k) => (d && d.ai && d.ai.includes(k) ? '<span class="ai" title="Filled in by an assistant, not confirmed yet">suggested</span>' : '');
+function netCell(i) {
+  const n = nets[i.net];
+  const vl = i.vlans ? 'VLAN ' + i.vlans.join(', ') : (i.vlan ?? (n && n.vlan)) != null ? 'VLAN ' + (i.vlan ?? n.vlan) : '';
+  const peer = i.peer && i.peer.device ? '→ ' + esc(i.peer.device + (i.peer.port ? ' ' + i.peer.port : '')) : '';
+  return [n ? esc(n.name) : i.net ? esc(i.net) : '', vl, i.mode ? esc(i.mode) : '', peer].filter(Boolean).join(' · ');
+}
+function addrCell(i) {
+  const n = nets[i.net];
+  if (i.ip) return `<span class="mono">${esc(i.ip)}${n && n.cidr ? esc('/' + n.cidr.split('/')[1]) : ''}</span>`;
+  if (D.masked && n && n.prefix) return `<span class="mono none">${esc(n.prefix)}</span>`;
+  return i.speed ? esc(i.speed) : '';
+}
+function ifTable(d) {
+  if (!d.interfaces || !d.interfaces.length) return '';
+  return `<div class="d-sec"><h4>Interfaces${sug(d, 'interfaces')}</h4><table class="ifs"><tr><th>Name</th><th>Address</th><th>Network</th></tr>${d.interfaces.map(i =>
+    `<tr><td class="mono">${esc(i.name)}</td><td>${addrCell(i)}</td><td>${netCell(i)}${i.note ? ` <small class="none">${esc(i.note)}</small>` : ''}</td></tr>`).join('')}</table></div>`;
+}
+function facts(d) {
+  if (!d) return '';
+  const kv = [['Hostname', d.hostname, 'hostname', true], ['Management', d.mgmt, 'mgmt', true], ['OS', d.os, 'os', false]].filter(x => x[1]);
+  return (kv.length ? `<dl class="kv">${kv.map(([k, x, f, m]) => `<dt>${k}</dt><dd${m ? ' class="mono"' : ''}>${esc(x)}${sug(d, f)}</dd>`).join('')}</dl>` : '') + ifTable(d)
+    + (d.notes ? `<div class="d-sec"><h4>Notes${sug(d, 'notes')}</h4>${esc(d.notes)}</div>` : '')
+    + (d.docs && d.docs.length ? `<div class="d-sec"><h4>Documents${sug(d, 'docs')}</h4>${d.docs.map(x => /^https?:\/\//i.test(x.href || '') ? `<div><a href="${esc(x.href)}" target="_blank" rel="noopener noreferrer">${esc(x.title || x.href)}</a></div>` : `<div>${esc(x.title || x.href)}</div>`).join('')}</div>` : '');
+}
+// Drill-down levels (e.g. the virtual layer, tools/interactive-virtual.js): a level registers with
+// window.__ix.addLevel(level); its data travels in D.levels[<id>] (written by tools/interactive.mjs). All parts optional
+// except id and label:
+//   has(t, D) -> bool, render(t, D, ctx) -> HTML   a "Drill down" button in the detail view of a device; the level
+//                                                   replaces the panel body (back to the device), &dev=<id>&level=<id>
+//   tabs: [{ id, label }], tab(id, ctx) -> HTML     panel tabs next to "Devices" (&level=<id> plus state())
+//   tabLabel(id) -> HTML, meta(id) -> text, placeholder   tab caption (counts), the line under the search, its hint
+//   click(e, ctx) / over(e, ctx) -> bool            events in the panel body while the level is shown (true: handled)
+//   stage(t, ctx) -> bool                           a click in the drawing while one of its tabs is open
+//   search(ctx), escape(ctx) -> bool                the search text changed / Escape pressed while a tab is open
+//   tip(t, D) -> HTML, hint(query, ctx) -> HTML     extra lines in the hover tooltip / above the device list
+//   state() -> { key: value }, restore(params) -> tab id   deep link state of an open tab
+// ctx: { D, esc, sug, name, query(), focus(spec), refresh(), sync(), open(levelId, tabId), go(id), linksBetween(a, b),
+// linksOf(id), view() }. focus({ on, bad, warn, undoc, near: [device or member ids], links: [link indices],
+// badges: [{ id, text, color }], rects: { <view id>: { <member id>: [x, y, w, h] } } }) lights the drawing instead of the
+// device selection; null clears it.
+const levels = [];
+function detailHTML(t) {
+  if (t.link != null) {
+    const l = D.links[t.link];
+    return `<p class="d-title">${esc(l.label || linkLabel(l))}</p><p class="d-sub">${l.kind === 'relation' ? 'Relation' : 'Connection'} · ${esc(linkLabel(l))}</p>
+      <div class="conn">${[l.from, l.to].map(x => `<button data-go="${esc(x)}">${esc(name(x))}</button>`).join('<small>↔</small>')}</div>`;
+  }
+  const d = dev[t.dev], id = t.leaf || t.dev, mine = info[id];
+  const where = [d.site ? site[d.site].name : null, t.leaf ? `member of ${d.group || name(d.id)}` : d.members.length > 1 ? `${d.members.length} members` : null].filter(Boolean).join(' · ');
+  let h = `<p class="d-title">${esc(t.leaf || d.label || d.id)}</p><p class="d-sub">${esc(roleOf(id) || d.role)}${sug(mine, 'role')}${where ? ' · ' + esc(where) : ''}</p>`;
+  if (d.sub && !t.leaf) h += `<div class="none" style="margin:-4px 0 6px">${esc(d.sub)}</div>`;
+  if (hasDetails) h += mine ? facts(mine) : `<div class="none">No details recorded${t.leaf || d.members.length === 1 ? '' : ' for the cluster'}.</div>`;
+  if (t.leaf && hasDetails && info[d.id]) h += `<div class="d-sec"><h4>Cluster</h4>${esc(info[d.id].role || '')}${info[d.id].notes ? '<br>' + esc(info[d.id].notes) : ''}</div>`;
+  if (!t.leaf && d.members.length > 1) h += `<div class="d-sec"><h4>Members</h4><table class="ifs mem">${d.members.map(m => `<tr><td><button data-go="${esc(m)}">${esc(m)}</button></td><td class="mono">${esc((info[m] || {}).hostname || '')}</td><td class="mono">${esc((info[m] || {}).mgmt || '')}</td></tr>`).join('')}</table></div>`;
+  const ls = linksOf(d.id);
+  if (ls.length) h += `<div class="d-sec"><h4>Connections</h4><div class="conn">${ls.map(([l]) => { const o = l.from === d.id ? l.to : l.from; return `<button data-go="${esc(o)}"><small>${esc(linkLabel(l))}</small> ${esc(name(o))}</button>`; }).join('')}</div></div>`;
+  const lv = levels.filter(x => { try { return !!x.has && x.has(t, D); } catch { return false; } });
+  if (lv.length) h += `<div class="d-sec lvl"><h4>Drill down</h4>${lv.map(x => `<button data-level="${esc(x.id)}">${esc(x.label)}</button>`).join(' ')}</div>`;
+  return h;
+}
+
+// ---------- hover tooltip (compact: name, role, management address, OS) ----------
+const tip = $('tip');
+function tipHTML(t) {
+  if (t.link != null) { const l = D.links[t.link]; return `<b>${esc(l.label || linkLabel(l))}</b><span class="t-role">${esc(name(l.from))} ↔ ${esc(name(l.to))}</span>`; }
+  const id = t.leaf || t.dev, i = info[id] || {}, d = dev[t.dev];
+  const kv = [['Mgmt', i.mgmt, true], ['OS', i.os, false]].filter(x => x[1]);
+  return `<b>${esc(t.leaf || d.label || d.id)}</b><span class="t-role">${esc(roleOf(id) || d.role)}${sug(i, 'role')}</span>`
+    + (kv.length ? `<dl>${kv.map(([k, x, m]) => `<dt>${k}</dt><dd${m ? ' class="mono"' : ''}>${esc(x)}</dd>`).join('')}</dl>` : '')
+    + levels.map(l => { try { return l.tip ? l.tip(t, D) || '' : ''; } catch { return ''; } }).join('');
+}
+function place(el, x, y) {
+  const w = el.offsetWidth, h = el.offsetHeight;
+  el.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, x + 18 > window.innerWidth - w - 8 ? x - w - 18 : x + 18)) + 'px';
+  el.style.top = Math.max(8, Math.min(window.innerHeight - h - 8, y + 14)) + 'px';
+}
+const hideTip = () => { tip.style.display = 'none'; };
+
+// ---------- panel: search, filters, device list ----------
+const q = $('q'), fSite = $('fSite'), fRole = $('fRole'), fNet = $('fNet'), pbody = $('pbody');
+const leaves = [];   // list rows: devices, cluster members under their cluster
+for (const d of D.devices) { leaves.push({ id: d.id, dev: d.id, leaf: null }); if (d.members.length > 1) for (const m of d.members) leaves.push({ id: m, dev: d.id, leaf: m, member: true }); }
+const opts = (s, all, list) => { s.innerHTML = `<option value="">${all}</option>` + list.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join(''); };
+opts(fSite, 'All sites', [...D.sites.map(s => [s.id, s.name]), ['-', 'Shared']]);
+opts(fRole, 'All roles', [...new Set(D.devices.map(d => d.role))].sort().map(r => [r, r]));
+if (D.networks && D.networks.length) opts(fNet, 'All networks', D.networks.map(n => [n.id, n.name + (n.vlan != null ? ` · VLAN ${n.vlan}` : '')]));
+else { fNet.style.display = 'none'; fNet.parentElement.style.gridTemplateColumns = '1fr 1fr'; }
+const hay = r => {
+  const d = dev[r.dev], i = info[r.id] || {};
+  return [r.id, d.label, d.sub, d.group, d.role, d.type, d.site && site[d.site].name, i.hostname, i.mgmt, i.os, i.role, i.notes,
+    ...(i.interfaces || []).flatMap(x => [x.name, x.ip, x.net && nets[x.net] && nets[x.net].name])].filter(Boolean).join(' ').toLowerCase();
+};
+function cidrHas(c, ip) {
+  const n2 = s => s.split('.').reduce((a, x) => a * 256 + +x, 0), [b, l] = String(c).split('/'), size = 2 ** (32 - +l);
+  return /^\d+\.\d+\.\d+\.\d+$/.test(ip) && /^\d+\.\d+\.\d+\.\d+$/.test(b) && Math.floor(n2(ip) / size) === Math.floor(n2(b) / size);
+}
+// a device is in a network with an interface in it, an address inside its range, or (same site) a port carrying its VLAN
+const inNet = (id, n) => {
+  const i = info[id], N = nets[n], c = N && N.cidr, s = (dev[D.leaf[id]] || {}).site;
+  const vlan = x => N && N.vlan != null && (!N.site || N.site === s) && (x.vlans ? x.vlans.includes(N.vlan) : x.vlan === N.vlan);
+  return !!i && ((i.interfaces || []).some(x => x.net === n || (x.ip && c && cidrHas(c, x.ip)) || (!x.net && vlan(x))) || !!(i.mgmt && c && cidrHas(c, i.mgmt)));
+};
+const anyFilter = () => q.value.trim() || fSite.value || fRole.value || fNet.value;
+function rowsMatching() {
+  const words = q.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  return leaves.filter(r => {
+    const d = dev[r.dev];
+    if (fSite.value && (fSite.value === '-' ? d.site : d.site !== fSite.value)) return false;
+    if (fRole.value && d.role !== fRole.value) return false;
+    const ids = r.leaf || d.members.length === 1 ? [r.id] : [r.id, ...d.members];
+    if (fNet.value && !ids.some(x => inNet(x, fNet.value))) return false;
+    if (words.length) { const h = ids.map(x => hay({ ...r, id: x })).join(' '); if (!words.every(w => h.includes(w))) return false; }
+    return true;
+  });
+}
+function renderList() {
+  const rows = rowsMatching(), filt = anyFilter();
+  const matches = found = filt ? new Set(rows.map(r => r.dev)) : null;
+  const total = D.devices.length;
+  $('count').textContent = filt ? `${matches.size} of ${total} devices` : `${total} devices`;
+  if (hasDetails) { const n = Object.keys(D.leaf).filter(id => info[id]).length; $('cover').textContent = `${n} of ${Object.keys(D.leaf).length} with details`; }
+  let h = '';
+  if (D.issues && D.issues.length) h += `<details class="issues"${issuesOpen ? ' open' : ''}><summary>Inventory check: ${D.issues.length} finding${D.issues.length > 1 ? 's' : ''}</summary><ul>${D.issues.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>`;
+  if (q.value.trim()) for (const l of levels) if (l.hint) h += l.hint(q.value.trim(), ctx) || '';
+  for (const [sid, sname] of [...D.sites.map(s => [s.id, s.name]), [null, 'Shared']]) {
+    const rs = rows.filter(r => (dev[r.dev].site ?? null) === sid);
+    if (!rs.length) continue;
+    h += `<div class="grp">${esc(sname)}</div>`;
+    for (const r of rs) {
+      const i = info[r.id] || {}, d = dev[r.dev], isSel = sel && sel.dev === r.dev && (sel.leaf || null) === r.leaf;
+      h += `<div class="row${r.member ? ' member' : ''}${isSel ? ' sel' : ''}" data-dev="${esc(r.dev)}" data-leaf="${esc(r.leaf || '')}"><span class="n">${esc(r.member ? r.id : d.label || d.id)}${d.members.length > 1 && !r.member ? ` <small class="none">×${d.members.length}</small>` : ''}${i.ai && i.ai.length ? sug(i, i.ai[0]) : ''}</span><span class="r">${esc(r.member ? '' : d.role)}</span><span class="h${i.hostname || i.mgmt ? ' mono' : ''}">${esc(i.hostname || i.mgmt || (r.member ? '' : d.sub || ''))}</span></div>`;
+    }
+  }
+  if (!rows.length) h += '<div class="detail none">No device matches.</div>';
+  if (D.source && (D.source.file || D.source.date)) h += `<div class="src">Details from ${esc([D.source.file || D.source.kind, D.source.date].filter(Boolean).join(', '))}</div>`;
+  pbody.innerHTML = h;
+}
+const PH = q.placeholder;
+function renderTabs() {
+  const lt = levels.filter(l => l.tabs && l.tabs.length), el = $('ptabs');
+  el.hidden = !lt.length;
+  if (!lt.length) return;
+  el.innerHTML = `<button role="tab" data-ptab="" aria-selected="${!ptab}">Devices</button>` + lt.flatMap(l => l.tabs.map(t =>
+    `<button role="tab" data-ptab="${esc(l.id + '|' + t.id)}" aria-selected="${!!ptab && ptab.lv === l && ptab.id === t.id}">${l.tabLabel ? l.tabLabel(t.id) : esc(t.label)}</button>`)).join('');
+}
+function renderPanel() {
+  renderTabs();
+  $('filters').style.display = ptab ? 'none' : '';
+  q.placeholder = ptab ? ptab.lv.placeholder || 'Search …' : PH;
+  if (ptab) {
+    pbody.innerHTML = ptab.lv.tab(ptab.id, ctx);
+    ext = ptab.lv.focus ? ptab.lv.focus(ptab.id) : null;
+    $('count').textContent = ptab.lv.meta ? ptab.lv.meta(ptab.id, ctx) : ''; $('cover').textContent = '';
+    return;
+  }
+  ext = null;
+  if (!sel) return renderList();
+  const lv = level && sel.dev ? levels.find(x => x.id === level) : null;
+  pbody.innerHTML = lv ? `<div class="detail"><button class="back" data-up="1">← ${esc(sel.leaf || name(sel.dev))}</button>${lv.render(sel, D, ctx)}</div>`
+    : `<div class="detail"><button class="back">← All devices</button>${detailHTML(sel)}</div>`;
+}
+// open a level's panel tab (lv null: the device list)
+function openTab(lv, id) {
+  ptab = lv && lv.tabs && lv.tabs.length ? { lv, id: lv.tabs.some(t => t.id === id) ? id : lv.tabs[0].id } : null;
+  sel = null; level = null; preview = null; hover = null;
+  renderPanel(); paint(); syncHash();
+  pbody.scrollTop = 0;
+}
+$('ptabs').addEventListener('click', e => {
+  const b = e.target.closest('[data-ptab]'); if (!b) return;
+  const [lid, tid] = b.dataset.ptab.split('|');
+  openTab(lid ? levels.find(l => l.id === lid) : null, tid);
+});
+q.addEventListener('input', () => { if (!ptab) return; if (ptab.lv.search) ptab.lv.search(ctx); preview = null; renderPanel(); paint(); syncHash(); });
+[q, fSite, fRole, fNet].forEach(el => el.addEventListener('input', () => { if (ptab) return; sel = null; level = null; renderList(); paint(); syncHash(); }));
+// the level shown in the panel body: an open tab, or the drill-down of the selected device
+const shownLevel = () => (ptab ? ptab.lv : level && sel && sel.dev ? levels.find(x => x.id === level) : null);
+pbody.addEventListener('click', e => {
+  const sl = shownLevel();
+  if (sl && sl.click && sl.click(e, ctx)) return;
+  const op = e.target.closest('[data-open]'); if (op) { const [lid, tid] = op.dataset.open.split('|'); return ctx.open(lid, tid); }   // a level tab (search hint)
+  const bk = e.target.closest('.back');
+  if (bk) { if (bk.dataset.up) { level = null; renderPanel(); syncHash(); return; } return select(null); }
+  const lb = e.target.closest('[data-level]'); if (lb) { level = lb.dataset.level; renderPanel(); syncHash(); return; }
+  const b = e.target.closest('[data-go]'); if (b) return go(b.dataset.go);
+  const r = e.target.closest('.row'); if (r) go(r.dataset.leaf || r.dataset.dev);
+});
+pbody.addEventListener('pointerover', e => { const sl = shownLevel(); if (sl && sl.over && sl.over(e, ctx)) return; const r = e.target.closest('.row[data-dev]'); const h = r ? { dev: r.dataset.dev, leaf: r.dataset.leaf || null } : null; if ((h && h.dev + h.leaf) !== (hover && hover.dev + hover.leaf)) { hover = h; paint(); } });
+pbody.addEventListener('pointerleave', () => { hover = null; preview = null; paint(); });
+let issuesOpen = false;   // the inventory check stays open while the list is filtered
+pbody.addEventListener('toggle', e => { if (e.target.classList.contains('issues')) issuesOpen = e.target.open; }, true);
+
+// ---------- selection, deep link, pointer on the diagram ----------
+// a "go" button / list row: select that device (or member) and show it in a view that has it
+function go(id) {
+  const d = D.leaf[id]; if (!d) return;
+  if (!V[cur].byDev[d]) { const k = V.findIndex(v => v.byDev[d]); if (k >= 0) show(k); }
+  select({ dev: d, leaf: id !== d ? id : null });
+}
+function select(t) { sel = t; level = null; ptab = null; preview = null; renderPanel(); paint(); syncHash(); }
+// deep link: #view=<id>&dev=<device or member id>&level=<id>&q=<search>&net=<network>&site=<site>&role=<role>
+function syncHash() {
+  const p = new URLSearchParams();
+  p.set('view', V[cur].id);
+  if (sel && sel.dev) p.set('dev', sel.leaf || sel.dev);
+  if (sel && sel.dev && level) p.set('level', level);
+  if (ptab) { p.set('level', ptab.lv.id); for (const [k, x] of Object.entries(ptab.lv.state ? ptab.lv.state() : {})) if (x != null && x !== '') p.set(k, x); }
+  if (q.value.trim()) p.set('q', q.value.trim());
+  if (fNet.value) p.set('net', fNet.value);
+  if (fSite.value) p.set('site', fSite.value);
+  if (fRole.value) p.set('role', fRole.value);
+  history.replaceState(null, '', '#' + p.toString());
+}
+stage.addEventListener('pointermove', e => {
+  if (drag && moved) return;
+  if (e.pointerType === 'touch') return;
+  const t = targetOf(e.target), key = x => x && (x.link != null ? 'L' + x.link : x.dev + '/' + (x.leaf || ''));
+  const nt = t ? (t.link != null ? { link: t.link } : { dev: t.dev, leaf: t.leaf }) : null;
+  if (key(nt) !== key(hover)) { hover = nt; paint(); if (nt) tip.innerHTML = tipHTML(nt); }
+  tip.style.display = nt ? 'block' : 'none';
+  if (nt) place(tip, e.clientX, e.clientY);
+});
+stage.addEventListener('pointerleave', () => { hover = null; hideTip(); paint(); });
+stage.addEventListener('click', e => {
+  e.preventDefault();   // device links point to the print appendix
+  if (moved) return;
+  hover = null; hideTip();   // the detail view takes over from the tooltip until the pointer moves again
+  const t = targetOf(e.target);
+  if (ptab && ptab.lv.stage && ptab.lv.stage(t, ctx)) return;
+  if (!t) return select(null);
+  select(t.link != null ? { link: t.link } : { dev: t.dev, leaf: t.leaf });
+});
+window.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || document.activeElement === q) return;
+  if (ptab) { if (ptab.lv.escape) ptab.lv.escape(ctx); return; }
+  select(null);
+});
+
+const P = new URLSearchParams(location.hash.slice(1));
+if (P.get('q')) q.value = P.get('q');
+for (const [el, k] of [[fNet, 'net'], [fSite, 'site'], [fRole, 'role']]) if (P.get(k) && [...el.options].some(o => o.value === P.get(k))) el.value = P.get(k);
+renderList();
+show(Math.max(0, V.findIndex(v => v.id === P.get('view'))));
+booted = true;
+if (P.get('dev') && D.leaf[P.get('dev')]) requestAnimationFrame(() => {
+  go(P.get('dev'));
+  if (P.get('level') && levels.some(x => x.id === P.get('level'))) { level = P.get('level'); renderPanel(); syncHash(); }
+});
+const linksBetween = (a, b) => D.links.map((l, i) => [l, i]).filter(([l]) => l.kind === 'link' && ((D.leaf[a] === l.from && D.leaf[b] === l.to) || (D.leaf[a] === l.to && D.leaf[b] === l.from))).map(([, i]) => i);
+const ctx = {
+  D, esc, sug, name, go, linksBetween, linksOf: d => linksOf(D.leaf[d] || d).map(([, i]) => i), view: () => V[cur],
+  query: () => q.value.trim(), setQuery: s => { q.value = s; },
+  focus: s => { preview = s; paint(); },             // temporary focus (hover); null: back to the tab's own focus
+  refresh: () => { preview = null; renderPanel(); paint(); syncHash(); },
+  sync: () => syncHash(),
+  open: (id, tab) => openTab(levels.find(l => l.id === id) || null, tab),
+};
+window.__ix = { D, V, select, go, show, ctx, addLevel: lv => {
+  levels.push(lv);
+  // deep link to a level tab: #level=<id>&… (the level reads its own keys and names the tab)
+  if (!sel && !ptab && !P.get('dev') && P.get('level') === lv.id && lv.tabs && lv.tabs.length) { const t = lv.restore ? lv.restore(P) : null; ptab = { lv, id: lv.tabs.some(x => x.id === t) ? t : lv.tabs[0].id }; }
+  renderPanel(); paint(); syncHash();
+} };
+})();
+</script>
+<!--interactive-levels-->
+</body>
+</html>

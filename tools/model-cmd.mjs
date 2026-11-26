@@ -1,28 +1,45 @@
-// "infra-diagrams.mjs model <model.json | file.editor.html> [--out <dir>]" of the skill bundle (tools/build-skill.mjs):
-// the scenes of an environment model (tools/model.mjs generate(): 2D and iso with notes, one rack per site, all racks)
-// as <stem>-2d.json, <stem>-iso.json, <stem>-rack-<site>.json, <stem>-racks.json in --out (default: next to the input).
-// An editor file saved from the browser (tools/standalone.mjs) is read through its embedded model.
-// One JSON line: { ok, scenes: [paths] }; render each with "infra-diagrams.mjs render <scene>".
+// "infra-diagrams.mjs model <model.json | file.editor.html> [--out <dir>] [--layout]" of the skill bundle
+// (tools/build-skill.mjs): the scenes of an environment model (tools/model.mjs generate(): 2D and iso with notes, one
+// rack per site, all racks; "views" in the model limits them) as <stem>-2d.json, <stem>-iso.json, <stem>-rack-<site>.json,
+// <stem>-racks.json in --out (default: next to the input).
+// An editor file saved from the browser (tools/standalone.mjs) is read through its embedded model, a whiteboard page
+// (tools/whiteboard.html) through the model derived from its drawing (own images: extract it first, editor --extract).
+// One JSON line: { ok, scenes: [paths], leftOut: { "2d", iso, racks }, warnings }; render each with
+// "infra-diagrams.mjs render <scene>". leftOut (tools/marks.mjs renderScope): what each view leaves out and why
+// (hidden by the user, rack view only, outside any site, annotation anchor missing), to tell the user before rendering.
+// --layout: also the 3D layout report (docs/iso-layer.md) as <stem>-iso-layout.json and "layout" in the JSON line.
+// "model detach | diff | apply": the escape hatch for a one-off 3D picture (tools/detach.mjs).
 import fs from 'node:fs';
 import path from 'node:path';
-import { generate } from './model.mjs';
+import { generate, withLibrary, layerWarnings, layoutJSON, layoutSummary } from './model.mjs';
 import { editorBoot } from './standalone.mjs';
+import { detachCommand } from './detach.mjs';
 
 const argv = process.argv.slice(2), opt = k => { const i = argv.indexOf(k); return i < 0 ? undefined : argv[i + 1]; };
-const input = argv.find((a, i) => !a.startsWith('--') && argv[i - 1] !== '--out');
+const pos = argv.filter((a, i) => !a.startsWith('--') && argv[i - 1] !== '--out' && argv[i - 1] !== '--views');
 try {
-  if (!input) throw new Error('usage: model <model.json | file.editor.html> [--out <dir>]');
-  const file = path.resolve(input), text = fs.readFileSync(file, 'utf8'), html = /\.html?$/i.test(file);
-  const boot = html ? editorBoot(text) : null, doc = html ? boot.doc : JSON.parse(text);
-  const stem = (boot?.file ?? path.basename(file)).replace(/(\.editor)?\.html?$|(\.model)?\.json$/i, '');
-  const dir = path.resolve(opt('--out') ?? path.dirname(file)), { scenes } = generate(doc);
-  fs.mkdirSync(dir, { recursive: true });
-  const written = Object.entries(scenes).map(([name, s]) => {
-    const f = path.join(dir, `${stem}-${name}.json`);
-    fs.writeFileSync(f, JSON.stringify(s, null, 1) + '\n');
-    return f;
-  });
-  console.log(JSON.stringify({ ok: true, scenes: written }));
+  if (['detach', 'diff', 'apply'].includes(pos[0])) {
+    console.log(JSON.stringify(detachCommand(pos[0], pos[1], pos[2], { out: opt('--out') })));
+  } else {
+    const input = pos[0];
+    if (!input) throw new Error('usage: model <model.json | file.editor.html> [--out <dir>] [--layout] [--views 2d,iso,racks] | model detach <model.json> --out <file.iso.json> | model diff <file.iso.json> [<model.json>] | model apply <file.iso.json> [<model.json>] [--out <file>]');
+    const file = path.resolve(input), text = fs.readFileSync(file, 'utf8'), html = /\.html?$/i.test(file);
+    const boot = html ? editorBoot(text) : null, doc = html ? boot.doc : JSON.parse(text);
+    if (opt('--views')) (doc.model ?? doc).views = opt('--views').split(',').filter(Boolean);
+    const stem = (boot?.file ?? path.basename(file)).replace(/(\.editor|\.whiteboard)?\.html?$|(\.model)?\.json$/i, '');
+    const dir = path.resolve(opt('--out') ?? path.dirname(file)), g = generate(doc), { scenes, scope, marks } = g;
+    withLibrary(scenes, doc, file);
+    fs.mkdirSync(dir, { recursive: true });
+    const written = Object.entries(scenes).map(([name, s]) => {
+      const f = path.join(dir, `${stem}-${name}.json`);
+      fs.writeFileSync(f, JSON.stringify(s, null, 1) + '\n');
+      return f;
+    });
+    const report = argv.includes('--layout') && g.iso.report, lf = report ? path.join(dir, `${stem}-iso-layout.json`) : null;
+    if (report) fs.writeFileSync(lf, layoutJSON(report));
+    console.log(JSON.stringify({ ok: true, scenes: written, leftOut: scope, warnings: [...new Set(Object.values(marks).flatMap(m => m.warnings)), ...layerWarnings(g)],
+      ...(report ? { layoutFile: lf, layoutSummary: layoutSummary(report), layout: report } : {}) }));
+  }
 } catch (e) {
   console.log(JSON.stringify({ ok: false, error: e.message }));
   process.exitCode = 1;

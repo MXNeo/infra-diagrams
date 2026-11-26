@@ -8,6 +8,8 @@ import { rack } from './rack.mjs';
 import { build2d } from './flat.mjs';
 import { levels } from './levels.mjs';
 import { isLib, libVendor, libItem, libraryDir } from './library.mjs';
+import { isoMarkAnchor } from './marks.mjs';
+import { shapeSize } from './generic.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -57,7 +59,7 @@ export const nodeLabel = (n, i) => `${n.id != null ? `"${n.id}"` : `#${i + 1}`}$
 
 export const componentNames = () => fs.readdirSync(path.join(ROOT, 'components')).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5)).sort();
 // primitives of the 2D view (engine/flat.mjs), for the hint on "use": "<primitive>"
-export const KINDS_2D = ['group', 'device', 'hub', 'cloud', 'zone', 'text', 'link', 'glow', 'arc'];
+export const KINDS_2D = ['group', 'device', 'hub', 'cloud', 'zone', 'text', 'link', 'glow', 'arc', 'mark'];
 
 // "name" = approved component, "staging:name/A" = candidate still in review.
 // self = false leaves out the override for the component's own name (the caller merges it after the kind override)
@@ -404,7 +406,7 @@ function vmHosts(nodes) {
     params.boxes = [].concat(params.on).map(id => {
       const t = byId[id];
       if (!t) throw new Error(`vm layer "on": no node with id "${id}".${similar(id, Object.keys(byId))}`);
-      if (t.kind !== 'box') throw new Error(`vm layer "on": "${id}" is a ${t.kind}, VMs stand on a host box (server-2u …)`);
+      if (t.kind !== 'box' && t.kind !== 'shape') throw new Error(`vm layer "on": "${id}" is a ${t.kind}, VMs stand on a host box (server-2u …) or a generic shape`);
       return { id, at: t.params.at ?? [0, 0, 0], size: t.params.size ?? [1, 1, 1] };
     });
     delete params.on;
@@ -566,6 +568,7 @@ export function build(scene0, { candidate, audience, ids, geometry } = {}) {
     applyType(kind, own, params, th, iso);
     if (kind === 'box' && params.fitFront) fitFront(params, ctx);
     if (kind === 'box' && params.facing != null) turn(params);
+    if (kind === 'shape') params.size = shapeSize(params);   // the real footprint (turned by "facing"), for tags, VM layers, marks
     return { id, kind, params: brandify(params, ctx) };
   }
   anchors(nodes);       // path points like "srv:front:0.3" (a point on a box's footprint edge)
@@ -600,6 +603,8 @@ export function build(scene0, { candidate, audience, ids, geometry } = {}) {
       if (!t) throw new Error(`"for": no node with id "${params.for}".${similar(params.for, Object.keys(byId))}`);
       params.box = { at: t.params.at ?? [0, 0, 0], size: t.params.size ?? [1, 1, 1] };
     }
+    // marks (engine/marks.mjs): "link" (a scene node index) and "around" (ids of boxes, a site) become "at"
+    if (kind === 'mark') isoMarkAnchor(params, { nodes, k0: req.glows.length, byId, footprint, similar });
     iso[kind](params);
     if (ids) tagSince(iso, k0, { n: node.n, id: node.id });
   }
@@ -608,6 +613,7 @@ export function build(scene0, { candidate, audience, ids, geometry } = {}) {
   const legendOn = scene.legend || candidate?.kind === 'legend';
   const lg = legendOn ? merge(legendStyle, isObj(scene.legend) ? scene.legend : {}) : null;
   const legend = lg ? { ...lg, entries: legendEntries(nodes, scene.legend?.items, th, lg.states) } : null;
-  const out = iso.svg({ background: scene.background ?? '$bg', pad: scene.pad ?? 24, scale: scene.scale ?? 1, legend });
+  const crop = Array.isArray(scene.crop) && scene.crop.length >= 2 ? scene.crop : null;   // opt-in framing (iso.svg)
+  const out = iso.svg({ background: scene.background ?? '$bg', pad: scene.pad ?? 24, scale: scene.scale ?? 1, legend, ...(crop ? { crop } : {}) });
   return { ...out, audience: ctx.audience, fallbacks: [...ctx.report], warnings: [...ctx.warnings] };
 }

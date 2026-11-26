@@ -13,7 +13,7 @@ Answer the user in the language they write in; labels in the scene follow the us
 
 | File | Content |
 |---|---|
-| `infra-diagrams.mjs` | Engine and tools in one file: `init`, `status`, `render`, `stencil`, `editor`, `model`, `vsdx`, `check` |
+| `infra-diagrams.mjs` | Engine and tools in one file: `init`, `status`, `render`, `stencil`, `editor`, `model`, `vsdx`, `interactive`, `check` |
 | `infra-diagrams-data.json` | Components, designs, colours, brand register, brand images (must sit next to `infra-diagrams.mjs`) |
 | `README.md` | Scene format: iso nodes, `"view": "2d"`, `"view": "rack"`, levels, options |
 | `catalog.md` | All components (`use`), primitives (`kind`), rack devices, 2D elements with parameters |
@@ -21,6 +21,8 @@ Answer the user in the language they write in; labels in the scene follow the us
 | `LESSONS.md` | Rules for every scene (glow, legend, lines, layout); always follow them |
 | `designs.md`, `stencils.md`, `logo-usage.md`, `building-components.md` | Designs/company palette, device fronts from stencils, logo clearances, primitives |
 | `cowork.md` | Workflow with SharePoint, layout of folder B, limits, failure patterns |
+| `details.md` | Device details (`*.details.json`) for the interactive export: format, checks, levels, appendix, virtual layer (VMs, port groups, VLAN paths) |
+| `iso-layer.md` | Authoring modes (model, 3D layer, 3D only, detach), the 3D layout layer and decorations of a model, the layout report, composing 3D-only scenes |
 
 ## Two folders
 
@@ -203,6 +205,49 @@ sites run horizontally at the height of their tier. Deviate only on explicit req
   hardware), do not draw it as another device type (no switch front labelled "WIN 11"). Build it: iso from
   primitives (`building-components.md`), 2D with an own image (`asset add`, `custom-images.md`) or as a plain group
   with text; tell the user what you built.
+- **Generic components vs. building a component:** in an environment model, a thing without a front of its own
+  whose exact look does not matter (load balancer appliance, database, message queue, service, workstation, NAS
+  box) is a generic component: `"type": "generic"` with `shape` (box | slab | tower | cylinder | pill | chip), a
+  neutral `icon`, `role` (its kind: "Load balancer") and `tier` for its row; give it `"u"` only when it really sits in
+  a rack. Use it right away, do not ask. Build a real component (review, `building-components.md`) only when the user
+  wants that device type drawn in detail and reused, or a vendor front exists (stencil, own image): then use that.
+- **VMs in a model:** `"type": "vm"` with `"on": "<host | cluster | member>"` (docked: on the host in every view, links
+  to it attach to the host); dock to the cluster unless the user says which host runs it. A VM without `on` is a block
+  of its own; only when the user wants it drawn apart from any host.
+- **Annotations in a model:** `"annotations": { "shared": [...] }` (format in `README.md` "Editor"). Numbered markers
+  (`"type": "marker"`, numbers 1…n in reading order) always with a `legend` text, so the legend explains them; one
+  marker per point the user wants explained, not more than about 8. Tags (`"type": "tag"`, short: PROD, DR, NEW),
+  name plates (`plate`) for a site or a key device, icons (`icon`: lock, warning, check, …) with a legend, callouts for
+  one short sentence. Anchor them (`on`) to the device, cluster, `site:<id>`, `link:<a>><b>` or `rel:<a>><b>` they are
+  about, never a free position. Leave `views` at its default (2D and 3D) unless the user asks; `"racks": true` only
+  when the annotation is about a rack device and the user wants it in the rack view.
+
+## Authoring modes: model, 3D layer, 3D only
+
+Decide once per request (details and the full vocabulary: `iso-layer.md`):
+
+- **Model mode (default):** an environment described in a model (`<name>.model.json`, see below) gives 2D, 3D and
+  racks. A device is defined once, in `devices`. Everything that only concerns the 3D picture goes into the model's
+  **3D layer**, keyed by model ids, never into a second copy of a device: `layout.iso[id]` (`move`, `near` +
+  `side`, `row`, `size`: small | slim | large, `hero`, `glow`, `tag`), `layout.sites[id].iso` (`move`, `fit`, `grow`,
+  `zone`, `label`, `platforms`, `levels`), `layout.isoLinks["<from>><to>#<type>"]` (`style`: line | beam |
+  hidden, `step`, `via`), `layout.isoStyle` (`scale`, `legend`: a corner or `"auto"`, `crop`) and `decorations.iso` (text, caption,
+  span, airgap, line, arrow, zone, legend, badge, node). `layout` and `decorations` go inside `"model"`.
+- **Write the layer in two passes, never by guessing coordinates:** `model <name>.model.json --out <dir> --views iso
+  --layout` → render `<name>-iso.json` → read the layout report (`<name>-iso-layout.json`: every device's `at`,
+  `size`, `box`, `top`; every site's `zone`; every link's `path`; `overlaps`) → add relative entries (`move`,
+  `near`, `size`, `hero`, `step`; sizes and `hero` first, since they move the rows, then `via`, `zone` and decoration
+  points from the new report) → run again and look once more. Only what the user asked for or the picture
+  needs; `overlaps` must be empty; read `warnings` (entries that no longer apply are skipped, never an error).
+- **3D-only mode:** when the user asks for "only 3D", "one isometric picture", "a presentation picture" (or the picture
+  is mostly things that are not devices): write one iso scene directly in the full scene vocabulary (templates
+  `examples.md` 01, 10, 11, 18; composition guide and checklist in `iso-layer.md`), render only it, no model, no 2D
+  or racks. If the user also wants to fine-tune it in the whiteboard or may want 2D later: a model with
+  `"views": ["iso"]` instead.
+- **Detach (escape hatch, on request):** a finished model picture that needs one-off art: `model detach
+  <name>.model.json --out <name>.art.iso.json` (a free scene, every node keeps `"model": "<ref>"`), refine it, and
+  after later model changes `model diff <art>` / `model apply <art> --out <art2>`. 3D then no longer follows the
+  model by itself; say so.
 
 ## Adjusting by hand (standalone editor)
 
@@ -214,6 +259,40 @@ the scenes). It runs offline in the browser; the user saves it back into the fol
 `<name>.editor.html`; `model <name>.editor.html --out <scenes folder>` writes its scenes (`<name>-2d.json`,
 `-iso.json`, `-rack-<site>.json`, `-racks.json`), then `render` each; `editor <name>.editor.html --extract` gives
 the model JSON, `editor <name>.editor.html` rebuilds the file with the current engine.
+**Before rendering a model**, read `leftOut` in the `model` result (per view `2d`, `iso`, `racks`: what is not drawn
+there and why: hidden by the user, rack view only, no height, outside any site, annotation anchor missing or switched
+off). When something the user asked for is in it, say so in one line before you render (e.g. "The admin PC is not in
+the rack view: it has no height"), and offer the fix (`u`, `views`, `on`). Do not list the expected ones (patch panels
+and UPS are rack-only, links are never drawn in racks) unless asked.
+
+
+## Editable whiteboard with the user's stencils (internal)
+
+**When to hand it over:** after you built the complete diagram, for an internal audience (vendor fronts allowed:
+colleagues, interns, internal documentation), when the user wants to fine-tune it, swap device fronts or add
+devices from their own Visio stencil library (SharePoint folder synced with OneDrive). Build the model, then
+`node infra-diagrams.mjs editor <name>.model.json --whiteboard --audience intern --out <name>.whiteboard.html` (one
+JSON line) and give the user that one file (upload it next to the scenes). Tell them in two sentences: open it in
+Chrome or Edge, **Add › Stencils › Open stencil folder…** (the synced SharePoint folder), drag a stencil onto a site
+for a new device or onto a device to replace its front (**Replace front…** in the context menu for several), save
+with Ctrl+S; **Export** gives SVG/PNG of 2D, 3D and Racks directly. Without `--audience intern` (default extern)
+the page has no stencil library at all.
+
+**A returned page:** fetch `<name>.whiteboard.html`, run
+`node infra-diagrams.mjs editor <name>.whiteboard.html --extract --out <name>.model.json` (add
+`--stencils <stencil folder>` when you know it): it writes the model (now with `"library": "<name>.assets"`), the
+fronts it uses into `<name>.assets/` and lists `fronts` with `inLibrary`; for each front not in the asset library it
+prints the `extract` command (`stencil extract … --stencil … [--slug …]`, same key as in the page; in the skill run
+it as `node infra-diagrams.mjs stencil extract …`). Run those only when the stencil folder is available and the user
+wants the fronts in the shared library; renders work without it. Then `model <name>.model.json --out <scenes>`,
+`render` each scene, or `vsdx export` / `interactive` as usual. `editor <name>.whiteboard.html --whiteboard` rebuilds
+the page with the current engine (drawing and its fronts kept).
+
+**Licensing:** stencil fronts are vendor material licensed for internal diagrams. A saved page passed on contains
+only the fronts in use (never the library), but still vendor images: keep it internal. Never use stencil fronts in
+outputs for an outside audience: render, `vsdx` and `interactive` with `--audience extern`, and if a whiteboard page
+must go outside, rebuild it with `--audience extern` (drops the stencil fronts, their names and the reader). Do not
+use `--embed` (whole library inside the page) unless the user explicitly asks for it.
 
 ## Visio export (on request)
 
@@ -223,6 +302,61 @@ with glued connectors, iso as polygons; default audience `extern`; device fronts
 renderer exists, otherwise plain shapes). `vsdx check <name>.vsdx` checks the package structurally. Tell the user it is a first version, checked
 structurally but not yet confirmed in Visio itself; it is less detailed than the SVG/PNG (no glows, the iso page is
 drawn shapes, not devices).
+
+## Interactive export (documentation with device details)
+
+**When to offer it:** the user wants the diagram for documentation, a handover or an operations wiki, asks "which IP
+has …", "what is connected to …", wants hostnames / addresses / VLANs next to the picture, or sends an inventory
+(CSV/XLSX export from a CMDB, IPAM, hypervisor or monitoring tool). Offer one sentence: "I can also build an
+interactive HTML page: all views, click a device for hostname, addresses and interfaces, search and filters, printable
+as PDF." Build it only when the environment exists as a model (`<name>.model.json`, see above).
+
+1. **Details file:** write `<name>.details.json` next to the model and add `"details": "<name>.details.json"` to the
+   model (format: `details.md`). Keys are the model's device ids and cluster member ids (`hv-a` for the cluster,
+   `hv-a1` … for the hosts). From an inventory: map each row to an id by hostname or label, networks first (`id`,
+   `name`, `site`, `cidr`, `vlan`, `gateway`), then `hostname`, `mgmt`, `os`, `role`, `interfaces` (`net` = a network
+   id). From the prompt: take only what the user wrote.
+2. **Mark what you inferred:** every field you derived instead of reading it (an OS from a host name, a role from the
+   device type, an address from a naming pattern) goes into `"ai": ["os", …]` of that device; the page shows it as
+   *suggested*. Never invent addresses to fill gaps; leave the field out.
+3. **Build:** `node infra-diagrams.mjs interactive <name>.model.json --out <name>.intern.html` (internal) and read the
+   JSON line: `warnings` are the inventory check (unknown ids, addresses outside their network, duplicates); fix what
+   is yours, report the rest to the user. `--appendix csv,md` also writes the device / address list next to the page.
+4. **Hand over** the HTML file (and the appendix files). PDF: the user prints the page (Ctrl+P, A4 landscape): one
+   vector page per view plus the device appendix, devices link to their rows.
+
+**Privacy (mandatory):**
+
+- `--audience extern` never contains details: the level is forced to `off` (only what the drawing shows). Every
+  page for a customer, a proposal or anyone outside the project is built with `--audience extern`.
+- `--details masked` (role, OS family, interface names, networks, VLANs, prefix lengths; no hostnames or
+  addresses) **only when the user explicitly asks** for a reduced external copy.
+- An internal page says *Internal · contains addresses* in its header; tell the user not to pass it on.
+- Every build runs a leak check; `ok: false` with `leaks` means a value the level must not show was found and nothing
+  was written. Do not work around it; report it.
+
+### Virtual layer (VMs, port groups, VLAN paths)
+
+**When to offer it:** the environment has hypervisor clusters and the user asks which VLANs reach which hosts, why a
+VM has no network, wants VMs or port groups documented, or sends a hypervisor inventory (inventory workbook, Proxmox
+`pvesh` output, Hyper-V PowerShell JSON) or switch port configuration. One sentence: "I can add the virtual layer:
+VMs, port groups and uplinks, with the layer-2 path of every VM checked up to the gateway."
+
+1. **File:** `<name>.virtual.json` next to the details, `"virtual": "<name>.virtual.json"` in the details (format and
+   the mapping per source: `details.md`, "Virtual layer"). Per cluster (model device id): `switches` with
+   `portGroups` (`vlan`, `net` = a network id), `nics` per host with `peer` (switch and port), optional `vms` with
+   `nics` (`pg`, or `switch` + `vlan` where the platform tags on the VM adapter), `ip`.
+2. **Existing places stay:** host interfaces get `"pg"` in `devices.<host>.interfaces`; switch ports get `"peer"` (and
+   `mode`, `vlans`, `mtu`) in `devices.<switch>.interfaces`. Do not copy them into the virtual file.
+3. **Do not guess the cabling.** The NIC → switch port link comes from LLDP/CDP, a cabling plan or a convention the
+   user states; otherwise leave `peer` out (the check says *not documented*, which is correct). Mark inferred VM
+   fields in `"ai"`. Never invent addresses.
+4. **Build** as above and read `virtual` in the JSON line: `checks` counts error / warning / undocumented,
+   `findings` lists them. Report errors (VLAN missing on a trunk, address outside its network, VLAN not reaching the
+   gateway) as findings for the user, not as your mistakes; fix only what you mapped wrongly.
+5. **Privacy:** the extern page has no virtual layer at all. `--details masked` keeps the structure (switches, port
+   groups, VLANs, paths and checks) with VM names replaced by their role (`Web server 3`) and no addresses or MAC
+   addresses; VM names often carry business context, so a customer copy is never built at `on`.
 
 ## Own device images (user attaches a photo)
 

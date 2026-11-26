@@ -13,10 +13,13 @@
 //        routable dynamic connectors (ObjType 2, right-angle) GLUED to connection points at the engine's anchors
 //        (PAR(PNT(Sheet.N!Connections.Xk, ...)) + Connects), colour/dash/width/arrows/label from the link type,
 //        relation arcs = 1-D shapes with a bow geometry that scales with their length, glued at both ends, legend =
-//        one Visio group (panel, title, swatches, texts).
+//        one Visio group (panel, title, swatches, texts). Generic components (look "generic") = their shape in a tint of
+//        their colour (rounded rectangle, pill, tower, drum) with shape / icon as shape data; annotations (marks) = one
+//        group each (leader, numbered circle / icon circle / chip / plate / callout box with its text).
 //   rack (engine/rack.mjs, flat style): per rack a cabinet group (frame, interior, U numbers, title) and per item a
 //        rectangle / picture at its unit position with label and sub as text beside the rack; blanking panels are
-//        left out (free units stay visible). Shape data: id, u, height, device type.
+//        left out (free units stay visible). Shape data: id, u, height, device type. Generic items get their colour bar,
+//        annotations left of the cabinet as in 2D, their legend rows under the racks.
 //   iso  (and the iso rack style): the drawn SVG (build(scene, { ids: true })) converted shape by shape: faces as
 //        polygons, lines as polylines, texts as text shapes, one Visio group per scene node (data-id), glows and
 //        shadows (blur filters) left out.
@@ -31,7 +34,8 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { build, readJSON } from '../engine/scene.mjs';
+import { build, readJSON, theme, styleParams } from '../engine/scene.mjs';
+
 import { svgToPng, pngBackend } from '../engine/shot.mjs';
 
 export const PX = 96;   // px per inch
@@ -320,7 +324,7 @@ function bowLine(page, pts, A, B, st) {
 }
 
 // ---------- 2D view ----------
-function cloudOutline(it) {
+export function cloudOutline(it) {
   // union of the puff circles and the base capsule, sampled in polar coordinates around the cloud's centre
   const k = it.k, circles = it.puffs.map(([x, y, r]) => [x * k, y * k, r * k]);
   for (let i = 0; i <= 8; i++) circles.push([(-1.05 + 0.275 + i / 8 * (2.1 - 0.55)) * k, (0.05 + 0.275) * k, 0.275 * k]);
@@ -347,9 +351,74 @@ function polySheet(page, pts, name, { closed = true, parent } = {}) {
   return sh;
 }
 
+// ---------- generic components and annotations (engine/generic.mjs, engine/marks.mjs) ----------
+const lumaOf = h => { const c = hex(h); if (!c) return 0; const [r, g, b] = rgb(c); return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255; };
+// body colour of a generic component like the engine: a dark tint on dark pages, a light one on light pages
+const genericFill = (c, light) => mixHex(hex(c) ?? '#8A94A3', light ? '#EEF1F5' : '#1E252D', light ? 0.8 : 0.74);
+// geometry of a generic shape over the device box (relative 0..1, y from the bottom, scales with the sheet); returns
+// the rounding (px)
+function genericGeo(sh, shape, w, h) {
+  if (shape === 'cylinder') {
+    const bw = Math.min(1, (h * 1.5) / w), x0 = (1 - bw) / 2, ry = 0.13, pts = [];
+    for (let i = 0; i <= 12; i++) { const a = Math.PI * i / 12; pts.push([x0 + bw / 2 - Math.cos(a) * bw / 2, ry - Math.sin(a) * ry]); }
+    for (let i = 0; i <= 12; i++) { const a = Math.PI * i / 12; pts.push([x0 + bw / 2 + Math.cos(a) * bw / 2, 1 - ry + Math.sin(a) * ry]); }
+    sh.sections.push(geoRel(pts));
+    const top = [];
+    for (let i = 0; i <= 24; i++) { const a = Math.PI * 2 * i / 24; top.push([x0 + bw / 2 + Math.cos(a) * bw / 2, 1 - ry + Math.sin(a) * ry]); }
+    sh.sections.push(geoRel(top, { closed: true, noFill: true }, 1));
+    return 0;
+  }
+  if (shape === 'tower') { const tw = Math.min(1, (h * 0.78) / w), x0 = (1 - tw) / 2; sh.sections.push(geoRel([[x0, 0], [x0 + tw, 0], [x0 + tw, 1], [x0, 1]])); return 4; }
+  sh.sections.push(geoRect());
+  return shape === 'pill' ? h / 2 : Math.min(8, h * 0.22);
+}
+// an annotation (2D / rack geometry record "mark"): leader, label body and text as one Visio group
+function markSheets(page, it, light) {
+  const b = it.box, c = hex(it.color) ?? '#49C3F0', dark = light ? '#FFFFFF' : '#11161C', ink = light ? '#1B2430' : '#FFFFFF', F = it.font, lead = it.lead;
+  const xs = [b.x, b.x + b.w, ...(lead ? [lead.from[0], lead.to[0]] : [])], ys = [b.y, b.y + b.h, ...(lead ? [lead.from[1], lead.to[1]] : [])];
+  const x0 = Math.min(...xs) - 3, y0 = Math.min(...ys) - 3, x1 = Math.max(...xs) + 3, y1 = Math.max(...ys) + 3;
+  const name = `Annotation ${String(it.id ?? it.style).replace(/^note:/, '')}`;
+  const g = box(page, new Sheet(page, { name, type: 'Group' }), x0, y0, x1 - x0, y1 - y0);
+  g.set('SelectMode', 1).set('DisplayMode', 2);
+  if (lead) {
+    const l = polySheet(page, [lead.from, lead.to], `${name} leader`, { closed: false, parent: g });
+    look(page, l, { line: c, lineWidth: 1.4 }); page.add(l, g);
+    const r = Math.max(2.5, F * 0.2), d = box(page, new Sheet(page, { name: `${name} anchor` }), lead.from[0] - r, lead.from[1] - r, 2 * r, 2 * r, g);
+    d.sections.push(geoEllipse(d.w, d.h)); look(page, d, { fill: c }); page.add(d, g);
+  }
+  if (it.style === 'marker' || it.style === 'icon') {
+    const r = b.h / 2, e = box(page, new Sheet(page, { name: `${name} ${it.style}` }), b.x, b.y, 2 * r, 2 * r, g);
+    e.sections.push(geoEllipse(e.w, e.h));
+    if (it.style === 'marker') {
+      look(page, e, { fill: c, line: '#FFFFFF', lineWidth: Math.max(1.6, F * 0.16) });
+      text(page, e, [{ text: String(it.n ?? '?'), size: r * 1.15, color: '#FFFFFF', bold: true }], { margin: 0 });
+    } else {
+      // the line icon has no Visio counterpart: a sign in the circle, the icon name in the shape data
+      look(page, e, { fill: dark, line: c, lineWidth: 1.4 });
+      text(page, e, [{ text: 'i', size: r * 1.1, color: c, bold: true }], { margin: 0 });
+      if (it.icon) e.data.push(['Icon', it.icon]);
+      if (it.text) label(page, it.text, b.x + 2 * r + F * 0.4, b.y + r, { size: F * 0.9, color: ink, anchor: 'start', parent: g, name: `${name} text` });
+    }
+    page.add(e, g);
+  } else {
+    const big = it.style === 'plate', chip = it.style === 'chip', px = (big ? 1.45 : 1) * F;
+    const sh = box(page, new Sheet(page, { name: `${name} ${it.style}` }), b.x, b.y, b.w, b.h, g);
+    sh.sections.push(geoRect());
+    look(page, sh, chip ? { fill: c, rounding: b.h / 2 } : { fill: dark, fillOpacity: 0.94, line: c, lineWidth: big ? 1.8 : 1.4, rounding: px * 0.3 });
+    text(page, sh, [{ text: it.text ?? '', size: px, color: chip ? (lumaOf(c) > 0.55 ? '#0B1016' : '#FFFFFF') : ink, bold: big || chip },
+      it.sub && { text: it.sub, size: px * 0.66, color: light ? '#66717D' : '#9FB3CC', para: true }], { align: chip ? 'center' : 'left', margin: chip ? 1 : px * 0.6 });
+    page.add(sh, g);
+  }
+  g.data.push(['Kind', 'annotation'], ['Style', it.style]);
+  if (it.id != null) g.data.push(['SceneId', it.id]);
+  if (it.n != null) g.data.push(['Number', String(it.n)]);
+  return page.add(g);
+}
+
 function export2d(page, geo, opts) {
   const items = geo.items, byId = new Map(), sheets = new Map(), warn = page.warn;
-  const rank = { zone: 0, group: 1, link: 2, device: 3, hub: 3, cloud: 3, arc: 4, text: 5, legend: 6 };
+  const rank = { zone: 0, group: 1, link: 2, device: 3, hub: 3, cloud: 3, arc: 4, text: 5, mark: 5.5, legend: 6 };
+  const light = lumaOf(geo.background) > 0.6;
   const order = items.map((it, i) => [it, i]).sort((a, b) => (rank[a[0].kind] ?? 3) - (rank[b[0].kind] ?? 3) || a[1] - b[1]).map(([it]) => it);
   for (const it of items) if (it.id != null && it.kind !== 'link' && it.kind !== 'arc') byId.set(it.id, it);
   const ends = [];   // glue requests are resolved after all node sheets exist
@@ -417,11 +486,15 @@ function export2d(page, geo, opts) {
         sh.foreign = page.image(png);
         sh.set('ImgOffsetX', 0, 'ImgWidth*0').set('ImgOffsetY', 0, 'ImgHeight*0').set('ImgWidth', sh.w, 'Width*1').set('ImgHeight', sh.h, 'Height*1');
         sh.sections.push(geoRect({ noFill: 1 }));
-        look(page, sh, { line: '#000000', lineWidth: 1, strokeOpacity: 0.55 });
+        look(page, sh, it.generic ? {} : { line: '#000000', lineWidth: 1, strokeOpacity: 0.55 });
+      } else if (it.generic) {   // generic component: its shape in a tint of its colour, the colour on the rim
+        const G = it.generic, rounding = genericGeo(sh, G.shape, it.w, it.h);
+        look(page, sh, { fill: genericFill(G.color, light), line: G.color, lineWidth: 1.4, rounding });
       } else {
         sh.sections.push(geoRect());
         look(page, sh, { fill: it.fill, line: '#000000', lineWidth: 1, strokeOpacity: 0.55 });
       }
+      if (it.generic) { sh.data.push(['Shape', it.generic.shape]); if (it.generic.icon) sh.data.push(['Icon', it.generic.icon]); }
       const T = it.text;
       if (it.label != null || it.sub != null) {
         if (it.caption === 'box') {
@@ -461,7 +534,7 @@ function export2d(page, geo, opts) {
       page.shapes.push(it);
     } else if (it.kind === 'legend') {
       legend2d(page, it);
-    }
+    } else if (it.kind === 'mark') markSheets(page, it, light);
   }
   // links and arcs: connection points on the node sheets at the engine's anchors, then glued connectors
   const endOf = E => {
@@ -532,6 +605,11 @@ function legend2d(page, it) {
     const cy = y + titleH + rowH * (i + 0.5), sx = x + padX, c = e.color ?? '#FFFFFF';
     let s;
     if (e.swatch === 'dot') { s = box(page, new Sheet(page, { name: `Legend swatch ${i + 1}` }), sx + sw / 2 - F * 0.3, cy - F * 0.3, F * 0.6, F * 0.6, g); s.sections.push(geoEllipse(s.w, s.h)); look(page, s, { fill: c }); }
+    else if (e.swatch === 'badge' || e.swatch === 'icon') {   // numbered marker / icon annotation: a small circle
+      s = box(page, new Sheet(page, { name: `Legend swatch ${i + 1}` }), sx + sw / 2 - F * 0.62, cy - F * 0.62, F * 1.24, F * 1.24, g); s.sections.push(geoEllipse(s.w, s.h));
+      if (e.swatch === 'badge') { look(page, s, { fill: /^#/.test(e.colors?.at?.(-1) ?? '') ? e.colors.at(-1) : '#22C4EE', line: '#FFFFFF', lineWidth: 1.6 }); text(page, s, [{ text: String(e.n ?? ''), size: F * 0.75, color: '#FFFFFF', bold: true }], { margin: 0 }); }
+      else { look(page, s, { fill: it.fill, line: c, lineWidth: 1.4 }); if (e.icon) s.data.push(['Icon', e.icon]); }
+    }
     else if (e.swatch === 'line' || !e.swatch) { s = box(page, new Sheet(page, { name: `Legend swatch ${i + 1}` }), sx, cy - 1, sw, 2, g); s.sections.push(geoRel([[0, 0.5], [1, 0.5]], { closed: false })); look(page, s, { line: c, lineWidth: 2.5, dash: e.dash }); }
     else { s = box(page, new Sheet(page, { name: `Legend swatch ${i + 1}` }), sx, cy - F * 0.28, sw, F * 0.56, g); s.sections.push(geoRect()); look(page, s, { fill: /^#/.test(e.colors?.at?.(-1) ?? '') ? e.colors.at(-1) : c, rounding: F * 0.12 }); }
     page.add(s, g);
@@ -575,6 +653,10 @@ function exportRack(page, geo, opts) {
       sh.set('ImgOffsetX', 0, 'ImgWidth*0').set('ImgOffsetY', 0, 'ImgHeight*0').set('ImgWidth', sh.w, 'Width*1').set('ImgHeight', sh.h, 'Height*1');
       sh.sections.push(geoRect({ noFill: 1 })); look(page, sh, { line: '#000000', lineWidth: 0.8, strokeOpacity: 0.5 });
     } else { sh.sections.push(geoRect()); look(page, sh, { fill: '#1E242C', line: '#3A4450', lineWidth: 0.8 }); }
+    if (!png && it.use === 'generic' && it.color) {   // generic component: its colour bar on the plain panel
+      const bar = box(page, new Sheet(page, { name: `${sh.name} colour` }), it.x + 0.9 * r.U, it.y + 0.2 * r.U, 0.16 * r.U, it.hpx - 0.4 * r.U);
+      bar.sections.push(geoRect()); look(page, bar, { fill: it.color }); page.add(bar);
+    }
     if (it.label != null || it.sub != null) {
       const runs = [{ text: it.label, size: 0.52 * r.U, color: r.text, bold: true }, it.sub != null && { text: (it.label != null ? '   ' : '') + it.sub, size: 0.42 * r.U, color: r.muted }];
       if (r.labels === 'side') {
@@ -588,6 +670,9 @@ function exportRack(page, geo, opts) {
     if (it.status) sh.data.push(['Status', it.status]);
     page.add(sh);
   }
+  const light = lumaOf(geo.background) > 0.6;
+  for (const m of geo.items.filter(i => i.kind === 'mark')) markSheets(page, m, light);
+  if (opts.legend) legend2d(page, opts.legend);
 }
 
 // ---------- SVG -> shapes (iso view, iso racks) ----------
@@ -666,8 +751,11 @@ function flattenPath(d) {
   return out;
 }
 
-function svgToSheets(page, svg, { minSize = 1.2 } = {}) {
-  const root = parseXml(svg), svgEl = root.kids.find(k => k.tag === 'svg'), warn = page.warn;
+// the engine's SVG as primitives, grouped per scene node (data-id / data-n) in drawing order:
+// [{ key, name, prims: [{ pts, closed, st } | { ell, st } | { text, x, y, size, color, opacity, bold, anchor, angle } | { image, x, y, w, h }] }]
+// (shared with tools/excalidraw.mjs)
+export function svgPrims(svg, { minSize = 1.2, warn = () => {} } = {}) {
+  const root = parseXml(svg), svgEl = root.kids.find(k => k.tag === 'svg');
   const grads = {}, skipped = {};
   const walkDefs = n => { for (const k of n.kids ?? []) {
     if (/Gradient$/.test(k.tag) && k.attrs.id) {
@@ -764,6 +852,11 @@ function svgToSheets(page, svg, { minSize = 1.2 } = {}) {
   walk(svgEl, { m: [1, 0, 0, 1, 0, 0], opacity: 1, fill: undefined, stroke: undefined, sw: 1, inNode: false });
   if (cur) groups.push(cur);
   for (const [k, v] of Object.entries(skipped)) warn(`converted drawing: ${v} ${k === 'filter' ? 'blurred / filtered elements (glows, shadows, outlines)' : k === 'textPath' ? 'texts along a path' : `<${k}> elements`} left out`);
+  return groups;
+}
+
+function svgToSheets(page, svg, { minSize = 1.2 } = {}) {
+  const groups = svgPrims(svg, { minSize, warn: page.warn });
 
   // primitives -> sheets; one Visio group per scene node with more than one part
   const bboxOf = p => p.pts ? [Math.min(...p.pts.map(q => q[0])), Math.min(...p.pts.map(q => q[1])), Math.max(...p.pts.map(q => q[0])), Math.max(...p.pts.map(q => q[1]))]
@@ -843,7 +936,7 @@ function pngCrop(img, x0, y0, w, h) {
   return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), pngChunk('IHDR', ihdr), pngChunk('IDAT', zlib.deflateSync(raw, { level: 9 })), pngChunk('IEND', Buffer.alloc(0))]);
 }
 // fronts: [{ item, svg, x, y, w, h }] in px of the diagram; one sheet with all fronts at their places, rendered once
-function renderFronts(svgFull, fronts, { scale = 2 } = {}) {
+export function renderFronts(svgFull, fronts, { scale = 2 } = {}) {
   const vb = svgFull.match(/viewBox="([^"]+)"/)[1].split(/[\s,]+/).map(Number), defs = svgFull.match(/<defs>([\s\S]*?)<\/defs>/)?.[1] ?? '';
   const sheet = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb.join(' ')}" width="${vb[2]}" height="${vb[3]}"><defs>${defs}</defs>${fronts.map(f => f.svg).join('')}</svg>`;
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'infra-diagrams-vsdx-'));
@@ -951,6 +1044,18 @@ const fontOf = (tokens, override) => {
   return /bahnschrift/i.test(f) && /^(75|62\.5|50)%$/.test(String(tokens?.stretch ?? '')) ? 'Bahnschrift Condensed' : f;
 };
 
+// the legend rows of a rack scene (annotations: "legend": { items }), placed where engine/rack.mjs draws them (under the
+// racks, left), in the colours of the scene's design
+export function rackLegend(scene, geo) {
+  const items = scene.legend?.items ?? [];
+  if (!items.length) return null;
+  const th = theme(scene), st = { ...styleParams('legend', th), font: 13, ...scene.legend }, col = c => (typeof c === 'string' && c.startsWith('$') ? th.tokens.color[c.slice(1)] ?? c : c);
+  const racks = geo.items.filter(i => i.kind === 'rack'), U = racks[0]?.U ?? 26, H = Math.max(...racks.map(r => r.y + r.h));
+  return { kind: 'legend', at: [0, H + 1.6 * U], position: 'top-left', margin: 0, font: st.font, title: st.title ?? 'LEGEND', panel: st.panel ?? true,
+    fill: col(st.fill ?? '$surfaceAlt'), fillOpacity: st.fillOpacity ?? 0.85, stroke: col(st.stroke ?? '$accent'), strokeOpacity: st.strokeOpacity ?? 0.45, text: col(st.text ?? '$textSoft'),
+    titleColor: col(st.titleColor ?? st.stroke ?? '$accent'), entries: items.map(e => ({ ...e, color: e.color != null ? col(e.color) : undefined, colors: e.colors?.map(col) })) };
+}
+
 // one page of a scene: { page, stats }
 export function scenePage(name, scene, { audience = 'extern', images = 'auto', background = true, font, warn = () => {} } = {}) {
   const view = scene.view === '2d' ? '2d' : scene.view === 'rack' ? 'rack' : 'iso';
@@ -976,7 +1081,7 @@ export function scenePage(name, scene, { audience = 'extern', images = 'auto', b
     }
   }
   if (native2 && view === '2d') export2d(page, geo, { images: imgs });
-  else if (native2) exportRack(page, geo, { images: imgs });
+  else if (native2) exportRack(page, geo, { images: imgs, legend: rackLegend(scene, geo) });
   else svgToSheets(page, out.svg);
   for (const w of out.warnings ?? []) warn(w);
   const count = list => list.reduce((a, s) => a + 1 + (s.children ? count(s.children) : 0), 0);

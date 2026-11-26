@@ -1,0 +1,36 @@
+{
+ "model": {
+  "title": "Head office · virtualisation and backup",
+  "sites": [
+   { "id": "hq", "name": "Head office", "sub": "Server room",
+     "racks": [{ "name": "Network & compute", "units": 24 }, { "name": "Storage & backup", "units": 24 }] }
+  ],
+  "devices": [
+   { "id": "inet", "type": "internet", "label": "INTERNET" },
+
+   { "site": "hq", "id": "fw", "type": "firewall", "label": "fw-01", "sub": "Gateway · VPN" },
+   { "site": "hq", "id": "sw", "type": "switch", "label": "core-sw", "sub": "48 × 10G" },
+   { "site": "hq", "id": "hv", "type": "hypervisor", "count": 3, "label": "hv-0", "group": "Hypervisor cluster", "sub": "Hypervisor" },
+   { "site": "hq", "id": "sto", "type": "storage", "label": "san-01", "sub": "All-flash array", "rack": 2 },
+   { "site": "hq", "id": "bak", "type": "backup", "label": "bak-01", "sub": "Backup to disk", "rack": 2 },
+   { "site": "hq", "id": "tape", "type": "tape", "label": "tape-01", "sub": "LTO library", "rack": 2 },
+
+   { "id": "vm-dc", "type": "vm", "label": "DC-01", "on": "hv" },
+   { "id": "vm-file", "type": "vm", "label": "FILE-01", "on": "hv" },
+   { "id": "vm-sql", "type": "vm", "label": "SQL-01", "on": "hv" },
+   { "id": "vm-erp", "type": "vm", "label": "ERP-01", "on": "hv" },
+
+   { "site": "hq", "id": "patch", "type": "patch", "label": "patch-01", "sub": "Uplinks" },
+   { "site": "hq", "id": "ups1", "type": "ups", "label": "ups-01", "u": 2, "rack": 1 },
+   { "site": "hq", "id": "ups2", "type": "ups", "label": "ups-02", "u": 2, "rack": 2 }
+  ],
+  "links": [
+   { "from": "fw", "to": "inet", "type": "wan" },
+   { "from": "sw", "to": "fw", "type": "lan" },
+   { "from": "sw", "to": "hv", "type": "lan" },
+   { "from": "hv", "to": "sto", "type": "san" },
+   { "from": "hv", "to": "bak", "type": "backup" },
+   { "from": "bak", "to": "tape", "type": "tape" }
+  ]
+ }
+}

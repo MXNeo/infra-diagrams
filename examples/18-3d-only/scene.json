@@ -1,0 +1,912 @@
+{
+ "legend": {
+  "title": "LEGEND",
+  "position": "top-left",
+  "items": [
+   {
+    "swatch": "line",
+    "color": "#F04A4A",
+    "text": "Air gap · opened only for the copy"
+   }
+  ],
+  "font": 22
+ },
+ "links": {
+  "lan": {
+   "color": "$accent",
+   "legend": "LAN"
+  },
+  "wan": {
+   "color": "#F29A3A",
+   "legend": "WAN / internet"
+  }
+ },
+ "nodes": [
+  {
+   "use": "zone",
+   "poly": [
+    [
+     0,
+     0
+    ],
+    [
+     32,
+     0
+    ],
+    [
+     32,
+     26
+    ],
+    [
+     0,
+     26
+    ]
+   ],
+   "fill": null,
+   "stroke": "$edge",
+   "width": 3,
+   "dash": [
+    16,
+    10
+   ],
+   "label": [
+    {
+     "text": "Head office",
+     "edge": 3,
+     "at": 0.2,
+     "offset": -1.3,
+     "size": 1.2,
+     "color": "$text",
+     "opacity": 0.9,
+     "italic": true
+    },
+    {
+     "text": "Server room",
+     "edge": 3,
+     "at": 0.2,
+     "offset": -2.49,
+     "size": 0.55,
+     "color": "$textMuted"
+    }
+   ]
+  },
+  {
+   "use": "zone",
+   "poly": [
+    [
+     40,
+     -16
+    ],
+    [
+     66,
+     -16
+    ],
+    [
+     66,
+     8
+    ],
+    [
+     40,
+     8
+    ]
+   ],
+   "fill": null,
+   "stroke": "$edge",
+   "width": 3,
+   "dash": [
+    16,
+    10
+   ],
+   "label": [
+    {
+     "text": "Public cloud",
+     "edge": 0,
+     "at": 0.5,
+     "offset": -1.3,
+     "size": 1.2,
+     "color": "$text",
+     "opacity": 0.9,
+     "italic": true
+    },
+    {
+     "text": "Region eu-1",
+     "edge": 0,
+     "at": 0.5,
+     "offset": -2.49,
+     "size": 0.55,
+     "color": "$textMuted"
+    }
+   ]
+  },
+  {
+   "use": "zone",
+   "poly": [
+    [
+     42,
+     -14
+    ],
+    [
+     64,
+     -14
+    ],
+    [
+     64,
+     -3
+    ],
+    [
+     42,
+     -3
+    ]
+   ],
+   "fill": null,
+   "stroke": "$cyan",
+   "width": 2,
+   "dash": [
+    6,
+    6
+   ],
+   "opacity": 0.8,
+   "label": {
+    "text": "VPC · web app",
+    "edge": 2,
+    "at": 0.82,
+    "offset": -0.6,
+    "size": 0.5,
+    "color": "$cyan"
+   }
+  },
+  {
+   "use": "platform",
+   "id": "bk",
+   "at": [
+    2,
+    16.5,
+    0
+   ],
+   "size": [
+    9,
+    7.5,
+    0.6
+   ],
+   "title": "BACKUP"
+  },
+  {
+   "use": "server-2u",
+   "id": "hci1",
+   "at": [
+    3,
+    3,
+    0
+   ],
+   "glow": "gold"
+  },
+  {
+   "use": "server-2u",
+   "id": "hci2",
+   "at": [
+    3,
+    3,
+    1.6
+   ]
+  },
+  {
+   "use": "server-2u",
+   "id": "hci3",
+   "at": [
+    3,
+    3,
+    3.2
+   ]
+  },
+  {
+   "use": "switch-1u",
+   "id": "sw",
+   "at": [
+    16,
+    5,
+    0
+   ],
+   "size": [
+    9,
+    4,
+    0.6
+   ]
+  },
+  {
+   "use": "firewall",
+   "id": "fw",
+   "at": [
+    23,
+    -2.1,
+    0
+   ]
+  },
+  {
+   "use": "client",
+   "id": "pc1",
+   "at": [
+    15,
+    16,
+    0
+   ]
+  },
+  {
+   "use": "client",
+   "id": "pc2",
+   "at": [
+    20,
+    16,
+    0
+   ]
+  },
+  {
+   "kind": "box",
+   "id": "nas",
+   "at": [
+    25.5,
+    16,
+    0
+   ],
+   "size": [
+    4,
+    4,
+    2
+   ],
+   "faces": {
+    "top": {
+     "fill": {
+      "from": "#4A515B",
+      "to": "#3A4049"
+     },
+     "text": {
+      "value": "NAS",
+      "size": 0.6,
+      "fit": 0.8,
+      "color": "#ffffff",
+      "opacity": 0.85
+     }
+    },
+    "front": {
+     "fill": {
+      "from": "#333942",
+      "to": "#262B32"
+     },
+     "panel": {
+      "bays": {
+       "rows": 3,
+       "cols": 2,
+       "x": 0.08,
+       "w": 0.84,
+       "y": 0.15,
+       "h": 0.7,
+       "color": "#15181C",
+       "led": "$cyan"
+      }
+     }
+    },
+    "side": {
+     "fill": {
+      "from": "#20242A",
+      "to": "#16191E"
+     }
+    }
+   },
+   "edges": {
+    "color": "$cyan",
+    "opacity": 0.5
+   }
+  },
+  {
+   "kind": "box",
+   "id": "bak",
+   "at": [
+    3.5,
+    18,
+    0
+   ],
+   "size": [
+    5.5,
+    4.5,
+    2.4
+   ],
+   "faces": {
+    "top": {
+     "fill": {
+      "from": "#4A515B",
+      "to": "#3A4049"
+     },
+     "text": {
+      "value": "Backup",
+      "size": 0.6,
+      "fit": 0.8,
+      "color": "#ffffff",
+      "opacity": 0.85
+     }
+    },
+    "front": {
+     "fill": {
+      "from": "#333942",
+      "to": "#262B32"
+     },
+     "panel": {
+      "bays": {
+       "rows": 3,
+       "cols": 5,
+       "x": 0.08,
+       "w": 0.84,
+       "y": 0.15,
+       "h": 0.7,
+       "color": "#15181C",
+       "led": "#8E6CF0"
+      }
+     }
+    },
+    "side": {
+     "fill": {
+      "from": "#20242A",
+      "to": "#16191E"
+     }
+    }
+   },
+   "edges": {
+    "color": "$cyan",
+    "opacity": 0.5
+   },
+   "on": "bk"
+  },
+  {
+   "kind": "shape",
+   "id": "lb",
+   "at": [
+    44,
+    -11,
+    0
+   ],
+   "shape": "pill",
+   "color": "#8E6CF0",
+   "icon": "globe"
+  },
+  {
+   "kind": "shape",
+   "id": "app1",
+   "at": [
+    53,
+    -13,
+    0
+   ],
+   "shape": "box",
+   "size": [
+    4.5,
+    3.6,
+    1.8
+   ],
+   "color": "#3CC98A",
+   "icon": "app"
+  },
+  {
+   "kind": "shape",
+   "id": "app2",
+   "at": [
+    53,
+    -8,
+    0
+   ],
+   "shape": "box",
+   "size": [
+    4.5,
+    3.6,
+    1.8
+   ],
+   "color": "#3CC98A",
+   "icon": "app"
+  },
+  {
+   "kind": "shape",
+   "id": "db",
+   "at": [
+    59.5,
+    -11,
+    0
+   ],
+   "shape": "cylinder",
+   "size": [
+    3.4,
+    3.4,
+    2.4
+   ],
+   "color": "#F29A3A",
+   "icon": "database"
+  },
+  {
+   "kind": "shape",
+   "id": "obj",
+   "at": [
+    55,
+    1,
+    0
+   ],
+   "shape": "cylinder",
+   "color": "$accent",
+   "icon": "lock"
+  },
+  {
+   "use": "cloud",
+   "id": "inet",
+   "at": [
+    27,
+    -12
+   ],
+   "title": "INTERNET"
+  },
+  {
+   "use": "line",
+   "type": "lan",
+   "path": [
+    [
+     25.8,
+     2.1
+    ],
+    [
+     25.8,
+     4.2
+    ],
+    [
+     20.5,
+     4.2
+    ],
+    [
+     20.5,
+     5
+    ]
+   ],
+   "width": 2.5
+  },
+  {
+   "use": "line",
+   "type": "lan",
+   "path": [
+    [
+     16,
+     7
+    ],
+    [
+     12,
+     7
+    ]
+   ],
+   "width": 2.5
+  },
+  {
+   "use": "line",
+   "type": "lan",
+   "path": [
+    [
+     18,
+     9
+    ],
+    [
+     18,
+     13
+    ],
+    [
+     16.6,
+     13
+    ],
+    [
+     16.6,
+     16
+    ]
+   ],
+   "width": 2.5
+  },
+  {
+   "use": "line",
+   "type": "lan",
+   "path": [
+    [
+     22,
+     9
+    ],
+    [
+     22,
+     13
+    ],
+    [
+     21.6,
+     13
+    ],
+    [
+     21.6,
+     16
+    ]
+   ],
+   "width": 2.5
+  },
+  {
+   "use": "line",
+   "type": "lan",
+   "path": [
+    [
+     24,
+     9
+    ],
+    [
+     24,
+     12
+    ],
+    [
+     27.5,
+     12
+    ],
+    [
+     27.5,
+     16
+    ]
+   ],
+   "width": 2.5
+  },
+  {
+   "use": "line",
+   "type": "wan",
+   "path": [
+    [
+     25.8,
+     -2.1
+    ],
+    [
+     25.8,
+     -12
+    ],
+    [
+     27,
+     -12
+    ]
+   ],
+   "width": 2.5
+  },
+  {
+   "use": "line",
+   "type": "lan",
+   "path": [
+    [
+     51.5,
+     -9.4
+    ],
+    [
+     52,
+     -9.4
+    ],
+    [
+     52,
+     -11.2
+    ],
+    [
+     53,
+     -11.2
+    ]
+   ],
+   "width": 2.5
+  },
+  {
+   "use": "line",
+   "type": "lan",
+   "path": [
+    [
+     51.5,
+     -8.6
+    ],
+    [
+     52,
+     -8.6
+    ],
+    [
+     52,
+     -6.2
+    ],
+    [
+     53,
+     -6.2
+    ]
+   ],
+   "width": 2.5
+  },
+  {
+   "use": "line",
+   "type": "lan",
+   "path": [
+    [
+     57.5,
+     -11.2
+    ],
+    [
+     59.5,
+     -11.2
+    ]
+   ],
+   "width": 2.5
+  },
+  {
+   "use": "line",
+   "type": "lan",
+   "path": [
+    [
+     57.5,
+     -6.2
+    ],
+    [
+     58.5,
+     -6.2
+    ],
+    [
+     58.5,
+     -9.3
+    ],
+    [
+     59.5,
+     -9.3
+    ]
+   ],
+   "width": 2.5
+  },
+  {
+   "use": "beam",
+   "path": [
+    [
+     5.5,
+     10
+    ],
+    [
+     5.5,
+     15.8
+    ],
+    [
+     5.5,
+     16.5,
+     0.6
+    ],
+    [
+     5.5,
+     18,
+     0.6
+    ]
+   ],
+   "z": 0.05,
+   "colors": [
+    "$navy",
+    "#8E6CF0"
+   ],
+   "legend": false,
+   "label": []
+  },
+  {
+   "use": "beam",
+   "path": [
+    [
+     9,
+     20.2,
+     0.6
+    ],
+    [
+     10.5,
+     20.2,
+     0.6
+    ],
+    [
+     11.2,
+     20.2,
+     0
+    ],
+    [
+     36,
+     20.2
+    ],
+    [
+     36,
+     3.2
+    ],
+    [
+     55,
+     3.2
+    ]
+   ],
+   "z": 0.05,
+   "colors": [
+    "$navy",
+    "$cyan"
+   ],
+   "label": {
+    "text": "Immutable copy",
+    "at": 0.55
+   },
+   "legend": false
+  },
+  {
+   "use": "beam",
+   "path": [
+    [
+     28.2,
+     -12.6
+    ],
+    [
+     44,
+     -12.6
+    ]
+   ],
+   "z": 0.05,
+   "colors": [
+    "$navy",
+    "#F29A3A"
+   ],
+   "label": {
+    "text": "HTTPS",
+    "at": 0.6
+   },
+   "legend": false
+  },
+  {
+   "use": "badge",
+   "at": [
+    5.5,
+    13,
+    1.4
+   ],
+   "n": "1",
+   "legend": "Nightly backup to the appliance"
+  },
+  {
+   "use": "badge",
+   "at": [
+    23,
+    20.2,
+    1.4
+   ],
+   "n": "2",
+   "legend": "Immutable copy to object storage"
+  },
+  {
+   "use": "badge",
+   "at": [
+    36,
+    -12.6,
+    1.4
+   ],
+   "n": "3",
+   "legend": "Web traffic to the load balancer"
+  },
+  {
+   "use": "line",
+   "stroke": "#F04A4A",
+   "width": 4,
+   "path": [
+    [
+     34.4,
+     11
+    ],
+    [
+     37.6,
+     11
+    ]
+   ]
+  },
+  {
+   "use": "line",
+   "stroke": "#F04A4A",
+   "width": 4,
+   "path": [
+    [
+     34.4,
+     12.2
+    ],
+    [
+     37.6,
+     12.2
+    ]
+   ]
+  },
+  {
+   "kind": "text",
+   "at": [
+    39.6,
+    11.6,
+    0
+   ],
+   "dir": [
+    0,
+    -1
+   ],
+   "value": "AIR GAP",
+   "size": 0.8,
+   "color": "#F04A4A",
+   "spacing": 0.08
+  },
+  {
+   "use": "tag",
+   "for": "pc1",
+   "title": "PC-01",
+   "sub": "Office client",
+   "size": 0.45,
+   "lift": 1.1
+  },
+  {
+   "use": "tag",
+   "for": "pc2",
+   "title": "PC-02",
+   "sub": "Office client",
+   "size": 0.45,
+   "lift": 1.1
+  },
+  {
+   "use": "tag",
+   "for": "hci3",
+   "title": "HCI-01 … 03",
+   "sub": "Hyperconverged cluster",
+   "status": "active",
+   "size": 0.62
+  },
+  {
+   "use": "tag",
+   "for": "fw",
+   "title": "FW-01",
+   "sub": "Perimeter firewall",
+   "status": "active",
+   "size": 0.55
+  },
+  {
+   "use": "tag",
+   "for": "sw",
+   "title": "CORE-SW",
+   "sub": "Core switch",
+   "size": 0.5
+  },
+  {
+   "use": "tag",
+   "for": "bak",
+   "title": "BAK-01",
+   "sub": "Backup appliance",
+   "size": 0.5
+  },
+  {
+   "use": "tag",
+   "for": "nas",
+   "title": "NAS-01",
+   "sub": "Team share",
+   "size": 0.5,
+   "lift": 1.2
+  },
+  {
+   "use": "tag",
+   "for": "lb",
+   "title": "LB",
+   "sub": "Load balancer",
+   "size": 0.5
+  },
+  {
+   "use": "tag",
+   "for": "app1",
+   "title": "APP-01",
+   "sub": "Web app",
+   "size": 0.48
+  },
+  {
+   "use": "tag",
+   "for": "app2",
+   "title": "APP-02",
+   "sub": "Web app",
+   "size": 0.48
+  },
+  {
+   "use": "tag",
+   "for": "db",
+   "title": "DB",
+   "sub": "Managed database",
+   "size": 0.48
+  },
+  {
+   "use": "tag",
+   "for": "obj",
+   "title": "OBJECT STORAGE",
+   "sub": "Immutable · 30 days",
+   "size": 0.5
+  }
+ ]
+}

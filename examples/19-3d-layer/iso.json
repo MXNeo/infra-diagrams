@@ -1,0 +1,820 @@
+{
+ "links": {
+  "wan": {
+   "color": "#F29A3A",
+   "legend": "WAN / internet"
+  },
+  "vpn": {
+   "color": "#F06BA8",
+   "dash": [
+    8,
+    5
+   ],
+   "legend": "Site-to-site VPN"
+  },
+  "lan": {
+   "color": "$accent",
+   "legend": "LAN"
+  },
+  "san": {
+   "color": "#3CC98A",
+   "legend": "SAN / storage"
+  },
+  "backup": {
+   "color": "#8E6CF0",
+   "dash": [
+    10,
+    6
+   ],
+   "legend": "Backup"
+  },
+  "tape": {
+   "color": "#F06BA8",
+   "dash": [
+    4,
+    4
+   ],
+   "legend": "Tape-out"
+  }
+ },
+ "legend": {
+  "font": 24,
+  "position": "bottom-left",
+  "title": "LEGEND"
+ },
+ "nodes": [
+  {
+   "use": "zone",
+   "poly": [
+    [
+     42.4,
+     2.1
+    ],
+    [
+     77.8,
+     2.1
+    ],
+    [
+     77.8,
+     44.8
+    ],
+    [
+     42.4,
+     44.8
+    ]
+   ],
+   "fill": null,
+   "stroke": "$edge",
+   "width": 3,
+   "dash": [
+    16,
+    10
+   ],
+   "label": [
+    {
+     "text": "Site B",
+     "edge": 2,
+     "at": 0.5,
+     "offset": -1.3,
+     "size": 1.2,
+     "color": "$text",
+     "opacity": 0.9,
+     "italic": true
+    },
+    {
+     "text": "Secondary data centre",
+     "edge": 2,
+     "at": 0.5,
+     "offset": -2.5,
+     "size": 0.55,
+     "color": "$textMuted"
+    }
+   ]
+  },
+  {
+   "use": "zone",
+   "poly": [
+    [
+     -3,
+     2.1
+    ],
+    [
+     32.4,
+     2.1
+    ],
+    [
+     32.4,
+     44.8
+    ],
+    [
+     -3,
+     44.8
+    ]
+   ],
+   "fill": null,
+   "stroke": "$edge",
+   "width": 3,
+   "dash": [
+    16,
+    10
+   ],
+   "label": [
+    {
+     "text": "Site A",
+     "edge": 2,
+     "at": 0.5,
+     "offset": -1.3,
+     "size": 1.2,
+     "color": "$text",
+     "opacity": 0.9,
+     "italic": true
+    },
+    {
+     "text": "Primary data centre",
+     "edge": 2,
+     "at": 0.5,
+     "offset": -2.5,
+     "size": 0.55,
+     "color": "$textMuted"
+    }
+   ]
+  },
+  {
+   "use": "line",
+   "type": "wan",
+   "path": [
+    [
+     14.7,
+     0
+    ],
+    [
+     14.7,
+     -10
+    ],
+    [
+     37.4,
+     -10
+    ]
+   ],
+   "width": 3
+  },
+  {
+   "use": "line",
+   "type": "wan",
+   "path": [
+    [
+     60.1,
+     0
+    ],
+    [
+     60.1,
+     -10
+    ],
+    [
+     37.4,
+     -10
+    ]
+   ],
+   "width": 3
+  },
+  {
+   "use": "beam",
+   "type": "vpn",
+   "path": [
+    [
+     17.5,
+     2.1
+    ],
+    [
+     57.3,
+     2.1
+    ]
+   ],
+   "legend": false,
+   "label": []
+  },
+  {
+   "use": "tunnel",
+   "from": [
+    26.26,
+    2.1
+   ],
+   "to": [
+    48.54,
+    2.1
+   ],
+   "label": {
+    "text": "Site-to-site VPN",
+    "size": 0.6
+   },
+   "legend": "Site-to-site VPN"
+  },
+  {
+   "use": "line",
+   "type": "lan",
+   "path": [
+    [
+     19.2,
+     12.13
+    ],
+    [
+     20.4,
+     12.13
+    ],
+    [
+     20.4,
+     2.1
+    ],
+    [
+     17.5,
+     2.1
+    ]
+   ],
+   "width": 3
+  },
+  {
+   "use": "line",
+   "type": "lan",
+   "path": [
+    [
+     64.6,
+     12.13
+    ],
+    [
+     65.8,
+     12.13
+    ],
+    [
+     65.8,
+     2.1
+    ],
+    [
+     62.9,
+     2.1
+    ]
+   ],
+   "width": 3
+  },
+  {
+   "use": "line",
+   "type": "lan",
+   "path": [
+    [
+     14.7,
+     14.05
+    ],
+    [
+     14.7,
+     15.25
+    ],
+    [
+     21.52,
+     15.25
+    ],
+    [
+     21.52,
+     24.43
+    ],
+    [
+     20.32,
+     24.43
+    ]
+   ],
+   "width": 3,
+   "bond": 3
+  },
+  {
+   "use": "line",
+   "type": "lan",
+   "path": [
+    [
+     60.1,
+     14.05
+    ],
+    [
+     60.1,
+     15.25
+    ],
+    [
+     65.8,
+     15.25
+    ],
+    [
+     65.8,
+     24.42
+    ],
+    [
+     64.6,
+     24.42
+    ]
+   ],
+   "width": 3,
+   "bond": 3
+  },
+  {
+   "use": "line",
+   "type": "san",
+   "path": [
+    [
+     14.7,
+     28.8
+    ],
+    [
+     14.7,
+     30
+    ],
+    [
+     30.6,
+     30
+    ],
+    [
+     30.6,
+     38.3
+    ],
+    [
+     29.4,
+     38.3
+    ]
+   ],
+   "width": 3
+  },
+  {
+   "use": "line",
+   "type": "san",
+   "path": [
+    [
+     60.1,
+     27.92
+    ],
+    [
+     60.1,
+     29.12
+    ],
+    [
+     55.6,
+     29.12
+    ],
+    [
+     55.6,
+     38.3
+    ],
+    [
+     54.4,
+     38.3
+    ]
+   ],
+   "width": 3
+  },
+  {
+   "use": "beam",
+   "path": [
+    [
+     14.7,
+     28.8,
+     0
+    ],
+    [
+     14.7,
+     30,
+     0
+    ],
+    [
+     18.6,
+     30,
+     0
+    ],
+    [
+     18.6,
+     38.3,
+     0
+    ],
+    [
+     17.4,
+     38.3,
+     0
+    ]
+   ],
+   "z": 0.05,
+   "colors": [
+    "#40316c",
+    "#8E6CF0"
+   ],
+   "label": [],
+   "legend": false
+  },
+  {
+   "use": "line",
+   "type": "backup",
+   "path": [
+    [
+     64.6,
+     24.42
+    ],
+    [
+     67.6,
+     24.42
+    ],
+    [
+     67.6,
+     38.3
+    ],
+    [
+     66.4,
+     38.3
+    ]
+   ],
+   "width": 3
+  },
+  {
+   "use": "beam",
+   "path": [
+    [
+     12.9,
+     41.8
+    ],
+    [
+     12.9,
+     41.75
+    ],
+    [
+     2.7,
+     41.75
+    ],
+    [
+     2.7,
+     40.55
+    ]
+   ],
+   "z": 0.05,
+   "on": "backup-a",
+   "colors": [
+    "#6c304c",
+    "#F06BA8"
+   ],
+   "label": [],
+   "legend": false
+  },
+  {
+   "use": "beam",
+   "path": [
+    [
+     12.9,
+     41.8,
+     0
+    ],
+    [
+     12.9,
+     43,
+     0
+    ],
+    [
+     61.9,
+     43,
+     0
+    ],
+    [
+     61.9,
+     41.8,
+     0
+    ]
+   ],
+   "z": 0.05,
+   "colors": [
+    "#5a3873",
+    "#C77DFF"
+   ],
+   "label": [],
+   "legend": false
+  },
+  {
+   "use": "platform",
+   "id": "backup-a",
+   "at": [
+    -1,
+    33.8,
+    0
+   ],
+   "size": [
+    19.4,
+    9,
+    0.6
+   ],
+   "title": "BACKUP"
+  },
+  {
+   "use": "glow",
+   "under": "hv-a1"
+  },
+  {
+   "use": "firewall",
+   "id": "fw-a",
+   "at": [
+    11.9,
+    0,
+    0
+   ]
+  },
+  {
+   "use": "switch-1u",
+   "id": "sw-a",
+   "at": [
+    10.2,
+    10.2,
+    0
+   ],
+   "size": [
+    9,
+    3.85,
+    0.48
+   ]
+  },
+  {
+   "use": "server-2u",
+   "id": "hv-a1",
+   "at": [
+    9.07,
+    20.05,
+    0
+   ],
+   "size": [
+    11.25,
+    8.75,
+    2
+   ]
+  },
+  {
+   "use": "server-2u",
+   "id": "hv-a2",
+   "at": [
+    9.07,
+    20.05,
+    2
+   ],
+   "size": [
+    11.25,
+    8.75,
+    2
+   ]
+  },
+  {
+   "use": "server-2u",
+   "id": "hv-a3",
+   "at": [
+    9.07,
+    20.05,
+    4
+   ],
+   "size": [
+    11.25,
+    8.75,
+    2
+   ]
+  },
+  {
+   "use": "tape-library",
+   "id": "tape-a",
+   "at": [
+    0,
+    36.05,
+    0
+   ],
+   "size": [
+    5.4,
+    4.5,
+    2.4
+   ],
+   "on": "backup-a"
+  },
+  {
+   "use": "backup-server",
+   "id": "bak-a",
+   "at": [
+    8.4,
+    34.8,
+    0
+   ],
+   "on": "backup-a"
+  },
+  {
+   "use": "storage-2u",
+   "id": "sto-a",
+   "at": [
+    20.4,
+    34.8,
+    0
+   ]
+  },
+  {
+   "use": "firewall",
+   "id": "fw-b",
+   "at": [
+    57.3,
+    0,
+    0
+   ]
+  },
+  {
+   "use": "switch-1u",
+   "id": "sw-b",
+   "at": [
+    55.6,
+    10.2,
+    0
+   ],
+   "size": [
+    9,
+    3.85,
+    0.48
+   ]
+  },
+  {
+   "use": "server-2u",
+   "id": "hv-b1",
+   "at": [
+    55.6,
+    20.92,
+    0
+   ]
+  },
+  {
+   "use": "server-2u",
+   "id": "hv-b2",
+   "at": [
+    55.6,
+    20.92,
+    1.6
+   ]
+  },
+  {
+   "use": "server-2u",
+   "id": "hv-b3",
+   "at": [
+    55.6,
+    20.92,
+    3.2
+   ]
+  },
+  {
+   "use": "backup-server",
+   "id": "bak-b",
+   "at": [
+    57.4,
+    34.8,
+    0
+   ]
+  },
+  {
+   "use": "storage-2u",
+   "id": "sto-b",
+   "at": [
+    45.4,
+    34.8,
+    0
+   ]
+  },
+  {
+   "use": "cloud",
+   "id": "inet",
+   "at": [
+    37.4,
+    -10
+   ],
+   "title": "INTERNET",
+   "size": 3.2
+  },
+  {
+   "use": "tag",
+   "for": "fw-a",
+   "title": "fw-a",
+   "sub": "Perimeter firewall",
+   "size": 0.58
+  },
+  {
+   "use": "tag",
+   "for": "sw-a",
+   "title": "sw-a",
+   "sub": "Core switch · 48 × 25G",
+   "size": 0.58
+  },
+  {
+   "use": "tag",
+   "for": "hv-a3",
+   "title": "hv-a1 … hv-a3",
+   "sub": "Hypervisor cluster A",
+   "size": 0.7,
+   "status": "active"
+  },
+  {
+   "use": "tag",
+   "for": "tape-a",
+   "title": "tape-a",
+   "sub": "LTO library",
+   "size": 0.58
+  },
+  {
+   "use": "tag",
+   "for": "bak-a",
+   "title": "bak-a",
+   "sub": "Backup to disk",
+   "size": 0.58
+  },
+  {
+   "use": "tag",
+   "for": "sto-a",
+   "title": "sto-a",
+   "sub": "All-flash array",
+   "size": 0.58
+  },
+  {
+   "use": "tag",
+   "for": "fw-b",
+   "title": "fw-b",
+   "sub": "Perimeter firewall",
+   "size": 0.58
+  },
+  {
+   "use": "tag",
+   "for": "sw-b",
+   "title": "sw-b",
+   "sub": "Core switch · 48 × 25G",
+   "size": 0.58
+  },
+  {
+   "use": "tag",
+   "for": "hv-b3",
+   "title": "hv-b1 … hv-b3",
+   "sub": "Hypervisor cluster B",
+   "size": 0.58,
+   "status": "passive"
+  },
+  {
+   "use": "tag",
+   "for": "bak-b",
+   "title": "bak-b",
+   "sub": "Backup to disk",
+   "size": 0.58
+  },
+  {
+   "use": "tag",
+   "for": "sto-b",
+   "title": "sto-b",
+   "sub": "All-flash array",
+   "size": 0.58
+  },
+  {
+   "use": "arc",
+   "from": "sto-a",
+   "to": "sto-b",
+   "label": "Active-active replication",
+   "color": "#F04A4A",
+   "heads": "both"
+  },
+  {
+   "use": "badge",
+   "at": [
+    18.6,
+    34.15,
+    1.4
+   ],
+   "n": "1",
+   "legend": "Backup to disk"
+  },
+  {
+   "use": "badge",
+   "at": [
+    7.8,
+    41.75,
+    1.4
+   ],
+   "n": "2",
+   "legend": "Tape-out"
+  },
+  {
+   "use": "badge",
+   "at": [
+    37.4,
+    43,
+    1.4
+   ],
+   "n": "3",
+   "legend": "Nightly copy to site B"
+  },
+  {
+   "kind": "text",
+   "id": "deco:c1",
+   "at": [
+    72.49,
+    42.3,
+    0
+   ],
+   "dir": [
+    1,
+    0
+   ],
+   "value": "Standby · restarts on demand",
+   "size": 0.75,
+   "color": "$textMuted",
+   "italic": true
+  }
+ ]
+}

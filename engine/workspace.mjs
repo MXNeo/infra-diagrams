@@ -15,7 +15,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const INFRA_DIAGRAMS_VERSION = '1.3.0';
+export const INFRA_DIAGRAMS_VERSION = '1.4.0';
 export const WS_FORMAT = 'infra-diagrams/workspace@1';
 export const WS_SCHEMA = 1;
 export const WS_CONFIG = 'infra-diagrams.json';

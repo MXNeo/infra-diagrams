@@ -1,0 +1,483 @@
+// Interactive export: ONE self-contained offline HTML page per environment model with the rendered views (2D, iso,
+// one rack elevation per site), hover highlight of a device and its links, a side panel (search, site / role /
+// network filters, device list, inventory check, detail view) and the device details kept next to the model.
+//   node tools/interactive.mjs <model.json> [--out <file>.html] [--audience intern|extern] [--details on|off|masked]
+//        [--appendix csv|md|csv,md] [--title "…"]
+//   node infra-diagrams.mjs interactive …                                   (skill bundle, tools/interactive-cmd.mjs)
+// --details  on      everything in the details file (default for audience intern)
+//            off     no details at all, only what the drawing shows anyway (default and forced for audience extern)
+//            masked  role, OS family, interface names, network names, VLANs and prefix lengths; no hostnames,
+//                    addresses, notes, documents or source (explicit choice, e.g. a customer copy that should still
+//                    explain the network layout)
+// --appendix the device / address list next to the page as <page>.devices.csv (one row per interface) and/or
+//            <page>.devices.md (one row per device), with exactly the columns the details level lets through
+// Details: model.details = "<file>.details.json" (relative to the model) or an inline object; format and checks in
+// docs/details.md (detailsCheck below: unknown ids / fields / networks, invalid or duplicate addresses, address
+// outside its network; warnings in the result line, the "on" page lists them as the inventory check).
+// The views are rendered here in Node (engine build with "ids"), so the page carries no engine, no model and no
+// details beyond what --details lets through; it loads nothing from the network.
+// Virtual layer: details.virtual (tools/virtual.mjs, docs/details.md "Virtual layer") adds the panel tabs VMs / VLANs /
+// Checks with the layer-2 path of every VM adapter (page part tools/interactive-virtual.js, only at level on or masked);
+// its checks (error / warning / undocumented) are in the result line under "virtual" at every level.
+// Leak check (every build): the page and the appendix files are searched for every value of the details file and of
+// the virtual layer the level must not show; a hit fails the build and nothing is written.
+// Output: <model dir>/<stem>.<audience>[-masked].html unless --out. One JSON line on stdout:
+//   { ok, file, bytes, audience, details, views, devices, withDetails, appendix, leakCheck, warnings, virtual?, notes? }
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { editorRender, editorMeta } from './editor-core.mjs';
+import { MODEL_REFS, MODEL_TYPES, normalise } from './model.mjs';
+import { build } from '../engine/scene.mjs';
+import { readVirtual, virtualModel, virtualSummary, virtualPage, virtualSecrets } from './virtual.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const MARK_DATA = '<!--interactive-data-->', MARK_APPENDIX = '<!--interactive-appendix-->', MARK_LEVELS = '<!--interactive-levels-->';
+const jsonInHtml = v => JSON.stringify(v).replace(/</g, '\\u003c');
+const escHtml = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// ---------- addresses ----------
+const ip4 = s => {
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(String(s ?? '').trim());
+  return m && m.slice(1).every(x => +x < 256) ? m.slice(1).reduce((a, x) => a * 256 + +x, 0) : null;
+};
+const ip6 = s => /^[0-9a-f:]+$/i.test(s) && s.includes(':') && (s.match(/::/g) ?? []).length <= 1 && s.split(':').every(g => g.length <= 4);
+const isIp = s => typeof s === 'string' && (ip4(s) != null || ip6(s));
+const cidr4 = c => { const [b, l, x] = String(c ?? '').split('/'); return x == null && ip4(b) != null && /^\d{1,2}$/.test(l ?? '') && +l <= 32 ? { base: ip4(b), len: +l } : null; };
+const cidr6 = c => { const [b, l, x] = String(c ?? '').split('/'); return x == null && ip6(b ?? '') && /^\d{1,3}$/.test(l ?? '') && +l <= 128; };
+// true / false for IPv4 in an IPv4 network, null when it cannot be decided (IPv6, invalid)
+const inCidr = (ip, c) => { const a = ip4(ip), n = cidr4(c); if (a == null || !n) return null; const size = 2 ** (32 - n.len); return Math.floor(a / size) === Math.floor(n.base / size); };
+const prefixOf = c => (String(c ?? '').includes('/') ? '/' + String(c).split('/')[1] : '');
+const osFamily = os => String(os ?? '').replace(/\s*v?[\d.]+[\w.-]*\s*$/i, '').trim() || undefined;
+
+// ---------- details: format ----------
+export const DETAILS_FIELDS = {
+  top: ['_about', 'source', 'networks', 'devices', 'virtual'],
+  network: ['id', 'name', 'site', 'cidr', 'vlan', 'gateway', 'notes'],
+  device: ['hostname', 'role', 'os', 'mgmt', 'interfaces', 'notes', 'docs', 'ai'],
+  interface: ['name', 'net', 'ip', 'vlan', 'vlans', 'mode', 'speed', 'mtu', 'note', 'pg', 'peer'],
+  doc: ['title', 'href'],
+  ai: ['hostname', 'role', 'os', 'mgmt', 'interfaces', 'notes', 'docs'],
+};
+const isObj = v => v != null && typeof v === 'object' && !Array.isArray(v);
+const vlanOk = v => Number.isInteger(v) && v >= 1 && v <= 4094;
+
+function readDetails(raw, modelFile) {
+  if (raw == null) return { det: null };
+  let det, file = null;
+  if (typeof raw === 'string') {
+    file = path.resolve(path.dirname(modelFile), raw);
+    if (!fs.existsSync(file)) return { det: null, file, missing: true };
+    try { det = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { throw new Error(`details ${raw}: ${e.message}`); }
+  } else det = raw;
+  if (!isObj(det)) throw new Error('model.details must be a file name or an object { networks, devices }');
+  if (det.devices != null && !isObj(det.devices)) throw new Error('details.devices must be an object keyed by device or member id');
+  if (det.networks != null && !Array.isArray(det.networks)) throw new Error('details.networks must be a list');
+  return { det, file };
+}
+
+// Checks of a details object against the model; ctx: { ids: Set of device and member ids, sites: Set of site ids }.
+// Returns warnings (strings); nothing here stops a build.
+export function detailsCheck(det, { ids, sites }) {
+  const w = [], unknown = (where, o, allowed) => { for (const k of Object.keys(o)) if (!allowed.includes(k)) w.push(`${where}: unknown field "${k}" (ignored)`); };
+  unknown('details', det, DETAILS_FIELDS.top);
+  if (det.virtual != null && typeof det.virtual !== 'string' && !isObj(det.virtual)) w.push('details: "virtual" must be a file name or an object');
+  if (det.source != null && !isObj(det.source)) w.push('details: "source" must be an object (kind, file, date …)');
+  const nets = {};
+  (det.networks ?? []).forEach((n, i) => {
+    const where = `network ${n?.id ?? `#${i + 1}`}`;
+    if (!isObj(n)) return w.push(`network #${i + 1}: not an object`);
+    unknown(where, n, DETAILS_FIELDS.network);
+    if (typeof n.id !== 'string' || !n.id) w.push(`network #${i + 1}: "id" missing`);
+    else if (nets[n.id]) w.push(`${where}: duplicate network id`);
+    else nets[n.id] = n;
+    if (n.site != null && !sites.has(n.site)) w.push(`${where}: unknown site "${n.site}"`);
+    if (n.cidr == null) w.push(`${where}: "cidr" missing`);
+    else if (!cidr4(n.cidr) && !cidr6(n.cidr)) w.push(`${where}: "${n.cidr}" is no network in CIDR notation`);
+    else if (cidr4(n.cidr) && cidr4(n.cidr).base % 2 ** (32 - cidr4(n.cidr).len)) w.push(`${where}: ${n.cidr} has host bits set`);
+    if (n.vlan != null && !vlanOk(n.vlan)) w.push(`${where}: VLAN ${JSON.stringify(n.vlan)} is not 1–4094`);
+    if (n.gateway != null) {
+      if (!isIp(n.gateway)) w.push(`${where}: gateway "${n.gateway}" is no IP address`);
+      else if (inCidr(n.gateway, n.cidr) === false) w.push(`${where}: gateway ${n.gateway} is outside ${n.cidr}`);
+    }
+  });
+  const seenIp = new Map(), seenHost = new Map();
+  for (const [id, d] of Object.entries(det.devices ?? {})) {
+    if (!ids.has(id)) w.push(`details: "${id}" is no device or cluster member of the model`);
+    if (!isObj(d)) { w.push(`${id}: not an object`); continue; }
+    unknown(id, d, DETAILS_FIELDS.device);
+    for (const k of ['hostname', 'role', 'os', 'mgmt', 'notes']) if (d[k] != null && typeof d[k] !== 'string') w.push(`${id}: "${k}" must be text`);
+    if (typeof d.hostname === 'string') {
+      const h = d.hostname.toLowerCase(), prev = seenHost.get(h);
+      if (prev) w.push(`${id}: hostname ${d.hostname} also used by ${prev}`); else seenHost.set(h, id);
+    }
+    if (d.ai != null) {
+      if (!Array.isArray(d.ai)) w.push(`${id}: "ai" must be a list of field names`);
+      else for (const f of d.ai) if (!DETAILS_FIELDS.ai.includes(f)) w.push(`${id}: "ai" names unknown field "${f}"`);
+    }
+    if (d.docs != null) {
+      if (!Array.isArray(d.docs)) w.push(`${id}: "docs" must be a list`);
+      else d.docs.forEach((x, i) => {
+        if (!isObj(x)) return w.push(`${id} docs #${i + 1}: not an object`);
+        unknown(`${id} docs #${i + 1}`, x, DETAILS_FIELDS.doc);
+        if (x.href != null && !/^https?:\/\//i.test(x.href)) w.push(`${id} docs #${i + 1}: only http(s) links become links in the page ("${x.href}" is shown as text)`);
+      });
+    }
+    if (d.interfaces != null && !Array.isArray(d.interfaces)) { w.push(`${id}: "interfaces" must be a list`); continue; }
+    const ifNames = new Set();
+    const addrs = [['mgmt', d.mgmt, null]];
+    (d.interfaces ?? []).forEach((f, i) => {
+      if (!isObj(f)) return w.push(`${id} interface #${i + 1}: not an object`);
+      const where = `${id} ${f.name ?? `interface #${i + 1}`}`;
+      unknown(where, f, DETAILS_FIELDS.interface);
+      if (typeof f.name !== 'string' || !f.name) w.push(`${id} interface #${i + 1}: "name" missing`);
+      else if (ifNames.has(f.name)) w.push(`${where}: duplicate interface name`);
+      else ifNames.add(f.name);
+      if (f.net != null && !nets[f.net]) w.push(`${where}: unknown network "${f.net}"`);
+      if (f.vlan != null && !vlanOk(f.vlan)) w.push(`${where}: VLAN ${JSON.stringify(f.vlan)} is not 1–4094`);
+      if (f.vlans != null && !(Array.isArray(f.vlans) && f.vlans.every(vlanOk))) w.push(`${where}: "vlans" must be a list of VLAN ids 1–4094`);
+      if (f.mode != null && !['access', 'trunk'].includes(f.mode)) w.push(`${where}: mode "${f.mode}" is neither access nor trunk`);
+      if (f.vlan != null && f.net != null && nets[f.net]?.vlan != null && nets[f.net].vlan !== f.vlan) w.push(`${where}: VLAN ${f.vlan} differs from network ${f.net} (VLAN ${nets[f.net].vlan})`);
+      if (f.mtu != null && !(Number.isInteger(f.mtu) && f.mtu >= 576 && f.mtu <= 65535)) w.push(`${where}: MTU ${JSON.stringify(f.mtu)} is no number 576–65535`);
+      if (f.pg != null && typeof f.pg !== 'string') w.push(`${where}: "pg" must be a port group id of the virtual layer`);
+      if (f.peer != null) {
+        if (!isObj(f.peer) || typeof f.peer.device !== 'string') w.push(`${where}: "peer" must be { "device", "port"? }`);
+        else {
+          unknown(`${where} peer`, f.peer, ['device', 'port']);
+          if (!ids.has(f.peer.device)) w.push(`${where}: peer "${f.peer.device}" is no device or cluster member of the model`);
+        }
+      }
+      addrs.push([f.name ?? `interface #${i + 1}`, f.ip, f.net]);
+    });
+    for (const [where, ip, net] of addrs) {
+      if (ip == null) continue;
+      if (!isIp(ip)) { w.push(`${id} ${where}: "${ip}" is no IP address`); continue; }
+      const key = String(ip).toLowerCase(), prev = seenIp.get(key);   // the same address twice on one device (management = an interface) is fine
+      if (prev && prev.id !== id) w.push(`${id} ${where}: ${ip} also used by ${prev.id} ${prev.where}`); else if (!prev) seenIp.set(key, { id, where });
+      if (net != null && nets[net] && inCidr(ip, nets[net].cidr) === false) w.push(`${id} ${where}: ${ip} is outside ${nets[net].name ?? net} (${nets[net].cidr})`);
+      if (net != null && nets[net] && ip4(ip) != null && ip4(ip) === cidr4(nets[net].cidr)?.base && cidr4(nets[net].cidr).len < 31) w.push(`${id} ${where}: ${ip} is the network address of ${nets[net].cidr}`);
+    }
+  }
+  return w;
+}
+
+// the details as the page gets them: only the documented fields; "masked" keeps role, OS family, interface names,
+// networks (name, site, VLAN, prefix length) and VLANs; with ids only the devices and members of the model. "off" never
+// reaches this.
+export function detailsReduce(det, mode, ids = null) {
+  const pick = (o, keys) => Object.fromEntries(keys.filter(k => o?.[k] != null).map(k => [k, o[k]]));
+  const nets = (det.networks ?? []).filter(isObj);
+  const byId = Object.fromEntries(nets.map(n => [n.id, n]));
+  const devices = {};
+  for (const [id, d] of Object.entries(det.devices ?? {})) {
+    if (!isObj(d) || (ids && !ids.has(id))) continue;
+    let o;
+    if (mode === 'on') {
+      o = pick(d, ['hostname', 'role', 'os', 'mgmt', 'notes']);
+      if (Array.isArray(d.interfaces) && d.interfaces.length) o.interfaces = d.interfaces.filter(isObj).map(i => pick(i, DETAILS_FIELDS.interface));
+      if (Array.isArray(d.docs) && d.docs.length) o.docs = d.docs.filter(isObj).map(x => pick(x, DETAILS_FIELDS.doc));
+    } else {
+      o = pick(d, ['role']);
+      if (osFamily(d.os)) o.os = osFamily(d.os);
+      if (Array.isArray(d.interfaces) && d.interfaces.length) o.interfaces = d.interfaces.filter(isObj).map(i => {
+        const vlan = i.vlan ?? byId[i.net]?.vlan;
+        return { ...pick(i, ['name', 'net']), ...(vlan != null ? { vlan } : {}), ...pick(i, ['vlans', 'mode', 'speed', 'mtu', 'pg']), ...(isObj(i.peer) ? { peer: pick(i.peer, ['device', 'port']) } : {}) };
+      });
+    }
+    const ai = Array.isArray(d.ai) ? d.ai.filter(f => f in o) : [];
+    if (ai.length) o.ai = ai;
+    if (Object.keys(o).length) devices[id] = o;
+  }
+  if (mode === 'on') return { networks: nets.map(n => pick(n, DETAILS_FIELDS.network)), devices, source: isObj(det.source) ? det.source : null };
+  return { networks: nets.map(n => ({ ...pick(n, ['id', 'name', 'site', 'vlan']), prefix: prefixOf(n.cidr) })), devices, source: null, masked: true };
+}
+
+// ---------- leak check ----------
+// fields that a masked page must never show; an OS string only when it differs from its family ("Linux 6.1" -> "Linux")
+const SENSITIVE = new Set(['hostname', 'mgmt', 'ip', 'cidr', 'gateway', 'notes', 'note', 'href', 'title']);
+// values of the details file the given level must not show: [value, field path]
+export function detailsSecrets(det, mode) {
+  if (mode === 'on' || !det) return [];
+  const out = [];
+  const walk = (v, p, top) => {
+    if (Array.isArray(v)) v.forEach((x, i) => walk(x, `${p}[${i}]`, top));
+    else if (isObj(v)) { for (const [k, x] of Object.entries(v)) if (k !== '_about' && k !== 'ai') walk(x, p ? `${p}.${k}` : k, top ?? k); }
+    else if (typeof v === 'string' && v.trim().length >= 4) {
+      const f = p.split('.').at(-1).replace(/\[\d+\]$/, '');
+      const sensitive = top === 'source' || SENSITIVE.has(f) || (f === 'os' && osFamily(v) !== v.trim()) || (f !== 'role' && f !== 'os' && f !== 'name' && f !== 'net' && f !== 'site' && f !== 'mode' && f !== 'speed' && isIp(v.trim()));
+      if (mode === 'off' || sensitive) out.push([v.trim(), p]);
+    }
+  };
+  walk({ source: det.source, networks: det.networks, devices: det.devices }, '');
+  return out;
+}
+// values of `secrets` found in `text` that the public part of the page (baseline: template, model, drawings) does not
+// explain; checked raw, JSON-escaped and HTML-escaped
+export function detailsLeaks(secrets, text, baseline = '') {
+  const forms = v => [...new Set([v, JSON.stringify(v).slice(1, -1), escHtml(v), escHtml(JSON.stringify(v).slice(1, -1))])];
+  const has = (s, v) => forms(v).some(f => s.includes(f));
+  return secrets.filter(([v]) => has(text, v) && !has(baseline, v)).map(([, field]) => field);
+}
+
+// ---------- appendix (print section of the page, CSV, Markdown) ----------
+const ifaceFacts = (i, nets, masked) => {
+  const n = nets[i.net], vlan = i.vlans ? i.vlans.join(', ') : i.vlan ?? n?.vlan;
+  return { name: i.name ?? '', address: i.ip ?? '', prefix: masked ? n?.prefix ?? '' : prefixOf(n?.cidr), network: n?.name ?? i.net ?? '', vlan: vlan ?? '', mode: i.mode ?? '', speed: i.speed ?? '', note: i.note ?? '' };
+};
+const ifaceText = f => [`${f.name}${f.address ? ' ' + f.address + f.prefix : f.prefix ? ' ' + f.prefix : ''}`, f.network, f.vlan !== '' ? `VLAN ${f.vlan}` : '', f.mode, f.speed].filter(Boolean).join(' · ');
+
+// one entry per device and per cluster member (members after their cluster), grouped by site, shared ones last
+function appendixRows(D) {
+  const info = D.info ?? {}, nets = Object.fromEntries((D.networks ?? []).map(n => [n.id, n])), rows = [];
+  for (const [sid, sname] of [...D.sites.map(s => [s.id, s.name]), [null, 'Shared']]) {
+    for (const d of D.devices.filter(x => (x.site ?? null) === sid)) {
+      for (const id of d.members.length > 1 ? [d.id, ...d.members] : [d.id]) {
+        const i = info[id] ?? {}, member = id !== d.id;
+        rows.push({ siteId: sid, site: sname, id, cluster: member ? d.id : '', type: d.type, label: member ? '' : d.label ?? '', sub: member ? '' : d.sub ?? '',
+          role: i.role ?? d.role, hostname: i.hostname ?? '', mgmt: i.mgmt ?? '', os: i.os ?? '', ai: i.ai ?? [],
+          interfaces: (i.interfaces ?? []).map(f => ifaceFacts(f, nets, D.masked)) });
+      }
+    }
+  }
+  return rows;
+}
+const COLS = {
+  off: [['Device', 'id'], ['Label', 'label'], ['Role', 'role'], ['Description', 'sub']],
+  masked: [['Device', 'id'], ['Role', 'role'], ['OS', 'os'], ['Interfaces', 'interfaces']],
+  on: [['Device', 'id'], ['Role', 'role'], ['Hostname', 'hostname'], ['Management', 'mgmt'], ['OS', 'os'], ['Interfaces', 'interfaces'], ['Suggested', 'ai']],
+};
+const cell = (r, k) => (k === 'interfaces' ? r.interfaces.map(ifaceText) : k === 'ai' ? [r.ai.join(', ')] : [String(r[k] ?? '')]);
+
+// the virtual layer in the print appendix: per cluster switches, uplinks, VMs with their adapters and path; the checks
+function virtualAppendix(X, D) {
+  const e = escHtml, sites = Object.fromEntries(D.sites.map(s => [s.id, s.name])), pgName = id => X.pgs[id]?.name ?? id ?? '?';
+  const vl = id => { const p = X.pgs[id]; return p ? (p.vlan != null ? `VLAN ${p.vlan}` : p.vlans ? `VLANs ${p.vlans.join(', ')}` : 'untagged') : ''; };
+  const VERDICT = { ok: 'consistent', warn: 'degraded / not documented', bad: 'broken' };
+  let h = `<h2 id="virtual">Virtual layer</h2><p class="a-note">${X.masked ? 'reduced: VM names replaced by their role, no addresses' : 'internal: contains VM names and addresses'}${X.source.length ? ' · from ' + e(X.source.map(s => [s.file ?? s.kind, s.date].filter(Boolean).join(', ')).join('; ')) : ''}</p>`;
+  for (const c of X.clusters) {
+    h += `<h3>${e((sites[c.site] ? sites[c.site] + ' · ' : '') + c.label)}</h3><table><thead><tr><th>Virtual switch</th><th>Kind</th><th>Port groups</th><th>Uplinks → switch port</th></tr></thead><tbody>`;
+    for (const s of c.switches) h += `<tr><td>${e(s.name)}</td><td>${e([s.kind, s.mtu ? `MTU ${s.mtu}` : null, s.bond ? [s.bond.name, s.bond.mode].filter(Boolean).join(' ') : null].filter(Boolean).join(' · '))}</td>`
+      + `<td>${s.pgs.map(p => e(pgName(p) === vl(p) ? vl(p) : `${pgName(p)} (${vl(p)})`)).join('<br>')}</td>`
+      + `<td>${s.hosts.map(x => e(`${x}: ${(c.nics[x] ?? []).filter(n => n.switch === s.id).map(n => `${n.name} → ${n.peer ? `${n.peer.device} ${n.peer.port ?? '?'}` : 'not recorded'}`).join(', ') || 'none'}`)).join('<br>')}</td></tr>`;
+    h += '</tbody></table>';
+    if (c.vms.length) {
+      h += '<table><thead><tr><th>VM</th><th>Role</th><th>Host (last seen)</th><th>Adapters</th><th>Layer-2 path</th></tr></thead><tbody>';
+      for (const id of c.vms) {
+        const v = X.vms[id];
+        h += `<tr><td>${e(v.name)}</td><td>${e(v.role ?? '')}</td><td>${e(v.host ?? '')}</td><td>${v.nics.map(n => e([n.name, pgName(n.pg), vl(n.pg), n.ip].filter(Boolean).join(' · '))).join('<br>')}</td>`
+          + `<td>${v.nics.map(n => e(`${n.name}: ${VERDICT[X.paths[`${id}/${n.name}`]?.verdict] ?? ''}`)).join('<br>')}</td></tr>`;
+      }
+      h += '</tbody></table>';
+    }
+  }
+  if (X.findings.length) h += `<h3>Checks</h3><table><thead><tr><th>Level</th><th>Finding</th></tr></thead><tbody>${X.findings.map(f => `<tr><td>${f.level === 'undocumented' ? 'not documented' : f.level}</td><td>${e(f.text)}</td></tr>`).join('')}</tbody></table>`;
+  return h;
+}
+
+function appendixHtml(D, rows) {
+  const cols = COLS[D.details];
+  let h = `<h2 id="devices">Devices</h2><p class="a-note">${escHtml(D.title)} · ${D.details === 'on' ? 'internal: contains hostnames and addresses' : D.details === 'masked' ? 'reduced details: no hostnames or addresses' : 'no device details'}</p>`;
+  for (const s of [...new Set(rows.map(r => r.site))]) {
+    h += `<h3>${escHtml(s)}</h3><table><thead><tr>${cols.map(([t]) => `<th>${t}</th>`).join('')}</tr></thead><tbody>`;
+    for (const r of rows.filter(x => x.site === s)) {
+      h += `<tr id="dev-${escHtml(r.id)}"${r.cluster ? ' class="member"' : ''}>${cols.map(([, k]) => `<td${k === 'id' && r.cluster ? ` title="member of ${escHtml(r.cluster)}"` : ''}>${cell(r, k).map(escHtml).join('<br>')}</td>`).join('')}</tr>`;
+    }
+    h += '</tbody></table>';
+  }
+  if (D.levels?.virtual) h += virtualAppendix(D.levels.virtual, D);
+  return h;
+}
+
+// CSV (RFC 4180, UTF-8 with BOM for spreadsheet programs, CRLF): one row per interface, devices without interfaces
+// one row; values that a spreadsheet would read as a formula get a leading apostrophe
+function appendixCsv(D, rows) {
+  const head = D.details === 'off' ? ['site', 'device', 'cluster', 'type', 'role', 'label', 'description']
+    : D.details === 'masked' ? ['site', 'device', 'cluster', 'role', 'os', 'interface', 'prefix', 'network', 'vlan', 'mode', 'speed']
+      : ['site', 'device', 'cluster', 'role', 'hostname', 'mgmt', 'os', 'interface', 'address', 'prefix', 'network', 'vlan', 'mode', 'speed', 'note', 'suggested'];
+  const q = v => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d/.test(s)) s = `'${s}`; return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const lines = [head.join(',')];
+  for (const r of rows) {
+    if (D.details === 'off') { lines.push([r.site, r.id, r.cluster, r.type, r.role, r.label, r.sub].map(q).join(',')); continue; }
+    for (const f of r.interfaces.length ? r.interfaces : [null]) {
+      const v = D.details === 'masked' ? [r.site, r.id, r.cluster, r.role, r.os, f?.name, f?.prefix, f?.network, f?.vlan, f?.mode, f?.speed]
+        : [r.site, r.id, r.cluster, r.role, r.hostname, r.mgmt, r.os, f?.name, f?.address, f?.prefix, f?.network, f?.vlan, f?.mode, f?.speed, f?.note, r.ai.join(' ')];
+      lines.push(v.map(q).join(','));
+    }
+  }
+  return '﻿' + lines.join('\r\n') + '\r\n';
+}
+
+function appendixMd(D, rows) {
+  const cols = COLS[D.details], c = s => s.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+  let md = `# ${c(D.title)} · Devices\n\n${D.details === 'on' ? 'Internal: contains hostnames and addresses.' : D.details === 'masked' ? 'Reduced details: no hostnames or addresses.' : 'No device details.'}\n`;
+  for (const s of [...new Set(rows.map(r => r.site))]) {
+    md += `\n## ${c(s)}\n\n| ${cols.map(([t]) => t).join(' | ')} |\n|${cols.map(() => '---').join('|')}|\n`;
+    for (const r of rows.filter(x => x.site === s)) md += `| ${cols.map(([, k]) => (k === 'id' && r.cluster ? '↳ ' : '') + c(cell(r, k).join('; '))).join(' | ')} |\n`;
+  }
+  return md;
+}
+
+// ---------- SVG: unique ids per view (several inline SVGs in one page share one id space) ----------
+const prefixIds = (svg, p) => svg
+  .replace(/(\s)id="([^"]+)"/g, `$1id="${p}$2"`)
+  .replace(/url\(#([^)]+)\)/g, `url(#${p}$1)`)
+  .replace(/(href)="#([^"]+)"/g, `$1="#${p}$2"`)
+  .replace(/^<svg([^>]*?) width="[\d.]+" height="[\d.]+"/, '<svg$1');   // size comes from the page (fit / zoom)
+
+// ---------- build ----------
+// interactiveBuild(modelFile, opts) -> { html, files: { csv?, md? }, result } without writing anything
+export function interactiveBuild(modelFile, { out, audience = 'intern', details, appendix = [], title } = {}) {
+  if (!['intern', 'extern'].includes(audience)) throw new Error('--audience must be intern or extern');
+  let mode = details ?? (audience === 'intern' ? 'on' : 'off');
+  if (!['on', 'off', 'masked'].includes(mode)) throw new Error('--details must be on, off or masked');
+  const extra = (Array.isArray(appendix) ? appendix : String(appendix).split(',')).map(s => String(s).trim().toLowerCase()).filter(Boolean);
+  for (const a of extra) if (!['csv', 'md'].includes(a)) throw new Error('--appendix must be csv, md or csv,md');
+  const notes = [];
+  if (audience === 'extern' && mode === 'on') { mode = 'off'; notes.push('audience extern: full details are never exported (--details masked gives a reduced set on explicit request)'); }
+
+  const file = path.resolve(modelFile), input = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const raw = input.model ?? input;
+  const { details: _drop, ...plain } = raw;   // the engine never sees the details
+  const doc = { model: plain };
+  const meta = editorMeta(doc), views = editorRender(doc, audience, true);
+  // generic components carry their own kind ("role"); a docked VM names its host ("on": the host, cluster or member)
+  const norm = Object.fromEntries(normalise(doc).devices.map(d => [d.id, d]));
+  const devices = meta.devices.map(d => {
+    const n = norm[d.id], gen = MODEL_TYPES[d.type]?.generic, on = n?.docked ? n.on ?? n.docked : null;
+    return { id: d.id, site: d.site ?? null, type: d.type, role: (gen ? n?.role : null) ?? MODEL_TYPES[d.type]?.role ?? d.type, label: d.label ?? null,
+      sub: d.sub ?? (on ? `on ${on}` : null), group: d.group ?? null, members: d.members, views: d.views, ...(on ? { on } : {}) };
+  });
+  const leaf = {};
+  for (const d of devices) { leaf[d.id] = d.id; for (const m of d.members) leaf[m] = d.id; }
+
+  // details: always read when the model names them (the leak check needs their values), passed on per level
+  const rd = readDetails(raw.details, file);
+  if (rd.missing) {
+    if (mode !== 'off') throw new Error(`details file ${path.basename(rd.file)} not found (next to the model)`);
+    notes.push(`details file ${path.basename(rd.file)} not found: leak check without its values`);
+  }
+  const det0 = rd.det;
+  const warnings = [];
+  let issues = [];
+  if (det0) { issues = detailsCheck(det0, { ids: new Set(Object.keys(leaf)), sites: new Set(meta.sites.map(s => s.id)) }); warnings.push(...issues); }
+  if (mode !== 'off' && !det0) { notes.push('the model names no details: built without details (format: docs/details.md)'); mode = 'off'; }
+
+  // virtual layer (details.virtual): checked at every level, in the page only at on / masked
+  let virt = null, virtual;
+  if (det0) {
+    const rv = readVirtual(det0, rd.file ?? file);
+    if (rv.missing) {
+      if (mode !== 'off') throw new Error(`virtual layer file ${path.basename(rv.file)} not found (next to the details)`);
+      notes.push(`virtual layer file ${path.basename(rv.file)} not found: leak check without its values`);
+    }
+    virt = rv.virt;
+    if (virt) virtual = virtualSummary(virtualModel(virt, det0, meta));
+  }
+
+  // links of the model, one entry per expanded link / relation; views refer to them by index
+  const links = [], key = l => `${l.kind}|${l.from}|${l.to}|${l.type}`, idx = new Map();
+  for (const [kind, list] of [['link', meta.links], ['relation', meta.relations]]) for (const l of list) {
+    const r = (kind === 'link' ? plain.links : plain.relations)?.[l.src] ?? {};
+    const e = { kind, from: l.from, to: l.to, type: l.type, ...(r.label ? { label: r.label } : {}) };
+    idx.set(key(e), links.length); links.push(e);
+  }
+  const order = ['2d', 'iso', ...meta.sites.map(s => `rack-${s.id}`)];
+  const outViews = [];
+  for (const name of order) {
+    const v = views[name];
+    if (!v) continue;
+    if (v.error) { warnings.push(`view ${name}: ${v.error}`); continue; }
+    // data-n (scene node index) -> link index or the device a label belongs to
+    const nodes = {};
+    (v.scene.nodes ?? []).forEach((n, i) => {
+      const r = MODEL_REFS.get(n);
+      if (r) { const k = idx.get(key(r)); if (k != null) nodes[i] = ['L', k]; }
+      else if (n.use === 'tag' && leaf[n.for]) nodes[i] = ['T', n.for];
+    });
+    const site = name.startsWith('rack-') ? meta.sites.find(s => `rack-${s.id}` === name) : null;
+    outViews.push({ id: name, label: name === '2d' ? '2D' : name === 'iso' ? 'Iso' : `Rack ${site?.name ?? name.slice(5)}`, width: v.width, height: v.height,
+      svg: prefixIds(v.svg, `v${outViews.length}-`), nodes });
+    warnings.push(...(v.warnings ?? []).map(x => `view ${name}: ${x}`));
+  }
+
+  const det = det0 && mode !== 'off' ? detailsReduce(det0, mode, new Set(Object.keys(leaf))) : null;
+  const withDetails = det ? Object.keys(det.devices).length : 0;
+  const pageTitle = title ?? raw.title ?? path.basename(file).replace(/(\.model)?\.json$/i, '');
+  const base = {
+    title: pageTitle, audience, details: det ? mode : 'off',
+    sites: meta.sites, devices, leaf, links, views: outViews,
+    linkTypes: Object.fromEntries(Object.entries(views['2d']?.scene?.links ?? {}).map(([k, t]) => [k, { legend: t.legend ?? k }])),
+  };
+  const data = det ? { ...base, networks: det.networks, info: det.devices, source: det.source, masked: !!det.masked, issues: mode === 'on' ? issues : [] } : base;
+  let levelJs = '';
+  if (det && virt) {
+    // hit areas of cluster members in the 2D overview (the cluster card is one element there)
+    const rects = {}, v2 = views['2d'];
+    if (v2 && !v2.error) {
+      const members = new Set(devices.filter(d => d.members.length > 1).flatMap(d => d.members));
+      const geo = build(v2.scene, { audience, ids: true, geometry: true }).geometry?.items ?? [];
+      const r = Object.fromEntries(geo.filter(g => g.kind === 'device' && members.has(g.id)).map(g => [g.id, [g.x, g.y, g.w, g.h + (g.capH ?? 0)].map(x => +x.toFixed(1))]));
+      if (Object.keys(r).length) rects['2d'] = r;
+    }
+    data.levels = { virtual: virtualPage(virt, det0, meta, { masked: mode === 'masked', pageNets: det.networks, rects }) };
+    levelJs = fs.readFileSync(path.join(ROOT, 'tools', 'interactive-virtual.js'), 'utf8').replace(/\r\n/g, '\n');
+    if (/<\/script|<!--/i.test(levelJs)) throw new Error('tools/interactive-virtual.js must not contain "</script" or "<!--"');
+  }
+
+  const template = fs.readFileSync(path.join(ROOT, 'tools', 'interactive.html'), 'utf8').replace(/\r\n/g, '\n');
+  for (const m of [MARK_DATA, MARK_APPENDIX, MARK_LEVELS]) if (!template.includes(m)) throw new Error(`tools/interactive.html: marker ${m} missing`);
+  const rows = appendixRows(data);
+  const html = template.replace(MARK_APPENDIX, () => appendixHtml(data, rows))
+    .replace(MARK_DATA, () => `<script type="application/json" id="ix-data">${jsonInHtml(data)}</script>`)
+    .replace(MARK_LEVELS, () => (levelJs ? `<script>\n${levelJs}</script>` : ''))
+    .replace('<html lang="en">', `<html lang="en" data-audience="${audience}" data-details="${data.details}">`);
+  const files = {};
+  if (extra.includes('csv')) files.csv = appendixCsv(data, rows);
+  if (extra.includes('md')) files.md = appendixMd(data, rows);
+
+  // leak check: what the level must not show, against the public part (template, model without details, drawings)
+  const secrets = [...detailsSecrets(det0, data.details), ...virtualSecrets(virt, data.details)];
+  const baseline = [template, levelJs, JSON.stringify(plain), jsonInHtml(base), appendixHtml(base, appendixRows(base))].join('\n');
+  const leaks = [...new Set([html, ...Object.values(files)].flatMap(t => detailsLeaks(secrets, t, baseline)))];
+
+  const stem = path.basename(file).replace(/(\.model)?\.json$/i, '');
+  const target = path.resolve(out ?? path.join(path.dirname(file), `${stem}.${audience}${data.details === 'masked' ? '-masked' : ''}.html`));
+  const side = Object.fromEntries(Object.keys(files).map(k => [k, target.replace(/\.html?$/i, '') + `.devices.${k}`]));
+  const result = { ok: !leaks.length, file: target, bytes: Buffer.byteLength(html), audience, details: data.details, views: outViews.map(v => v.id),
+    devices: Object.keys(leaf).length, withDetails, appendix: Object.values(side), leakCheck: { checked: secrets.length, leaks: leaks.length },
+    warnings, ...(virtual ? { virtual: { ...virtual, inPage: !!data.levels } } : {}), ...(notes.length ? { notes } : {}) };
+  if (leaks.length) Object.assign(result, { error: `leak check failed: ${leaks.length} value(s) of the details or the virtual layer that the level "${data.details}" must not show (nothing written)`, leaks });
+  return { html, files, side, result };
+}
+
+// builds and writes the page (and the appendix files); on a leak nothing is written and ok is false
+export function interactiveFile(modelFile, opts = {}) {
+  const { html, files, side, result } = interactiveBuild(modelFile, opts);
+  if (!result.ok) return result;
+  fs.mkdirSync(path.dirname(result.file), { recursive: true });
+  fs.writeFileSync(result.file, html);
+  for (const [k, f] of Object.entries(side)) fs.writeFileSync(f, files[k]);
+  return result;
+}
+
+// ---------- CLI ----------
+const USAGE = 'usage: interactive <model.json> [--out <file>.html] [--audience intern|extern] [--details on|off|masked] [--appendix csv|md|csv,md] [--title "…"]';
+// interactiveCli(args) -> exit code; also the "interactive" command of the skill bundle (tools/interactive-cmd.mjs)
+export function interactiveCli(args) {
+  const valued = ['--out', '--audience', '--details', '--appendix', '--title'];
+  const opt = k => { const i = args.indexOf(k); return i < 0 ? undefined : args[i + 1]; };
+  const model = args.find((a, i) => !a.startsWith('--') && !valued.includes(args[i - 1]));
+  try {
+    if (!model) throw new Error(USAGE);
+    const bad = args.filter(a => a.startsWith('--') && !valued.includes(a));
+    if (bad.length) throw new Error(`unknown option ${bad.join(', ')}; ${USAGE}`);
+    const r = interactiveFile(model, { out: opt('--out'), audience: opt('--audience')?.toLowerCase(), details: opt('--details')?.toLowerCase(), appendix: opt('--appendix') ?? [], title: opt('--title') });
+    console.log(JSON.stringify(r));
+    return r.ok ? 0 : 1;
+  } catch (e) {
+    console.log(JSON.stringify({ ok: false, error: e.message }));
+    return 1;
+  }
+}
+
+if (process.argv?.[1] && path.resolve(process.argv[1]).toLowerCase() === path.join(ROOT, 'tools', 'interactive.mjs').toLowerCase()) process.exitCode = interactiveCli(process.argv.slice(2));

@@ -1,0 +1,379 @@
+{
+ "design": "klassisch",
+ "links": {
+  "wan": {
+   "color": "#F29A3A",
+   "legend": "WAN / internet"
+  },
+  "lan": {
+   "color": "$accent",
+   "legend": "LAN"
+  },
+  "san": {
+   "color": "#3CC98A",
+   "legend": "SAN / storage"
+  },
+  "backup": {
+   "color": "#8E6CF0",
+   "dash": [
+    10,
+    6
+   ],
+   "legend": "Backup"
+  },
+  "tape": {
+   "color": "#F06BA8",
+   "dash": [
+    4,
+    4
+   ],
+   "legend": "Tape-out"
+  }
+ },
+ "legend": {
+  "font": 24,
+  "position": "bottom-left",
+  "title": "LEGEND"
+ },
+ "nodes": [
+  {
+   "use": "zone",
+   "poly": [
+    [
+     -3,
+     2.1
+    ],
+    [
+     36,
+     2.1
+    ],
+    [
+     36,
+     46.7
+    ],
+    [
+     -3,
+     46.7
+    ]
+   ],
+   "fill": null,
+   "stroke": "$edge",
+   "width": 3,
+   "dash": [
+    16,
+    10
+   ],
+   "label": [
+    {
+     "text": "Head office",
+     "edge": 2,
+     "at": 0.5,
+     "offset": -1.3,
+     "size": 1.2,
+     "color": "$text",
+     "opacity": 0.9,
+     "italic": true
+    },
+    {
+     "text": "Server room",
+     "edge": 2,
+     "at": 0.5,
+     "offset": -2.5,
+     "size": 0.55,
+     "color": "$textMuted"
+    }
+   ]
+  },
+  {
+   "use": "line",
+   "type": "wan",
+   "path": [
+    [
+     16.5,
+     0
+    ],
+    [
+     16.5,
+     -10
+    ],
+    [
+     16.5,
+     -10
+    ]
+   ],
+   "width": 3
+  },
+  {
+   "use": "line",
+   "type": "lan",
+   "path": [
+    [
+     21,
+     13.7
+    ],
+    [
+     22.2,
+     13.7
+    ],
+    [
+     22.2,
+     2.1
+    ],
+    [
+     19.3,
+     2.1
+    ]
+   ],
+   "width": 3
+  },
+  {
+   "use": "line",
+   "type": "lan",
+   "path": [
+    [
+     16.5,
+     17.2
+    ],
+    [
+     16.5,
+     18.4
+    ],
+    [
+     22.2,
+     18.4
+    ],
+    [
+     22.2,
+     26.7
+    ],
+    [
+     21,
+     26.7
+    ]
+   ],
+   "width": 3,
+   "bond": 3
+  },
+  {
+   "use": "line",
+   "type": "san",
+   "path": [
+    [
+     16.5,
+     30.2
+    ],
+    [
+     16.5,
+     31.4
+    ],
+    [
+     34.2,
+     31.4
+    ],
+    [
+     34.2,
+     39.95
+    ],
+    [
+     33,
+     39.95
+    ]
+   ],
+   "width": 3
+  },
+  {
+   "use": "line",
+   "type": "backup",
+   "path": [
+    [
+     21,
+     26.7
+    ],
+    [
+     22.2,
+     26.7
+    ],
+    [
+     22.2,
+     39.95
+    ],
+    [
+     21,
+     39.95
+    ]
+   ],
+   "width": 3
+  },
+  {
+   "use": "line",
+   "type": "tape",
+   "path": [
+    [
+     16.5,
+     43.45
+    ],
+    [
+     16.5,
+     44.65
+    ],
+    [
+     4.5,
+     44.65
+    ],
+    [
+     4.5,
+     43.7
+    ]
+   ],
+   "width": 3
+  },
+  {
+   "use": "firewall",
+   "id": "fw",
+   "at": [
+    13.7,
+    0,
+    0
+   ]
+  },
+  {
+   "use": "switch-1u",
+   "id": "sw",
+   "at": [
+    12,
+    10.2,
+    0
+   ]
+  },
+  {
+   "use": "server-2u",
+   "id": "hv1",
+   "at": [
+    12,
+    23.2,
+    0
+   ]
+  },
+  {
+   "use": "server-2u",
+   "id": "hv2",
+   "at": [
+    12,
+    23.2,
+    1.6
+   ]
+  },
+  {
+   "use": "server-2u",
+   "id": "hv3",
+   "at": [
+    12,
+    23.2,
+    3.2
+   ]
+  },
+  {
+   "use": "vm-layer",
+   "on": [
+    "hv1",
+    "hv2",
+    "hv3"
+   ],
+   "vms": [
+    {
+     "label": "DC-01"
+    },
+    {
+     "label": "FILE-01"
+    },
+    {
+     "label": "SQL-01"
+    },
+    {
+     "label": "ERP-01"
+    }
+   ],
+   "title": "VMs · 4"
+  },
+  {
+   "use": "tape-library",
+   "id": "tape",
+   "at": [
+    0,
+    36.2,
+    0
+   ]
+  },
+  {
+   "use": "backup-server",
+   "id": "bak",
+   "at": [
+    12,
+    36.45,
+    0
+   ]
+  },
+  {
+   "use": "storage-2u",
+   "id": "sto",
+   "at": [
+    24,
+    36.45,
+    0
+   ]
+  },
+  {
+   "use": "cloud",
+   "id": "inet",
+   "at": [
+    16.5,
+    -10
+   ],
+   "title": "INTERNET",
+   "size": 3.2
+  },
+  {
+   "use": "tag",
+   "for": "fw",
+   "title": "fw-01",
+   "sub": "Gateway · VPN",
+   "size": 0.58
+  },
+  {
+   "use": "tag",
+   "for": "sw",
+   "title": "core-sw",
+   "sub": "48 × 10G",
+   "size": 0.58
+  },
+  {
+   "use": "tag",
+   "for": "hv3",
+   "title": "hv-01 … hv-03",
+   "sub": "Hypervisor cluster",
+   "size": 0.58,
+   "lift": 3.6
+  },
+  {
+   "use": "tag",
+   "for": "tape",
+   "title": "tape-01",
+   "sub": "LTO library",
+   "size": 0.58
+  },
+  {
+   "use": "tag",
+   "for": "bak",
+   "title": "bak-01",
+   "sub": "Backup to disk",
+   "size": 0.58
+  },
+  {
+   "use": "tag",
+   "for": "sto",
+   "title": "san-01",
+   "sub": "All-flash array",
+   "size": 0.58
+  }
+ ]
+}

@@ -1,0 +1,276 @@
+{
+ "design": "klassisch",
+ "view": "2d",
+ "unit": 20,
+ "links": {
+  "wan": {
+   "color": "#F29A3A",
+   "legend": "WAN / internet"
+  },
+  "lan": {
+   "color": "$accent",
+   "legend": "LAN"
+  },
+  "san": {
+   "color": "#3CC98A",
+   "legend": "SAN / storage"
+  },
+  "backup": {
+   "color": "#8E6CF0",
+   "dash": [
+    10,
+    6
+   ],
+   "legend": "Backup"
+  },
+  "tape": {
+   "color": "#F06BA8",
+   "dash": [
+    4,
+    4
+   ],
+   "legend": "Tape-out"
+  }
+ },
+ "legend": {
+  "at": [
+   1.5,
+   4.5
+  ],
+  "title": "LEGEND"
+ },
+ "nodes": [
+  {
+   "kind": "text",
+   "at": [
+    1,
+    1.2
+   ],
+   "text": "Head office · virtualisation and backup",
+   "size": 20
+  },
+  {
+   "kind": "zone",
+   "at": [
+    1,
+    16.51
+   ],
+   "size": [
+    38.5,
+    38.67
+   ],
+   "title": "Head office · Server room"
+  },
+  {
+   "kind": "group",
+   "id": "fw",
+   "at": [
+    14.75,
+    14.5
+   ],
+   "size": [
+    11
+   ],
+   "title": "Firewall",
+   "sub": "Gateway · VPN",
+   "color": "#F04A4A",
+   "devices": [
+    {
+     "id": "fw-front",
+     "look": "firewall-1u",
+     "label": "fw-01"
+    }
+   ]
+  },
+  {
+   "kind": "device",
+   "id": "sw",
+   "look": "switch-1u",
+   "label": "core-sw",
+   "sub": "48 × 10G",
+   "at": [
+    14.75,
+    24.74
+   ],
+   "w": 11
+  },
+  {
+   "kind": "group",
+   "id": "hv",
+   "at": [
+    3.55,
+    31.21
+   ],
+   "size": [
+    33.4
+   ],
+   "title": "Hypervisor cluster",
+   "sub": "3 × Hypervisor host",
+   "color": "#3CC98A",
+   "vms": [
+    {
+     "label": "DC-01"
+    },
+    {
+     "label": "FILE-01"
+    },
+    {
+     "label": "SQL-01"
+    },
+    {
+     "label": "ERP-01"
+    }
+   ],
+   "vmTitle": "Virtual machines · 4",
+   "layout": "row",
+   "gap": 1,
+   "devices": [
+    {
+     "id": "hv1",
+     "look": "server-2u",
+     "label": "hv-01",
+     "sub": "Hypervisor"
+    },
+    {
+     "id": "hv2",
+     "look": "server-2u",
+     "label": "hv-02",
+     "sub": "Hypervisor"
+    },
+    {
+     "id": "hv3",
+     "look": "server-2u",
+     "label": "hv-03",
+     "sub": "Hypervisor"
+    }
+   ]
+  },
+  {
+   "kind": "group",
+   "id": "tape",
+   "at": [
+    3,
+    45.46
+   ],
+   "size": [
+    10.5
+   ],
+   "title": "Tape library",
+   "sub": "LTO library",
+   "color": "#F06BA8",
+   "devices": [
+    {
+     "id": "tape-front",
+     "look": "tape-library",
+     "label": "tape-01"
+    }
+   ]
+  },
+  {
+   "kind": "group",
+   "id": "bak",
+   "at": [
+    15.5,
+    45.46
+   ],
+   "size": [
+    10
+   ],
+   "title": "Backup server",
+   "sub": "Backup to disk",
+   "color": "#8E6CF0",
+   "devices": [
+    {
+     "id": "bak-front",
+     "look": "backup-server",
+     "label": "bak-01"
+    }
+   ]
+  },
+  {
+   "kind": "group",
+   "id": "sto",
+   "at": [
+    27.5,
+    45.46
+   ],
+   "size": [
+    10
+   ],
+   "title": "Storage",
+   "sub": "All-flash array",
+   "color": "#3CC98A",
+   "devices": [
+    {
+     "id": "sto-front",
+     "look": "storage-2u",
+     "label": "san-01"
+    }
+   ]
+  },
+  {
+   "kind": "cloud",
+   "id": "inet",
+   "at": [
+    30.75,
+    6
+   ],
+   "size": 8,
+   "title": "INTERNET"
+  },
+  {
+   "type": "wan",
+   "arrow": "none",
+   "from": "fw:top",
+   "to": "inet:left",
+   "via": [
+    [
+     20.25,
+     5.4
+    ]
+   ]
+  },
+  {
+   "type": "lan",
+   "arrow": "none",
+   "from": "sw",
+   "to": "fw"
+  },
+  {
+   "type": "lan",
+   "arrow": "none",
+   "from": "sw:bottom",
+   "to": "hv1:top"
+  },
+  {
+   "type": "lan",
+   "arrow": "none",
+   "from": "sw:bottom",
+   "to": "hv2:top"
+  },
+  {
+   "type": "lan",
+   "arrow": "none",
+   "from": "sw:bottom",
+   "to": "hv3:top"
+  },
+  {
+   "type": "san",
+   "arrow": "none",
+   "from": "hv",
+   "to": "sto"
+  },
+  {
+   "type": "backup",
+   "arrow": "none",
+   "from": "hv",
+   "to": "bak"
+  },
+  {
+   "type": "tape",
+   "arrow": "none",
+   "from": "bak",
+   "to": "tape"
+  }
+ ]
+}

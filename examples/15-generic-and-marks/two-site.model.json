@@ -1,0 +1,57 @@
+{
+ "model": {
+  "title": "Two sites with generic components and annotations",
+  "sites": [
+   { "id": "a", "name": "Site A", "sub": "Primary data centre" },
+   { "id": "b", "name": "Site B", "sub": "Secondary data centre" }
+  ],
+  "devices": [
+   { "id": "inet", "type": "internet", "label": "INTERNET" },
+
+   { "site": "*", "id": "fw-{site}", "type": "firewall", "sub": "Perimeter firewall" },
+   { "site": "a", "id": "lb-a", "type": "generic", "label": "LB-01", "role": "Load balancer", "shape": "pill", "icon": "service", "color": "#8E6CF0", "tier": "network", "u": 1 },
+   { "site": "*", "id": "sw-{site}", "type": "switch", "sub": "Core switch" },
+   { "site": "a", "id": "hv-a", "type": "hypervisor", "count": 3, "group": "Hypervisor cluster A", "sub": "Hypervisor" },
+   { "site": "b", "id": "hv-b", "type": "hypervisor", "group": "Hypervisor host B", "sub": "Hypervisor" },
+   { "site": "a", "id": "db-a", "type": "generic", "label": "DB-01", "role": "Database", "shape": "cylinder", "icon": "database", "color": "#F29A3A", "tier": "storage" },
+   { "site": "*", "id": "sto-{site}", "type": "storage", "sub": "All-flash array" },
+   { "site": "b", "id": "pc-b", "type": "generic", "label": "Admin PC", "role": "Workstation", "shape": "tower", "icon": "user", "tier": "storage" },
+
+   { "id": "vm-dc01", "type": "vm", "label": "DC-01", "on": "hv-a1" },
+   { "id": "vm-app01", "type": "vm", "label": "APP-01", "on": "hv-a1" },
+   { "id": "vm-sql01", "type": "vm", "label": "SQL-01", "on": "hv-a2" },
+   { "id": "vm-web01", "type": "vm", "label": "WEB-01", "on": "hv-b" },
+   { "id": "vm-web02", "type": "vm", "label": "WEB-02", "on": "hv-b" },
+   { "id": "vm-dr01", "type": "vm", "label": "DR-01", "on": "hv-b" },
+
+   { "site": "*", "id": "patch-{site}", "type": "patch", "sub": "Fibre to WAN / other site" },
+   { "site": "*", "id": "ups-{site}", "type": "ups", "u": 2 }
+  ],
+  "links": [
+   { "from": "fw-{site}", "to": "inet", "type": "wan" },
+   { "from": "fw-a", "to": "fw-b", "type": "vpn", "label": "Site-to-site VPN" },
+   { "from": "lb-a", "to": "fw-a", "type": "lan" },
+   { "from": "sw-{site}", "to": "fw-{site}", "type": "lan" },
+   { "from": "sw-a", "to": "hv-a", "type": "lan" },
+   { "from": "sw-b", "to": "hv-b", "type": "lan" },
+   { "from": "hv-a", "to": "sto-a", "type": "san" },
+   { "from": "hv-b", "to": "sto-b", "type": "san" },
+   { "from": "vm-sql01", "to": "db-a", "type": "lan" }
+  ],
+  "relations": [
+   { "from": "sto-a", "to": "sto-b", "type": "replication", "both": true, "label": "Replication" }
+  ],
+  "annotations": {
+   "shared": [
+    { "id": "m1", "type": "marker", "on": "link:fw-a>fw-b", "legend": "Encrypted site-to-site tunnel" },
+    { "id": "m2", "type": "marker", "on": "rel:sto-a>sto-b", "legend": "Asynchronous replication, 15 min" },
+    { "id": "m3", "type": "marker", "on": "db-a", "legend": "Nightly dump to site B", "views": { "racks": false } },
+    { "id": "m4", "type": "marker", "on": "hv-a", "legend": "Patch window Sunday 02:00", "views": { "racks": true } },
+    { "id": "t1", "type": "tag", "on": "sto-a", "text": "PROD", "color": "#3CC98A", "views": { "racks": true } },
+    { "id": "p1", "type": "plate", "on": "site:a", "text": "Frankfurt DC1", "sub": "Primary" },
+    { "id": "i1", "type": "icon", "on": "fw-b", "icon": "lock", "legend": "Hardened, MFA for admins" },
+    { "id": "c1", "type": "callout", "on": "pc-b", "text": "Jump host only", "views": { "2d": false } }
+   ]
+  }
+ }
+}

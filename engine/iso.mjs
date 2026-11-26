@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { STATUS, deviceSvg } from './fronts.mjs';
 import { arcSvg } from './arc.mjs';
+import { isoShape } from './generic.mjs';
+import { markSvg, boxAnchor, iconSvg, markOffset, markAnchor, occupy } from './marks.mjs';
 
 const C = Math.cos(Math.PI / 6);
 const S = 0.5;
@@ -749,6 +751,7 @@ export class Iso {
       const [x, y, z] = box ? [box.at[0] + 0.25, box.at[1] + box.size[1], (box.at[2] ?? 0) + box.size[2]] : at;
       const O = this.P(x, y, z);
       this.grow([O[0] + W * C, O[1] - H - W * S], 4);
+      occupy(this, { x: O[0], y: O[1] - H - W * S, w: W * C, h: H + W * S });   // marks keep clear of it (engine/marks.mjs)
       const g = `<rect x="0" y="${f2(-H)}" width="${f2(W)}" height="${f2(H)}" rx="${f2(fs * 0.3)}" fill="${this.col(fill)}" stroke="${dot ? this.col(dot) : col}" stroke-width="1.4"/>` + lines(0, -H / 2);
       const k = depth ?? (box ? box.at[0] + box.size[0] / 2 + box.at[1] + box.size[1] / 2 + (box.at[2] ?? 0) + 0.02 : x + y + z);
       this.add('object', k, `<g transform="${this.matrix(O, 'x', '-z')}">${g}</g>`);
@@ -758,6 +761,7 @@ export class Iso {
     const [x, y, z] = box ? [box.at[0] + box.size[0] / 2, box.at[1] + box.size[1] / 2, (box.at[2] ?? 0) + box.size[2]] : at;
     const A = this.P(x, y, z), top = [A[0], A[1] - lift * u], X0 = top[0] - W / 2, Y0 = top[1] - H;
     this.grow([X0, Y0], 4); this.grow([X0 + W, top[1]], 4);
+    occupy(this, { x: X0, y: Y0, w: W, h: H });   // marks keep clear of it (engine/marks.mjs)
     let out = `<line x1="${f2(A[0])}" y1="${f2(A[1])}" x2="${f2(top[0])}" y2="${f2(top[1])}" stroke="${col}" stroke-width="1.4" opacity="0.8"/>`;
     out += `<circle cx="${f2(A[0])}" cy="${f2(A[1])}" r="3" fill="${col}"/>`;
     if (glow) out += `<rect x="${f2(X0)}" y="${f2(Y0)}" width="${f2(W)}" height="${f2(H)}" rx="${f2(H / 2)}" fill="${col}" opacity="${glow}" filter="url(#${this.blur(4)})"/>`;
@@ -874,6 +878,20 @@ export class Iso {
       // depth like a box: the lane's centre, so it is drawn after the host under it and before boxes in front
       this.add('object', depth ?? (x0 + x1) / 2 + (y0 + y1) / 2 + z + thick / 2, `<g>${out}</g>`);
     });
+  }
+
+  // generic component (engine/generic.mjs): box | slab | tower | cylinder | pill | chip in the component colour
+  shape({ at = [0, 0, 0], size, shape = 'box', color, icon, edges = true, facing, depth }) { isoShape(this, { at, size, shape, color, icon, edges, facing, depth }); }
+
+  // annotation (engine/marks.mjs) anchored to a box ("for" -> box + "anchor") or a point ("at", also set from "link" /
+  // "around" by the scene); offset = [dx, dy] in units on screen, without it the default place (nudged when covered)
+  mark({ at = [0, 0, 0], box, where, anchor, offset, style = 'marker', size, depth, ...o }) {
+    const kind = box ? 'box' : where === 'around' ? 'around' : 'point';
+    const p = box ? boxAnchor(box, anchor ?? markAnchor('iso', style, 'box')) : at;
+    const off = offset ?? markOffset('iso', style, kind);
+    const A = this.P(p[0], p[1], p[2] ?? 0), L = [A[0] + off[0] * this.u, A[1] + off[1] * this.u];
+    const F = (size ?? (style === 'marker' || style === 'icon' ? 0.5 : 0.42)) * this.u;
+    this.add('overlay', depth ?? 1e4 + p[0] + p[1] + (p[2] ?? 0), `<g>${markSvg(this, { style, ...o }, A, L, F, { auto: !offset }).svg}</g>`);
   }
 
   // outline of whatever the filtered group paints: dilate its alpha, keep only the ring, colour it
@@ -1072,6 +1090,9 @@ export class Iso {
         const cs = e.colors ?? ['$navyDark', '$cyanBright'];
         out += `<circle cx="${f2(mid)}" cy="${f2(cy)}" r="${f2(font * 0.62)}" fill="${this.paint({ from: cs[0], to: cs[1], dir: 'diag' })}" stroke="#ffffff" stroke-width="1.6"/>` +
           this.textEl({ value: e.n, size: 0.75 * k, color: '#ffffff', weight: 700 }, mid, cy);
+      } else if (e.swatch === 'icon') {   // an icon annotation (engine/marks.mjs)
+        const c = this.col(e.color ?? '$accent');
+        out += `<circle cx="${f2(mid)}" cy="${f2(cy)}" r="${f2(font * 0.62)}" fill="${this.col(e.fill ?? '$surface')}" stroke="${c}" stroke-width="1.4"/>` + iconSvg(e.icon, mid, cy, font * 0.8, c, 1.4);
       } else if (e.swatch === 'dot') {
         out += `<circle cx="${f2(mid)}" cy="${f2(cy)}" r="${f2(font * 0.3)}" fill="${this.col(e.color ?? dotC[e.status] ?? '#ffffff')}"/>`;
       } else if (e.swatch === 'line') {
@@ -1097,4 +1118,4 @@ export class Iso {
   }
 }
 
-export const KINDS = ['box', 'beam', 'zone', 'glow', 'badge', 'line', 'chevrons', 'text', 'tunnel', 'tag', 'cloud', 'bundle', 'span', 'arc', 'vms'];
+export const KINDS = ['box', 'beam', 'zone', 'glow', 'badge', 'line', 'chevrons', 'text', 'tunnel', 'tag', 'cloud', 'bundle', 'span', 'arc', 'vms', 'shape', 'mark'];

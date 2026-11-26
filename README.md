@@ -1,70 +1,150 @@
 # infra-diagrams
 
-infra-diagrams draws IT architecture diagrams (isometric, 2D block diagrams and rack elevations) from a small JSON
-scene, deterministically (same scene, byte-identical SVG) and with nothing but Node.js. It ships as an Agent Skill
-for Claude (Claude Code, claude.ai), GitHub Copilot and Microsoft 365 Copilot Cowork: you describe the environment
-in plain language, the skill writes the scene, the engine renders SVG/PNG.
+infra-diagrams draws IT architecture diagrams (2D block diagrams, isometric 3D pictures and rack elevations) from a
+small JSON scene, deterministically (same scene, byte-identical SVG) and with nothing but Node.js. It ships as an
+Agent Skill for Claude (Claude Code, claude.ai), GitHub Copilot and Microsoft 365 Copilot Cowork: you describe the
+environment in plain language, the assistant writes the scene, the engine draws it, and you fine-tune the result in
+a browser editor.
 
 <table>
 <tr>
-<td colspan="2"><a href="examples/01-proxmox-dr-site/"><img src="examples/01-proxmox-dr-site/render.png" alt="Proxmox cluster with DR site, isometric"></a><br><sub><b>Iso:</b> Proxmox cluster with backup chain and DR site</sub></td>
-</tr>
-<tr>
-<td width="50%"><a href="examples/03-block-diagram-2d/"><img src="examples/03-block-diagram-2d/render.png" alt="2D block diagram"></a><br><sub><b>2D:</b> block diagram with link types and legend</sub></td>
-<td width="50%"><a href="examples/10-metro-storage-cluster/"><img src="examples/10-metro-storage-cluster/render-iso.png" alt="Metro storage cluster, isometric"></a><br><sub><b>Iso:</b> metro storage cluster across two data centres</sub></td>
-</tr>
-<tr>
-<td width="50%"><a href="examples/04-rack-view/"><img src="examples/04-rack-view/render.png" alt="Rack view"></a><br><sub><b>Rack:</b> layout of two racks</sub></td>
-<td width="50%"><a href="examples/02-floors/"><img src="examples/02-floors/render.png" alt="Floors with a riser"></a><br><sub><b>Iso + levels:</b> three floors with a riser</sub></td>
-</tr>
-<tr>
-<td width="50%"><a href="examples/06-design-classic/"><img src="examples/06-design-classic/render.png" alt="Classic design"></a><br><sub><b>Classic design:</b> the same building blocks, a plainer style</sub></td>
-<td width="50%"><a href="examples/07-company-palette/"><img src="examples/07-company-palette/render.png" alt="Company palette"></a><br><sub><b>Company palette:</b> three colour roles instead of cyan</sub></td>
-</tr>
-<tr>
-<td width="50%"><a href="examples/05-logos-internal-external/"><img src="examples/05-logos-internal-external/render.png" alt="Branch office with the demo brand's logo (internal)"></a><br><sub><b>Internal:</b> logo and device front of the fictitious brand "Example Networks"</sub></td>
-<td width="50%"><a href="examples/05-logos-internal-external/"><img src="examples/05-logos-internal-external/render-extern.png" alt="Branch office without logo (external)"></a><br><sub><b>External:</b> the same scene, name as text, neutral front</sub></td>
+<td><a href="examples/01-proxmox-dr-site/"><img src="examples/01-proxmox-dr-site/render.png" alt="Proxmox cluster with backup chain and DR site, isometric"></a><br><sub><b>3D:</b> a Proxmox cluster with backup chain, tape, cloud copy and a DR site behind a site-to-site VPN</sub></td>
 </tr>
 </table>
 
-## What is it?
+## How it works
 
-A deterministic SVG library for IT architecture diagrams: a scene as JSON in, an SVG (and PNG) out. Three views
-from the same building blocks: **isometric**, **2D block diagram** and **rack view**. Made for proposals, concepts
-and documentation, and as an Agent Skill: you describe the environment in sentences, the skill writes the scene,
-the engine draws it.
+1. **Describe** the environment in plain language (English or German): sites, devices, connections, what matters.
+2. **The assistant builds it** (Claude, GitHub Copilot, Microsoft 365 Copilot Cowork with this Agent Skill): it writes
+   an environment model or a scene and renders 2D, 3D and rack pictures in the design you ask for.
+3. **Fine-tune in the editor:** one offline HTML page (no server, no install): move devices and sites, edit labels,
+   connect, add VMs, markers and notes; 3D and racks follow the drawing live.
+4. **Export or hand it back:** SVG/PNG straight from the page, or give the saved page back to the assistant, which
+   renders the final pictures, a Visio file or an interactive documentation page from it.
+
+<table>
+<tr>
+<td width="50%"><a href="examples/16-one-scene-two-designs/"><img src="examples/16-one-scene-two-designs/screenshot-whiteboard-2d.png" alt="Whiteboard editor, 2D drawing with a device selected"></a><br><sub><b>Editor, 2D:</b> the drawing with a device selected in the Inspect panel</sub></td>
+<td width="50%"><a href="examples/16-one-scene-two-designs/"><img src="examples/16-one-scene-two-designs/screenshot-whiteboard-3d.png" alt="Whiteboard editor, 3D view generated from the drawing"></a><br><sub><b>Editor, 3D:</b> generated live from the drawing, with the Annotate bar</sub></td>
+</tr>
+</table>
+
+## Choose your design
+
+Two designs, one switch: the default **hypermodern** design (dark background, gradients, glows only where you ask)
+and the **classic** design (white background, flat surfaces, thin outlines, the way you know it from Visio). Say
+"use the classic style" or put `"design": "klassisch"` in a scene; nodes and coordinates stay the same. Your company
+colours go on top of either ([docs/designs.md](docs/designs.md)).
+
+<table>
+<tr>
+<td width="50%"><a href="examples/15-generic-and-marks/"><img src="examples/15-generic-and-marks/render-iso.png" alt="Two sites with generic components, VMs and markers, default design"></a><br><sub><b>hypermodern</b> (default)</sub></td>
+<td width="50%"><a href="examples/15-generic-and-marks/"><img src="examples/15-generic-and-marks/render-iso-classic.png" alt="The same scene in the classic design"></a><br><sub><b>classic</b> (<code>"design": "klassisch"</code>)</sub></td>
+</tr>
+</table>
+
+## One scene, three views
+
+The same head office from one environment model as a 2D block diagram, in 3D and as rack elevations, in both designs
+([example 16](examples/16-one-scene-two-designs/)).
+
+<table>
+<tr><th></th><th>hypermodern</th><th>classic</th></tr>
+<tr>
+<td><b>2D</b></td>
+<td width="48%"><a href="examples/16-one-scene-two-designs/"><img src="examples/16-one-scene-two-designs/render-2d.png" alt="Head office, 2D block diagram, default design"></a></td>
+<td width="48%"><a href="examples/16-one-scene-two-designs/"><img src="examples/16-one-scene-two-designs/render-2d-classic.png" alt="Head office, 2D block diagram, classic design"></a></td>
+</tr>
+<tr>
+<td><b>3D</b></td>
+<td><a href="examples/16-one-scene-two-designs/"><img src="examples/16-one-scene-two-designs/render-iso.png" alt="Head office, isometric, default design"></a></td>
+<td><a href="examples/16-one-scene-two-designs/"><img src="examples/16-one-scene-two-designs/render-iso-classic.png" alt="Head office, isometric, classic design"></a></td>
+</tr>
+<tr>
+<td><b>Rack</b></td>
+<td><a href="examples/16-one-scene-two-designs/"><img src="examples/16-one-scene-two-designs/render-racks.png" alt="Head office, two racks, default design"></a></td>
+<td><a href="examples/16-one-scene-two-designs/"><img src="examples/16-one-scene-two-designs/render-racks-classic.png" alt="Head office, two racks, classic design"></a></td>
+</tr>
+</table>
+
+## 3D: composed on the model, or on its own
+
+The generated 3D picture is a safe, regular layout. A **3D layout layer** on the model makes it a composed picture
+without describing anything twice: sizes, emphasis, platforms, numbered data flows, captions, all keyed by the model's
+ids, so 2D and racks stay in step. The assistant writes the layer in two passes from a layout report; you can refine
+it in the editor's 3D view. When you only want one presentation picture, ask for "3D only": the assistant then writes
+the iso scene directly, with the whole vocabulary ([docs/iso-layer.md](docs/iso-layer.md)).
+
+<table>
+<tr>
+<td width="50%"><a href="examples/13-environment-model/"><img src="examples/13-environment-model/render-iso.png" alt="Two sites generated from the model"></a><br><sub><b>Generated</b> from the model (example 13)</sub></td>
+<td width="50%"><a href="examples/19-3d-layer/"><img src="examples/19-3d-layer/render-iso.png" alt="The same model with a 3D layout layer"></a><br><sub><b>The same model + a 3D layer:</b> hero cluster, slim switches, backup chain as numbered beams on a platform (example 19)</sub></td>
+</tr>
+<tr>
+<td colspan="2"><a href="examples/18-3d-only/"><img src="examples/18-3d-only/render.png" alt="A 3D-only presentation picture of a hybrid setup"></a><br><sub><b>3D only:</b> a presentation picture written directly as an iso scene: hero cluster, cloud services, numbered flows, air gap (example 18)</sub></td>
+</tr>
+</table>
+
+## More examples
+
+From a single branch office to four sites, from floors to a single rack. Every picture links to its folder with the
+prompt and the scene; the full list with thumbnails is in [examples/](examples/).
+
+<table>
+<tr>
+<td colspan="2"><a href="examples/10-metro-storage-cluster/"><img src="examples/10-metro-storage-cluster/render-iso.png" alt="Metro storage cluster across two data centres and a quorum site"></a><br><sub><b>Metro storage cluster:</b> two data centres and a quorum site, numbered data flows (also as 2D and racks)</sub></td>
+</tr>
+<tr>
+<td width="50%"><a href="examples/17-many-sites/"><img src="examples/17-many-sites/render-iso.png" alt="Four sites in rows of two"></a><br><sub><b>Many sites:</b> four sites in rows of two going into the depth</sub></td>
+<td width="50%"><a href="examples/05-logos-internal-external/"><img src="examples/05-logos-internal-external/render-extern.png" alt="Small branch office"></a><br><sub><b>Small branch office:</b> firewall, two servers, three clients (with and without logos)</sub></td>
+</tr>
+<tr>
+<td width="50%"><a href="examples/02-floors/"><img src="examples/02-floors/render.png" alt="Three floors with a riser"></a><br><sub><b>Floors:</b> three levels connected through a riser</sub></td>
+<td width="50%"><a href="examples/04-rack-view/"><img src="examples/04-rack-view/render.png" alt="Two racks"></a><br><sub><b>Rack only:</b> two racks with status, no other view needed</sub></td>
+</tr>
+<tr>
+<td width="50%"><a href="examples/03-block-diagram-2d/"><img src="examples/03-block-diagram-2d/render.png" alt="2D block diagram"></a><br><sub><b>Block diagram only:</b> link types, out-of-band network, legend</sub></td>
+<td width="50%"><a href="examples/06-design-classic/"><img src="examples/06-design-classic/render.png" alt="Small office, classic design"></a><br><sub><b>Small office, classic:</b> a one-page network overview for a law firm</sub></td>
+</tr>
+<tr>
+<td width="50%"><a href="examples/15-generic-and-marks/"><img src="examples/15-generic-and-marks/render-2d.png" alt="Generic components, docked VMs and annotations in 2D"></a><br><sub><b>Generic components, VMs, markers:</b> load balancer, database, workstation, VMs on their hosts, numbered markers</sub></td>
+<td width="50%"><a href="examples/07-company-palette/"><img src="examples/07-company-palette/render.png" alt="Company palette"></a><br><sub><b>Company palette:</b> three colour roles replace cyan everywhere</sub></td>
+</tr>
+<tr>
+<td width="50%"><a href="examples/14-interactive/"><img src="examples/14-interactive/screenshot-virtual-path.png" alt="Interactive export showing the layer-2 path of a VM"></a><br><sub><b>Interactive export:</b> one offline page; here the layer-2 path of a VM with a broken VLAN</sub></td>
+<td width="50%"><a href="examples/11-glow-on-request/"><img src="examples/11-glow-on-request/render-iso.png" alt="Glow on request"></a><br><sub><b>Glow on request:</b> only the cluster glows, nothing else</sub></td>
+</tr>
+<tr>
+<td colspan="2"><a href="examples/12-dual-site-mirror/"><img src="examples/12-dual-site-mirror/render-iso-symmetric.png" alt="Two strictly symmetric sites"></a><br><sub><b>Two mirrored sites:</b> one site template, strictly symmetric, active-active storage as a relation arc</sub></td>
+</tr>
+</table>
+
+Device fronts from your own or licensed Visio stencils (where the licence allows conversion) work in all three views
+([example 09](examples/09-stencils/), [docs/stencils.md](docs/stencils.md)); this repository ships no pictures of
+them, every front you see above is a neutral drawing.
 
 ## Features
 
 - **Three views:** isometric (`nodes`), 2D block diagram (`"view": "2d"`), rack (`"view": "rack"`), plus stacked
   levels/floors in the iso view.
-- **Designs and company palette:** `"design": "hypermodern"` (default) or the classic design (`"klassisch"`), your
-  own colours with `"colors"`, link types with `"links"`, bundles with `"bond"`.
-- **Legend** fills itself from badges, beams, tunnels, bundles, status and link types.
+- **Two designs and your company palette:** `"design": "hypermodern"` (default) or the classic design
+  (`"klassisch"`), your own colours with `"colors"`, link types with `"links"`, bundles with `"bond"`.
+- **Environment model, editor, Visio:** one model for 2D, iso and rack (with an optional 3D layout layer for a
+  composed 3D picture), the whiteboard editor for hand adjustments (one
+  offline HTML file), a `.vsdx` export to keep editing in Visio and an interactive offline page with device details
+  for documentation.
 - **Brands internal/external:** logos and device images from a brand register; the external picture shows them only
   for cleared brands, otherwise the vendor name as text and a neutral device front. One switch, no second picture to
   build.
+- **Generic components, VMs and annotations** for everything without a device front: neutral shapes with an icon, VMs
+  docked to their hosts, numbered markers, tags, plates and callouts that stay anchored in every view.
 - **Device fronts from Visio stencils** when needed, without Windows and without Visio (your own or licensed
-  stencils whose licence allows conversion).
-- **Environment model, editor, Visio:** one model for 2D, iso and rack, a browser editor for hand adjustments (also
-  as one offline HTML file) and a `.vsdx` export to keep editing in Visio.
-- **Your own device images:** hand the agent a photo or front image of a device and it builds a component from it,
-  kept locally in your workspace.
-- **Deterministic:** the same scene gives the same SVG byte for byte; `tools/snapshot.mjs` checks this.
-- **No dependencies:** only what Node.js ships with, no `npm install`.
-- **Curated building blocks:** every component went through an A/B review.
-
-## How it works
-
-```
-Prompt (sentences)  ──skill──▶  scene (JSON)  ──engine──▶  SVG (always)  ──Chrome/Edge, rsvg, cairosvg──▶  PNG
-"Proxmox cluster with          { "nodes": [ … ] }          deterministic                                  (optional)
- DR site, backup to tape …"
-```
-
-The skill picks building blocks from the catalogue ([docs/catalog.md](docs/catalog.md)), follows the layout rules
-([LESSONS.md](LESSONS.md)) and uses the examples as templates. The engine computes projection, depth order, line
-routing and legend; there is no randomness and there are no timestamps in the result.
+  stencils whose licence allows conversion), or from a photo of your own device, kept locally in your workspace.
+- **Legend** fills itself from badges, beams, tunnels, bundles, status, link types and markers.
+- **Deterministic:** the same scene gives the same SVG byte for byte; there is no randomness and there are no
+  timestamps in the result. **No dependencies:** only what Node.js ships with, no `npm install`.
+- **Curated building blocks:** every component went through an A/B review; the skill picks them from the catalogue
+  ([docs/catalog.md](docs/catalog.md)) and follows the layout rules ([LESSONS.md](LESSONS.md)).
 
 ## How to use it: operating modes
 
@@ -268,45 +348,9 @@ Workflow, limits (20 files, 5 MB per file; the package has 14 extra files, about
 
 ## Prompt examples
 
-Every folder in [examples/](examples/) has the prompt (`prompt.md`), the generated scene and the picture.
-
-> Draw the target architecture for Example Ltd: a main site with a 3-node Proxmox cluster (HCI with Ceph), a
-> FortiGate as the gateway, three client segments. Backups go to disk first, then to tape, offsite and as an S3 copy.
-> Add a DR site, air-gapped, only reachable through a site-to-site VPN. Please number the backup paths and add a legend.
-> — [01, iso](examples/01-proxmox-dr-site/)
-
-> Draw the same environment as a flat block diagram for the documentation: an HA firewall pair on the internet, LAN
-> to the cluster with three servers, SAN to the nodes and to the backup server, an offsite copy to S3, out-of-band
-> management.
-> — [03, 2d](examples/03-block-diagram-2d/)
-
-> Draw the rack layout: rack A1 with 42U, two patch panels, two core switches, the firewall in U35, three 2U servers
-> from U24 upwards, backup storage and two UPS units. Next to it rack B1 with 24U; its UPS is in warning state.
-> — [04, rack](examples/04-rack-view/)
-
-> I need a picture of the site network across three floors; the floors connect to the core through a riser.
-> — [02, iso + levels](examples/02-floors/)
-
-> Our corporate colour is green instead of cyan. Draw backup and cloud replication in our palette.
-> — [07, company palette](examples/07-company-palette/)
-
-| Example | View |
-|---|---|
-| [01 Proxmox cluster with DR site](examples/01-proxmox-dr-site/) | iso |
-| [02 Building with floors](examples/02-floors/) | iso + levels |
-| [03 Block diagram](examples/03-block-diagram-2d/) | 2d |
-| [04 Rack layout](examples/04-rack-view/) | rack |
-| [05 Logos internal vs. external](examples/05-logos-internal-external/) | iso, fictitious demo brand |
-| [06 Classic design](examples/06-design-classic/) | 2d |
-| [07 Company palette](examples/07-company-palette/) | iso |
-| [08 Bonds and link types](examples/08-bonds-link-types/) | 2d |
-| [09 Device fronts from Visio stencils](examples/09-stencils/) | 2d, iso, rack (only with your own or licensed stencils, no picture) |
-| [10 Metro storage cluster](examples/10-metro-storage-cluster/) | iso, 2d, rack |
-| [11 Glow on request](examples/11-glow-on-request/) | iso, 2d, rack |
-| [12 Two mirrored sites](examples/12-dual-site-mirror/) | iso, 2d |
-| [13 One environment model, all views](examples/13-environment-model/) | 2d, iso, rack (from one `*.model.json`; editor, Visio) |
-
-Regenerate all pictures (needs Chrome or Edge): `node tools/examples.mjs`.
+Every folder in [examples/](examples/) has the prompt (`prompt.md`), the generated scene or model and the picture;
+[examples/README.md](examples/README.md) lists them all with a thumbnail. Regenerate all pictures (needs Chrome or
+Edge): `node tools/examples.mjs`.
 
 ## Designs and company palette
 
@@ -355,25 +399,37 @@ it to SVG without Windows and Visio and stores it in an asset library; scenes re
 
 ## Environment model and editor
 
-For larger environments the agent can write one **environment model** (`*.model.json`: sites, devices by type,
-links, relations, optional layout overrides) instead of three scenes; `tools/model.mjs` generates the 2D, iso and
-rack scenes from it ([example 13](examples/13-environment-model/)). Devices with `"site": "*"` repeat for every site,
-`count` makes a cluster, the second site is laid out mirrored.
+For larger environments the agent writes one **environment model** (`*.model.json`: sites, devices by type, links,
+relations, generic components, VMs, annotations, optional layout overrides) instead of three scenes;
+`tools/model.mjs` generates the 2D, iso and rack scenes from it ([example 13](examples/13-environment-model/),
+[example 16](examples/16-one-scene-two-designs/)). Devices with `"site": "*"` repeat for every site, `count` makes a
+cluster, further sites are laid out mirrored in rows of two ([example 17](examples/17-many-sites/)).
 
-Positions, labels, connections and notes can then be adjusted by hand in a small browser editor (tabs 2D / Iso /
-Rack, drag blocks and sites, connect blocks, free notes, undo/redo); it only writes overrides into the model.
+An optional **3D layout layer** in the model changes only the 3D picture, keyed by model ids: places (`move`, `near`,
+`row`), sizes (`small`, `slim`, `large`), `hero` and `glow`, site zones, labels, platforms and levels, links as beams
+with numbered steps and own routes, and free 3D decorations (captions, dimension arrows, air gaps, extra zones, legend
+rows). `--layout` returns a layout report (every device's place and box, every zone and link path, overlaps) for a
+precise second pass. For a one-off picture, `model detach` turns the 3D scene into a free scene that `model diff` /
+`model apply` keep in step with later model changes ([docs/iso-layer.md](docs/iso-layer.md),
+[example 19](examples/19-3d-layer/)).
+
+The **whiteboard** is the editor for it (screenshots under [How it works](#how-it-works)): one self-contained HTML
+file, no server and no network, so it also works from a synced SharePoint/OneDrive folder. Draw or move sites,
+devices and links like on a whiteboard; 3D and Racks are generated live from the drawing; Inspect, Add and Issues
+panels; generic components and VMs (drag a VM onto a host to dock it); numbered markers, tags, name plates, icons and
+callouts; in 3D, drag devices, shape site zones and link routes, set sizes, hero and platforms, add 3D texts,
+dimension arrows and air gaps (the model's 3D layout layer). **Save** (Ctrl+S) writes the page again with the edited model inside; **Export** writes SVG or PNG of the
+view shown.
 
 ```
-node tools/edit.mjs examples/13-environment-model/two-site.model.json [--open]          local server (127.0.0.1)
-node tools/edit.mjs --standalone examples/13-environment-model/two-site.model.json      one offline HTML file
-node infra-diagrams.mjs editor two-site.model.json [--out two-site.editor.html]         (skill bundle)
-node infra-diagrams.mjs model two-site.editor.html --out scenes/                        scenes from the saved file
+node tools/make-whiteboard.mjs examples/16-one-scene-two-designs/head-office.model.json [--out f.whiteboard.html]
+node infra-diagrams.mjs editor head-office.model.json --whiteboard [--out …]          (skill bundle)
+node infra-diagrams.mjs editor head-office.whiteboard.html --extract                  edited model back as JSON
+node infra-diagrams.mjs model head-office.model.json --out scenes/                    scenes of every view
 ```
 
-The standalone file (about 390 KB for two sites) holds the editor, the engine built for the browser (its SVGs are
-byte-identical to `render`), the data and the model; it needs no server and no network, so it also works from a
-synced SharePoint/OneDrive folder. **Save** writes the page again with the edited model inside; **SVG** / **PNG**
-export the current view. The local server's **Export** writes SVG/PNG of every view and a Visio file.
+A simpler form editor for models still exists (`node tools/edit.mjs <model.json> [--open]` as a local server,
+`--standalone` as one file); the local server's **Export** writes SVG/PNG of every view and a Visio file.
 
 ## Visio export
 
@@ -394,6 +450,25 @@ writes the same `.vsdx` with a page per view.
 This is a first version: the files are checked structurally (package parts, XML, shape ids, glue); feedback from
 real Visio use is still pending.
 
+## Interactive export
+
+One offline HTML page per environment model: all views as tabs, hover highlight, a side panel with search,
+site / role / network filters and a detail view per device, deep links and a print layout for PDF
+([example 14](examples/14-interactive/)). Device details (hostname, management address, interfaces, role, OS, notes,
+documents) live in a sidecar `*.details.json` next to the model ([docs/details.md](docs/details.md)); an optional
+virtual layer (virtual switches, port groups, uplinks, VMs) traces and checks the layer-2 path of every VM up to its
+gateway ([docs/details.md](docs/details.md#virtual-layer)).
+
+```
+node tools/interactive.mjs two-site.model.json [--audience intern|extern] [--details on|off|masked] [--appendix csv|md]
+node infra-diagrams.mjs interactive …                         (skill bundle)
+```
+
+`intern` pages show all details, `extern` pages none (forced), `masked` only role, OS family, interface names,
+networks and VLANs on explicit request. Every build checks the details (unknown ids, addresses outside their
+network, duplicates) and runs a leak check that fails the build if a value the level must not show ends up in the
+page or the CSV / Markdown appendix.
+
 ## Project structure
 
 ```
@@ -408,7 +483,8 @@ assets/            only the images of the demo brand; your own images go to asse
 skills/            infra-diagrams/SKILL.md (source of the skill), cowork-diagnose/ (runtime test for Cowork)
 tools/             build-skill.mjs, pack-skill.mjs, examples.mjs, catalog.mjs, snapshot.mjs, review.mjs,
                    promote.mjs, gallery.mjs, audience.mjs, stencil.mjs, workspace.mjs, check-public.mjs,
-                   model.mjs (environment model), edit.mjs + edit.html (editor), vsdx.mjs (Visio export), gen/ …
+                   model.mjs (environment model), edit.mjs + edit.html (editor), vsdx.mjs (Visio export),
+                   interactive.mjs + interactive.html (interactive export), gen/ …
 examples/          prompts, scenes and pictures
 scenes/            sample scenes per view, gen/ generators
 docs/              documentation

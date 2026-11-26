@@ -4,21 +4,42 @@
 // and with --render runs engine/render.mjs on each of them (PNG/SVG into <out>/render/).
 //
 // Model ("model" key, see examples/13-environment-model/two-site.model.json):
-//   sites:     [{ id, name, sub?, rack?: { units, title } }]               order = left to right
-//   devices:   [{ id, type, site?, label?, sub?, count?, group?, u?, rack?: false, views?: ["2d","iso","rack"] }]
+//   sites:     [{ id, name, sub?, rack?: { units, title }, racks?: n | [{ name?, units?, title?, default? }] }]   order = left to right
+//              racks: the site's cabinets in order (default one, "Rack 1"); n = n unnamed racks "Rack 1" … "Rack n".
+//              name: shown in the rack title ("<site name> · <name>", unless title is given) and used by device "rack";
+//              default: true = the rack devices without a rack choice go into (else the first); when it is full they
+//              overflow into the next rack of the site
+//   devices:   [{ id, type, site?, label?, sub?, count?, members?, group?, u?, rack?: false | n, views?: ["2d","iso","rack"],
+//                 tier?, brand?, asset? }]
 //              site "*" repeats the device for every site ({site} / {SITE} in id, label, sub, group)
 //              count n = n identical devices <id>1..<id>n, drawn as a cluster (2D group card, iso stack)
+//              members: ["hv-a1", { id: "hv-a3", label: "…" }] = the cluster's devices by id (instead of count)
+//              rack: n (1-based) | "name" = the site rack the device is pinned to (else the default rack); false = not
+//              in the rack view; tier overrides the type's row (outside … storage)
+//              brand / asset: vendor front (brands.json role such as "front-2u", or "lib:<vendor>/<slug>") in all views
 //   links:     [{ from, to, type, label? }]          physical connections (lines in all views; not in the rack)
 //   relations: [{ from, to, type, label?, both?, dash? }]   logical states (replication, copy jobs): relation arcs (arc) in 2D and iso
-//   layout:    { "2d": { id: [x, y] }, "iso": { id: [x, y] }, "rack": { id: u } }   optional per-view overrides
+//   layout:    { "2d": { id: [x, y] }, "iso": { id: [x, y] }, "rack": { id: u | [rack, u] | { rack, u? } } }   optional per-view overrides
+//              (rack: n or a rack name, as on the device)
+//   library:   "<folder>"   asset library of the model's "lib:" fronts, relative to the model file (the extract step of a
+//              whiteboard page writes its own images there); the CLIs pass it to every scene
 //   isoMode:   "mirror" (default: sites in rows of two going into the depth, the second of a row mirrored) |
 //              "symmetric" (two sites, strictly symmetric picture)
 //   layout.sites: { "<siteId>": { "iso": [dx, dy], "2d": [dx, dy] } }   moves a whole site (editor), grid units
+//   3D layout layer (all optional, see isoLayer; untouched models render exactly as before):
+//   layout.iso[id]:   [x, y] | { at?: [x, y, z?], stack?: "up" | "row", scale?, size?: [w, d, h], glow?, hero?, tag?: false | {…} }
+//   layout.sites[id].iso: [dx, dy] | { move?: [dx, dy], zone?: [[x, y], …], label?: { edge?, at? }, platforms?: [{ id, title?, members, pad? }] }
+//   layout.isoLinks:  { "<from>><to>[#type]": { style?: "line" | "beam" | "hidden", via?: [[x, y], …], step?: n | { n, text }, label?, width?, height? } }
+//   layout.isoStyle:  { scale?, gap?: [x, y], margin?, pad?, legend?: "<corner>" | false }
 // Everything not overridden is computed from the device types (TYPES): tier (3-tier rule), look per view, rack units.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { SHAPES, SHAPE_NAMES, GENERIC_COLOR } from '../engine/generic.mjs';
+import { iconPath, ICON_NAMES } from '../engine/icons.mjs';
+import { applyMarks, renderScope, scopeLines, withIncluded } from './marks.mjs';
+import { isObj, isoLayer, isoLayoutIssues, isoLinkKeys, glowSpec, beamColors, isoBoxSize, sideEdge, outsideOffset, decorationNodes, arcHeight, legendCorners, ISO_SIDES, ISO_SIZES } from './iso-layer.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const r2 = v => Math.round(v * 100) / 100;
@@ -40,11 +61,39 @@ const TYPES = {
   backup: { tier: 'storage', rack: 'backup-server', look: 'backup-server', iso: 'backup-server', zone: 'bottom', order: 5, side: 1, color: '#8E6CF0', role: 'Backup server' },
   tape: { tier: 'storage', rack: 'tape-library', look: 'tape-library', iso: 'tape-library', zone: 'bottom', order: 6, side: 2, color: '#F06BA8', role: 'Tape library' },
   ups: { tier: 'storage', views: ['rack'], rack: 'ups-2u', zone: 'bottom', order: 9, role: 'UPS' },
+  // generic components (engine/generic.mjs): a neutral block of a small shape vocabulary in any tier row; in the rack
+  // only with a height "u". "vm" is the shape "chip" with the VM icon; with "on" it is docked to a host (no block)
+  generic: { tier: 'compute', views: ['2d', 'iso'], rack: 'generic', look: 'generic', iso: 'generic', zone: 'top', order: 3.5, color: GENERIC_COLOR, role: 'Component', generic: true },
+  vm: { tier: 'compute', views: ['2d', 'iso'], look: 'generic', iso: 'generic', order: 3.6, color: '$accent', role: 'Virtual machine', plural: 'Virtual machines', generic: true, shape: 'chip', icon: 'vm' },
 };
 // rack units of the drawn fronts (engine/fronts.mjs DEVICES), so the generator needs no engine import
-const UNITS = { 'patch-24': 1, 'firewall-1u': 1, 'switch-24': 1, 'switch-1u': 1, 'server-2u': 2, 'storage-2u': 2, 'backup-server': 4, 'tape-library': 4, 'ups-2u': 2, 'ups-3u': 3 };
+const UNITS = { 'patch-24': 1, 'firewall-1u': 1, 'switch-24': 1, 'switch-1u': 1, 'server-1u': 1, 'server-2u': 2, 'storage-2u': 2, 'backup-server': 4, 'tape-library': 4, 'ups-2u': 2, 'ups-3u': 3 };
 // iso footprints (components/*.json "size")
-const ISO_SIZE = { firewall: [5.6, 4.2, 0.8], 'switch-1u': [9, 7, 0.8], 'server-2u': [9, 7, 1.6], 'storage-2u': [9, 7, 1.6], 'backup-server': [9, 7, 3.2], 'tape-library': [9, 7.5, 3.2] };
+const ISO_SIZE = { firewall: [5.6, 4.2, 0.8], 'switch-1u': [9, 7, 0.8], 'server-1u': [9, 7, 0.8], 'server-2u': [9, 7, 1.6], 'storage-2u': [9, 7, 1.6], 'backup-server': [9, 7, 3.2], 'tape-library': [9, 7.5, 3.2] };
+// the tables for editors (tools/editor-core.mjs, the whiteboard prototype)
+export const MODEL_TYPES = TYPES;
+export const MODEL_TIERS = TIERS;
+export const MODEL_UNITS = UNITS;
+// the model link / relation a generated scene node draws ({ kind: "link" | "relation", from, to, type, label? }), so an
+// editor or the interactive export (tools/interactive.mjs) can map a drawn line (data-n with "ids") back to its devices;
+// a WeakMap keyed by the scene node, so the scene JSON stays exactly as it is
+export const MODEL_REFS = new WeakMap();
+// the site a generated iso zone node outlines (an editor shapes it), keyed by the scene node like MODEL_REFS
+export const MODEL_SITES = new WeakMap();
+const ref = (node, l, kind) => (MODEL_REFS.set(node, { kind, from: l.from, to: l.to, type: l.type, ...(l.label ? { label: l.label } : {}) }), node);
+// a 1U server / hypervisor ("u": 1, e.g. a 1U library front): the 1U base device in rack, iso and 2D
+const sized = (name, u) => (u === 1 && name === 'server-2u' ? 'server-1u' : name);
+const libRef = v => typeof v === 'string' && v.startsWith('lib:');
+// vendor front of a device for 2D devices and rack items ({ brand?, asset? }) and for iso boxes (faces.front.brand)
+const frontOf = d => ({ ...(d.brand ? { brand: d.brand } : {}), ...(d.asset ? { asset: d.asset } : {}) });
+// iso box of a device: the component's footprint; an explicit height "u" (other than the component's own) sets the box
+// height to u × 0.8 (one rack unit), so a 4U library front is a 4U box ("size" on the iso node)
+const isoSize = d => {
+  if (d.t.generic) return SHAPES[d.shape]?.size ?? SHAPES.box.size;   // generic component: the shape's size
+  const s = ISO_SIZE[d.t.iso] ?? [9, 7, 1.6];
+  return d.u && ISO_SIZE[d.t.iso] && !String(d.t.rack).startsWith('ups') && Math.abs(d.u * 0.8 - s[2]) > 1e-9 ? [s[0], s[1], r2(d.u * 0.8)] : s;
+};
+const isoFront = d => (d.brand || libRef(d.asset) ? { faces: { front: { brand: libRef(d.asset) ? { asset: d.asset } : { id: d.brand, ...(d.asset ? { asset: d.asset } : {}) } } } } : {});
 // link types the design does not have (hypermodern has lan, wan, san, vpn, backup, replication …); English legends
 const LINK_TYPES = {
   lan: { color: '$accent', legend: 'LAN' }, san: { color: '#3CC98A', legend: 'SAN / storage' }, wan: { color: '#F29A3A', legend: 'WAN / internet' },
@@ -62,23 +111,102 @@ export function normalise(input) {
   for (const raw of m.devices ?? []) {
     const list = raw.site === '*' ? sites : [sites.find(s => s.id === raw.site) ?? null];
     for (const site of list) {
-      const t = TYPES[raw.type];
-      if (!t) throw new Error(`model: unknown device type "${raw.type}" (${Object.keys(TYPES).join(', ')})`);
-      const d = { ...raw, site: site?.id ?? null, id: sub(raw.id, site), label: sub(raw.label, site), sub: sub(raw.sub, site), group: sub(raw.group, site), t };
-      d.views = raw.views ?? t.views ?? ['2d', 'iso', 'rack'];
+      const t0 = TYPES[raw.type];
+      if (!t0) throw new Error(`model: unknown device type "${raw.type}" (${Object.keys(TYPES).join(', ')})`);
+      if (raw.tier != null && !TIERS.includes(raw.tier)) throw new Error(`model: device "${raw.id}": unknown tier "${raw.tier}" (${TIERS.join(', ')})`);
+      const t = raw.tier || raw.u === 1 && t0.rack === 'server-2u'
+        ? { ...t0, ...(raw.tier ? { tier: raw.tier } : {}), ...(raw.u === 1 ? { rack: sized(t0.rack, 1), look: sized(t0.look, 1), iso: sized(t0.iso, 1) } : {}) } : t0;
+      const d = { ...raw, site: site?.id ?? null, id: sub(raw.id, site), label: sub(raw.label, site), sub: sub(raw.sub, site), group: sub(raw.group, site), ...(raw.on != null ? { on: sub(raw.on, site) } : {}), t };
+      // a generic component with a height ("u") also goes into the rack
+      d.views = raw.views ?? (t.generic && t.rack && raw.u ? ['2d', 'iso', 'rack'] : t.views) ?? ['2d', 'iso', 'rack'];
       if (raw.rack === false) d.views = d.views.filter(v => v !== 'rack');
       const n = raw.count ?? 1;
-      d.members = n > 1 ? Array.from({ length: n }, (_, i) => ({ id: `${d.id}${i + 1}`, label: `${d.label ?? d.id}${i + 1}` })) : [{ id: d.id, label: d.label ?? d.id }];
+      d.members = Array.isArray(raw.members) && raw.members.length
+        ? raw.members.map(x => { const o = typeof x === 'string' ? { id: x } : x; return { id: sub(o.id, site), label: sub(o.label, site) ?? sub(o.id, site) }; })
+        : n > 1 ? Array.from({ length: n }, (_, i) => ({ id: `${d.id}${i + 1}`, label: `${d.label ?? d.id}${i + 1}` })) : [{ id: d.id, label: d.label ?? d.id }];
       if (byId[d.id]) throw new Error(`model: duplicate device id "${d.id}"`);
       byId[d.id] = d; devices.push(d);
     }
   }
+  const G = genericDevices(devices, byId);   // generic components: checks, docked VMs
   const expand = (list = []) => list.flatMap(l => (String(l.from).includes('{site}') || String(l.to).includes('{site}')
     ? sites.map(s => ({ ...l, from: sub(l.from, s), to: sub(l.to, s) })) : [l]).filter(l => {
       if (!byId[l.from] || !byId[l.to]) throw new Error(`model: link ${l.from} -> ${l.to}: unknown device`);
       return true;
-    }));
-  return { title: m.title, isoMode: m.isoMode ?? 'mirror', sites, devices, byId, links: expand(m.links), relations: expand(m.relations), layout: m.layout ?? {}, linkTypes: { ...LINK_TYPES, ...(m.linkTypes ?? {}) } };
+    }).map(G.relink));
+  const out = { title: m.title, isoMode: m.isoMode ?? 'mirror', sites, devices, byId, links: expand(m.links), relations: expand(m.relations), layout: m.layout ?? {}, linkTypes: { ...LINK_TYPES, ...(m.linkTypes ?? {}) } };
+  if (m.decorations != null) out.decorations = m.decorations;   // decorations.iso: free 3D nodes of the layout layer (tools/iso-layer.mjs)
+  if (G.docks.size) out.docks = G.docks;
+  return out;
+}
+
+// ---------- generic components and virtual machines (device types "generic", "vm") ----------
+//   { "id": "lb-a", "type": "generic", "site": "a", "label": "LB-01", "role": "Load balancer", "shape": "pill",
+//     "color": "#8E6CF0", "icon": "service", "u": 1?, "tier": "edge"?, "place": [rx, ry]? }
+//     shape: box (default) | slab | tower | cylinder | pill | chip; icon: engine/icons.mjs (false: none); role: the
+//     kind (card title in 2D, tag line in 3D, rack label); u: a height = also a rack item (else 2D and 3D only);
+//     place: its relative place in the site in 3D (0..1 from the left / back, e.g. taken from a drawing), instead of
+//     a spot in its tier row
+//   { "id": "vm-dc01", "type": "vm", "label": "DC-01", "on": "hv-a1" }   docked VM: drawn on its host (2D: the VM band
+//     of the host card, 3D: the VM layer on top of the host / cluster stack, rack: "· n VMs" on the host), not a block
+//     of its own; "on" names a device, a cluster (the VMs of the whole cluster) or a cluster member; links to a docked
+//     VM attach to its host. A VM without "on" is a free chip-shaped block in its tier row, like any device.
+const DOCK_MAX = { '2d': 9, iso: 7 };   // more docked VMs on one host: the first ones and a "+ n more" tile
+function genericDevices(devices, byId) {
+  const memberOf = {};
+  for (const d of devices) if (d.members.length > 1) for (const m of d.members) memberOf[m.id] = d;
+  const docks = new Map(), moved = {};
+  for (const d of devices) {
+    if (!d.t.generic) { if (d.on != null) throw new Error(`model: device "${d.id}": "on" (docking) is for type "vm"`); continue; }
+    d.shape = d.shape ?? d.t.shape ?? 'box';
+    if (!SHAPES[d.shape]) throw new Error(`model: device "${d.id}": unknown shape "${d.shape}" (${SHAPE_NAMES.join(', ')})`);
+    d.icon = d.icon === false ? undefined : d.icon ?? d.t.icon;
+    if (d.icon != null && !iconPath(d.icon)) throw new Error(`model: device "${d.id}": unknown icon "${d.icon}" (${ICON_NAMES.join(', ')})`);
+    d.color = d.color ?? d.t.color;
+    if (d.place != null && !(Array.isArray(d.place) && d.place.length === 2 && d.place.every(v => typeof v === 'number'))) throw new Error(`model: device "${d.id}": "place" is [rx, ry] (0..1)`);
+    if (d.on == null) continue;
+    if (d.type !== 'vm') throw new Error(`model: device "${d.id}": "on" (docking) is for type "vm"`);
+    const host = memberOf[d.on] ?? byId[d.on];
+    if (!host || host === d) throw new Error(`model: VM "${d.id}": "on": "${d.on}" is no device, cluster or cluster member`);
+    if (host.type === 'vm' || host.t.tier === 'outside' || host.t.card === false || (!host.views.includes('iso') && !host.views.includes('2d'))) throw new Error(`model: VM "${d.id}": "on": "${d.on}" cannot host VMs (a ${host.type})`);
+    if (d.members.length > 1) throw new Error(`model: VM "${d.id}": a docked VM has no "count" / "members"`);
+    d.site = host.site; d.docked = host.id; d.views = [];   // not a block of its own
+    if (!docks.has(host.id)) docks.set(host.id, []);
+    docks.get(host.id).push({ id: d.id, label: d.label ?? d.id, on: d.on === host.id ? null : d.on, ...(d.accent ? { accent: d.accent } : {}) });
+    moved[d.id] = host.id;
+  }
+  return { docks, relink: l => (moved[l.from] || moved[l.to] ? { ...l, from: moved[l.from] ?? l.from, to: moved[l.to] ?? l.to } : l) };
+}
+// the docked VMs of a host as the engine takes them: "on" per VM only when every VM names a member of a cluster
+// (else they all belong to the host / cluster); more than max: the first max - 1 and a "+ n more" tile
+function dockList(M, d, max) {
+  const list = M.docks?.get(d.id);
+  if (!list?.length) return null;
+  const perHost = d.members.length > 1 && list.every(v => v.on);
+  const vm = v => ({ label: v.label, ...(perHost ? { on: v.on } : {}), ...(v.accent ? { accent: v.accent } : {}) });
+  if (!perHost) return { vms: list.length > max ? [...list.slice(0, max - 1).map(vm), { label: `+ ${list.length - max + 1} more` }] : list.map(vm), n: list.length, perHost };
+  const out = [];
+  for (const m of d.members) {
+    const mine = list.filter(v => v.on === m.id);
+    out.push(...(mine.length > max ? [...mine.slice(0, max - 1).map(vm), { label: `+ ${mine.length - max + 1} more`, on: m.id }] : mine.map(vm)));
+  }
+  return { vms: out, n: list.length, perHost };
+}
+// VM band of a 2D host card (engine/flat.mjs vmBand), in grid units, so the rows leave room for it
+function bandH(dk, w, n, U) {
+  if (!dk) return 0;
+  const V = { chip: 20, gap: 5, pad: 7, minChip: 120 }, PAD = 14;
+  let rows;
+  if (dk.perHost) rows = Math.max(1, ...[...new Set(dk.vms.map(v => v.on))].map(on => dk.vms.filter(v => v.on === on).length));
+  else { const inner = w * U - 2 * PAD - 2 * V.pad, most = Math.max(1, Math.min(dk.vms.length, Math.floor((inner + V.gap) / (V.minChip + V.gap)))); rows = Math.ceil(dk.vms.length / most); }
+  return (12 + 22 + rows * V.chip + (rows - 1) * V.gap + V.pad) / U;
+}
+// the free place nearest to "want" for a w x d block among rects (iso floor), pushed sideways first, then forward
+const FREE_STEP = [0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15].flatMap(j => [0, 1, -1, 2, -2, 3, -3].map(i => [i, j]));
+function freePlace(want, w, d, rects) {
+  const hit = (x, y) => rects.some(r => x < r.x + r.w + 0.5 && x + w > r.x - 0.5 && y < r.y + r.d + 0.5 && y + d > r.y - 0.5);
+  for (const [i, j] of FREE_STEP) { const x = want[0] + i * 2, y = want[1] + j * 2; if (!hit(x, y)) return [r2(x), r2(y)]; }
+  return want.map(r2);
 }
 
 // side order inside a row: lower t.side = closer to the other site (inner); left site reversed
@@ -95,13 +223,12 @@ export function to2d(M) {
   const U = 20, PAD = 14, HEAD = 50, CAP = 19, GAP_ROW = 4.5, GAP_COL = 2, MID = 14, ZPAD = 1.5;
   const over = M.layout['2d'] ?? {};
   // block size in grid units (card = group with title, bare = device only); heights as engine/flat.mjs computes them
-  const ratioOf = look => 10.8 / (UNITS[look] ?? 1);
   const blockOf = d => {
-    const n = d.members.length, look = d.t.look;
+    const n = d.members.length, look = d.t.look, ratioOf = l => (l === 'generic' ? SHAPES[d.shape]?.aspect ?? SHAPES.box.aspect : 10.8 / (UNITS[l] ?? 1));
     if (d.t.card === false && n === 1) { const w = 11; return { w, h: (w * U / ratioOf(look) + CAP) / U, bare: true }; }
     const w = n > 1 ? n * 10 + (n - 1) + 1.4 : look === 'tape-library' ? 10.5 : look === 'firewall-1u' ? 11 : 10;
     const dw = n > 1 ? (w * U - 2 * PAD - U * (n - 1)) / n : w * U - 2 * PAD;
-    return { w, h: (HEAD + PAD + dw / ratioOf(look) + CAP + PAD) / U };
+    return { w, h: (HEAD + PAD + dw / ratioOf(look) + CAP + PAD) / U + bandH(dockList(M, d, DOCK_MAX['2d']), w, n, U) };   // + the VM band of docked VMs
   };
   const nodes = [], rects = {}, cols = [];
   nodes.push({ kind: 'text', at: [1, 1.2], text: M.title ?? 'Environment', size: 20 });
@@ -154,11 +281,13 @@ export function to2d(M) {
   for (const c of cols) for (const b of c.rows.flat()) {
     const d = b.d;
     // card: role as title, the model's "sub" below it; device: name under the front, "model" (if given) on the right
-    const dev = m => ({ id: m.id, look: d.t.look, label: m.label, ...(d.model ? { sub: d.model } : (d.members.length > 1 || b.bare) && d.sub ? { sub: d.sub } : {}) });
+    const dev = m => ({ id: m.id, look: d.t.look, label: m.label, ...(d.t.generic ? { shape: d.shape, color: d.color, ...(d.icon ? { icon: d.icon } : {}) } : {}), ...frontOf(d), ...(d.model ? { sub: d.model } : (d.members.length > 1 || b.bare) && d.sub ? { sub: d.sub } : {}) });
+    const role = (d.t.generic ? d.role : null) ?? d.t.role, dk = dockList(M, d, DOCK_MAX['2d']);   // docked VMs: the card's VM band
     if (b.bare) nodes.push({ kind: 'device', ...dev(d.members[0]), id: d.id, at: b.at, w: b.w });
     else nodes.push({
-      kind: 'group', id: d.id, at: b.at, size: [b.w], title: d.group ?? (d.members.length > 1 ? d.t.plural ?? d.t.role + 's' : d.t.role),
-      sub: d.members.length > 1 ? `${d.members.length} × ${d.t.role}` : d.sub ?? '', color: d.t.color ?? '$accent',
+      kind: 'group', id: d.id, at: b.at, size: [b.w], title: d.group ?? (d.members.length > 1 ? (d.t.generic && d.role ? null : d.t.plural) ?? role + 's' : role),
+      sub: d.members.length > 1 ? `${d.members.length} × ${role}` : d.sub ?? '', color: (d.t.generic ? d.color : null) ?? d.t.color ?? '$accent',
+      ...(dk ? { vms: dk.vms, vmTitle: `Virtual machines · ${dk.n}` } : {}),
       ...(d.members.length > 1 ? { layout: 'row', gap: 1 } : {}),
       devices: d.members.map(m => d.members.length > 1 ? dev(m) : { ...dev(m), id: `${d.id}-front` }),
     });
@@ -167,7 +296,13 @@ export function to2d(M) {
   const outside = M.devices.filter(d => d.t.tier === 'outside' && d.views.includes('2d'));
   const midX = cols.length > 1 ? (cols[0].zone.r + cols[1].zone.x) / 2 : cols[0].x0 + colW / 2;
   outside.forEach((d, i) => {
-    const at = over[d.id] ?? [r2(midX + (i - (outside.length - 1) / 2) * 12), 6];
+    let at = over[d.id] ?? [r2(midX + (i - (outside.length - 1) / 2) * 12), 6];
+    // one site: the cloud would sit right above the device it is linked to (the line from its top would run through
+    // the cloud); it moves beside that device instead
+    if (!over[d.id] && cols.length === 1) {
+      const near = M.links.filter(l => l.from === d.id || l.to === d.id).map(l => rects[l.from === d.id ? l.to : l.from]).filter(r => r && !r.cloud);
+      if (near.some(r => Math.abs(r.x + r.w / 2 - at[0]) < 4.9)) at = [r2(Math.max(...near.map(r => r.x + r.w)) + 5), at[1]];
+    }
     nodes.push({ kind: 'cloud', id: d.id, at, size: 8, title: d.label ?? d.t.role.toUpperCase() });
     rects[d.id] = { x: at[0] - 3.9, y: at[1] - 3, w: 7.8, h: 4.8, cloud: true };
   });
@@ -221,7 +356,7 @@ export function to2d(M) {
     const ra = rects[A.id], rb = rects[B.id], yb = Math.max(ra.y + ra.h, rb.y + rb.h);
     return [{ ...base, from: `${A.id}:bottom`, to: `${B.id}:bottom`, bend: 'down', height: r2(maxB - yb + 3) }];
   };
-  const conns = [...M.links.flatMap(l => edge(l, false)), ...M.relations.flatMap(arcOf)];
+  const conns = [...M.links.flatMap(l => edge(l, false).map(e => ref(e, l, 'link'))), ...M.relations.flatMap(r => arcOf(r).map(e => ref(e, r, 'relation')))];
   return {
     view: '2d', unit: U, links: usedTypes(M, M.links),
     legend: { at: [r2(midX - 8), r2(maxB + 7)], title: 'LEGEND' },
@@ -236,15 +371,33 @@ export function to2d(M) {
 // engine/sites.mjs): (x, y) -> (y + K, x - K), boxes turn ("facing": "x") so that their fronts stay visible.
 // More sites: shifted copies along x. Lines enter boxes on visible faces (front +y, right +x) where possible;
 // relations are relation arcs (arc), the VPN is a beam that runs through a glass tube.
+// The 3D layout layer (tools/iso-layer.mjs, docs/iso-layer.md) changes places, sizes, zones, link styles and adds
+// platforms, levels, step markers and decorations; without it the scene is exactly the automatic one.
 // ======================================================================================================
+// what toIso found for a scene (keyed by the scene object): the layout report and the layer's warnings
+export const ISO_INFO = new WeakMap();
+const num = v => typeof v === 'number' && Number.isFinite(v);
+const pt2 = v => Array.isArray(v) && v.length >= 2 && num(v[0]) && num(v[1]);
 export function toIso(M) {
-  const over = M.layout.iso ?? {};
-  const GAPX = 3, GAPY = 6, STACK = 4, GAPSITE = 10, ZM = 3;
-  const fp = d => {   // floor footprint of a block [w, d, h]; clusters of <= STACK stack up
-    const s = ISO_SIZE[d.t.iso] ?? [9, 7, 1.6], n = d.members.length;
-    return n > 1 && n <= STACK ? [s[0], s[1], s[2] * n] : n > 1 ? [n * s[0] + (n - 1) * 1.5, s[1], s[2]] : s;
+  const L3 = isoLayer(M), { opt, style } = L3, warnings = [], warn = t => { if (!warnings.includes(t)) warnings.push(t); };
+  const GAPX = num(style.gap?.[0]) ? style.gap[0] : 3, GAPY = num(style.gap?.[1]) ? style.gap[1] : 6, STACK = 4, GAPSITE = num(style.siteGap) ? style.siteGap : 10, ZM = num(style.margin) ? style.margin : 3;
+  // the box of one device (member) in 3D: the component's size, changed by the layer (size, scale, hero, height)
+  const sizeOf = d => isoBoxSize(isoSize(d), opt(d.id), style);
+  // a cluster stacks up to STACK boxes (layer "stack": "up" always, "row" never)
+  const stackedOf = d => { const n = d.members.length, st = opt(d.id).stack; return n > 1 && (st === 'up' ? true : st === 'row' ? false : n <= STACK); };
+  const fp = d => {   // floor footprint of a block [w, d, h]
+    const s = sizeOf(d), n = d.members.length;
+    return stackedOf(d) ? [s[0], s[1], s[2] * n] : n > 1 ? [n * s[0] + (n - 1) * 1.5, s[1], s[2]] : s;
   };
-  const inSite = (site, tier) => M.devices.filter(d => d.site === site.id && d.t.tier === tier && d.views.includes('iso'));
+  const devId = id => (M.byId[id] ? id : L3.memberOf[id]);
+  // devices on an upper floor of their site (layer "levels"): not in the site's tier rows
+  const levelOf = {};
+  for (const s of M.sites) (Array.isArray(L3.site(s.id).levels) ? L3.site(s.id).levels : []).forEach((lv, li) => {
+    for (const m of isObj(lv) && Array.isArray(lv.members) ? lv.members : []) { const id = devId(m); if (id && M.byId[id].site === s.id && M.byId[id].t.tier !== 'outside') levelOf[id] = li; }
+  });
+  // generic components with "place" stand at their relative place in the site, not in a tier row
+  const placed = d => d.t.generic && d.place && !L3.pos(d.id);
+  const inSite = (site, tier) => M.devices.filter(d => d.site === site.id && d.t.tier === tier && d.views.includes('iso') && !placed(d) && levelOf[d.id] == null);
   // shared tier rows (depth = deepest block of that tier in any site), so mirrored halves line up
   const tiers = TIERS.slice(1).filter(t => M.sites.some(s => inSite(s, t).length));
   const rowY = {};
@@ -252,7 +405,7 @@ export function toIso(M) {
   for (const t of tiers) { const depth = Math.max(...M.sites.flatMap(s => inSite(s, t).map(d => fp(d)[1]))); rowY[t] = { y, depth }; y += depth + GAPY; }
   const rowsOf = site => tiers.map(t => rowOrder(M, inSite(site, t), 0)).filter(r => r.length);   // inner block last (+x end)
   const rowW = r => r.reduce((a, d) => a + fp(d)[0], 0) + GAPX * (r.length - 1);
-  const W = Math.max(...M.sites.flatMap(s => rowsOf(s).map(rowW)));
+  const W0 = Math.max(...M.sites.flatMap(s => rowsOf(s).map(rowW))), W = Number.isFinite(W0) ? W0 : 12;
   // "mirror" (default): sites side by side along x, every second site's layout mirrored across the line between them
   // (fronts keep facing +y); "symmetric" (two sites): a true mirror image of the picture around a vertical screen line
   const symmetric = M.isoMode === 'symmetric' && M.sites.length === 2;
@@ -271,9 +424,20 @@ export function toIso(M) {
         boxes.push(d);
       }
     }
+    // placed generic components: their relative place in the area of the site's rows (a mirrored site: as drawn),
+    // moved aside when something is in the way
+    const flipX = !(M.isoMode === 'symmetric' && M.sites.length === 2) && M.sites.indexOf(site) % 2 === 1;
+    const rows0 = Object.values(rect), ay0 = rows0.length ? Math.min(...rows0.map(r => r.y)) : 0, ay1 = rows0.length ? Math.max(...rows0.map(r => r.y + r.d)) : 8;
+    for (const d of M.devices.filter(x => x.site === site.id && x.views.includes('iso') && placed(x) && levelOf[x.id] == null)) {
+      const f = fp(d), rx = Math.max(0, Math.min(1, flipX ? 1 - d.place[0] : d.place[0])), ry = Math.max(0, Math.min(1, d.place[1]));
+      const at = freePlace([rx * Math.max(0, W - f[0]), ay0 + ry * Math.max(0, ay1 - ay0 - f[1])], f[0], f[1], Object.values(rect));
+      rect[d.id] = { x: at[0], y: at[1], w: f[0], d: f[1], h: f[2] };
+      boxes.push(d);
+    }
     const rs = Object.values(rect), edge = M.devices.filter(d => d.site === site.id && d.t.tier === 'edge' && rect[d.id]).map(d => rect[d.id]);
     const zone = { x0: Math.min(0, ...rs.map(r => r.x)) - ZM, x1: Math.max(W, ...rs.map(r => r.x + r.w)) + ZM, y1: Math.max(...rs.map(r => r.y + r.d)) + ZM,
       y0: edge.length ? Math.min(...edge.map(r => r.y + r.d / 2)) : Math.min(...rs.map(r => r.y)) - ZM };
+    if (!rs.length) Object.assign(zone, { x0: -ZM, x1: W + ZM, y0: -ZM, y1: 8 + ZM });   // a site with nothing on its floor
     return { site, rect, boxes, zone };
   });
   // ---- placement of each site: as it is, mirror image (site 2 of 2) or shifted copy ----
@@ -281,10 +445,10 @@ export function toIso(M) {
   const K = r2(smax + GAPSITE / 2);
   const span = Math.max(...local.map(L => L.zone.x1 - L.zone.x0)) + GAPSITE;
   // sites in rows of two going into the depth (A B / C D / ...), so more sites do not stretch the picture sideways;
-  // the second site of a row is mirrored across the line between the two. layout.sites[id].iso = [dx, dy] moves a
-  // whole site on the floor (editor), relative to this automatic place.
+  // the second site of a row is mirrored across the line between the two. layout.sites[id].iso = [dx, dy] (or
+  // { move }) moves a whole site on the floor, relative to this automatic place.
   const depthSpan = Math.max(...local.map(L => L.zone.y1 - L.zone.y0)) + GAPSITE;
-  const moved = si => M.layout.sites?.[M.sites[si].id]?.iso ?? [0, 0];
+  const moved = si => L3.siteMove(M.sites[si].id);
   const place = M.sites.map((s, si) => {
     const [ox, oy] = moved(si);
     if (symmetric && si === 1) return { pt: ([x, y]) => [r2(y + K + ox), r2(x - K + oy)], rect: r => ({ x: r2(r.y + K + ox), y: r2(r.x - K + oy), w: r.d, d: r.w, h: r.h }), turn: true };
@@ -293,37 +457,164 @@ export function toIso(M) {
     return { pt: ([x, y]) => [r2(x + dx), r2(y + dy)], rect: r => ({ ...r, x: r2(r.x + dx), y: r2(r.y + dy) }), turn: false };
   });
 
+  // ---- the layer's places: absolute "at", "near" / "rightOf" … another block, "row" after a lead block, "move" ----
+  const auto = {};
+  local.forEach((L, si) => { for (const d of L.boxes) auto[d.id] = place[si].rect(L.rect[d.id]); });
+  const rowOf = {};   // follower -> { lead, prev, dir, gap }
+  for (const id of Object.keys(auto)) {
+    const o = opt(id);
+    if (!Array.isArray(o.row)) continue;
+    let prev = id;
+    for (const f0 of o.row) { const f = devId(f0); if (f && auto[f] && f !== id && !rowOf[f]) { rowOf[f] = { lead: id, prev, dir: o.rowDir === 'y' ? 'y' : 'x', gap: num(o.rowGap) ? o.rowGap : 1.5 }; prev = f; } }
+  }
+  const rect = {}, busy = new Set();
+  const resolve = id => {
+    if (rect[id]) return rect[id];
+    const A = auto[id];
+    if (busy.has(id)) { warn(`3D layout of "${id}": "near" / "row" refer to each other in a circle; its automatic place is used`); return { ...A }; }
+    busy.add(id);
+    const o = opt(id), R = { ...A }, at = L3.pos(id);
+    if (at) { R.x = at[0]; R.y = at[1]; }
+    else if (typeof o.near === 'string') {
+      const t = devId(o.near), T = t && t !== id && auto[t] ? resolve(t) : null;
+      if (T) {
+        const side = ISO_SIDES.includes(o.side) ? o.side : 'right', g = num(o.gap) ? o.gap : 1.5, al = o.align;
+        const along = (p, ps, s) => (al === 'start' ? p : al === 'end' ? p + ps - s : p + (ps - s) / 2);
+        if (side === 'right' || side === 'left') { R.x = side === 'right' ? T.x + T.w + g : T.x - g - R.w; R.y = along(T.y, T.d, R.d); }
+        else { R.y = side === 'front' ? T.y + T.d + g : T.y - g - R.d; R.x = along(T.x, T.w, R.w); }
+      }
+    } else if (rowOf[id]) {
+      const { prev, lead, dir, gap } = rowOf[id], Pv = resolve(prev), Ld = resolve(lead);
+      if (dir === 'x') { R.x = Pv.x + Pv.w + gap; R.y = Ld.y; } else { R.y = Pv.y + Pv.d + gap; R.x = Ld.x; }
+    }
+    if (pt2(o.move)) { R.x += o.move[0]; R.y += o.move[1]; }
+    R.x = r2(R.x); R.y = r2(R.y);
+    R.z = r2((at && num(at[2]) ? at[2] : num(o.lift) ? o.lift : 0) + (pt2(o.move) && num(o.move[2]) ? o.move[2] : 0));
+    busy.delete(id);
+    return (rect[id] = R);
+  };
+  for (const id of Object.keys(auto)) resolve(id);
+  const shifted = id => !!L3.pos(id) || (!!auto[id] && (rect[id].x !== auto[id].x || rect[id].y !== auto[id].y));
+
   // ---- boxes, tags and zones in scene coordinates ----
-  const rect = {}, nodes = [], tags = [];
+  const nodes = [], tags = [], onPlat = {}, platPad = {}, platH = {}, floorOf = {}, boxOf = {}, zones = {}, levelNodes = [], rep = { devices: {}, sites: {} };
+  const showTag = o => o.tag !== false && (style.tags !== false || isObj(o.tag) || o.tag === true || o.hero);
+  // the nodes of one block (its member boxes, glow, tag, VM layer) at R; P: the site placement (turned or flipped)
+  const blockNodes = (d, R, P, extra = {}) => {
+    const o = opt(d.id), s = sizeOf(d), own = !!ISO_SIZE[d.t.iso] && s !== ISO_SIZE[d.t.iso], n = d.members.length, stacked = stackedOf(d);
+    const z0 = R.z ?? 0, resized = s !== isoSize(d);
+    d.members.forEach((m, i) => {
+      const off = stacked ? [0, 0] : P.turn ? [0, i * (s[0] + 1.5)] : P.flipX ? [R.w - s[0] - i * (s[0] + 1.5), 0] : [i * (s[0] + 1.5), 0];
+      const at = [r2(R.x + off[0]), r2(R.y + off[1]), stacked ? r2(z0 + i * s[2]) : z0];
+      boxOf[m.id] = { x: at[0], y: at[1], w: P.turn ? s[1] : s[0], d: P.turn ? s[0] : s[1], h: s[2], z: at[2], floor: extra.on ?? null };
+      // generic component: the "shape" primitive, its footprint turned with the site
+      if (d.t.generic) nodes.push({ kind: 'shape', id: m.id, at, shape: d.shape, ...(P.turn ? { facing: 'x' } : {}), ...(resized ? { size: s } : {}), color: d.color, ...(d.icon ? { icon: d.icon } : {}), ...extra });
+      else nodes.push({ use: d.t.iso, id: m.id, at, ...(P.turn ? { facing: 'x' } : {}), ...(own ? { size: s } : {}), ...isoFront(d), ...extra });
+    });
+    // light under the block (only on request: layer "glow", or a hero without "glow": false)
+    const gl = o.glow ?? (o.hero ? true : null);
+    if (gl != null && gl !== false) nodes.unshift({ use: 'glow', under: n > 1 && !stacked ? d.members.map(m => m.id) : d.members[0].id, ...glowSpec(gl) });
+    // docked VMs: the VM layer on the host or the cluster (a stack: on its top box); the tag floats above it
+    const dk = dockList(M, d, DOCK_MAX.iso);
+    const tagFor = stacked ? d.members.at(-1).id : d.members[0].id;
+    if (showTag(o)) {
+      const tg = isObj(o.tag) ? o.tag : {}, lift = tg.lift ?? (dk ? 3.6 : null);
+      tags.push({ use: 'tag', for: tagFor, title: tg.title ?? (n > 1 ? `${d.members[0].label} … ${d.members.at(-1).label}` : d.label ?? d.id), sub: tg.sub ?? d.group ?? d.sub ?? (d.t.generic ? d.role : null) ?? d.t.role, size: tg.size ?? (o.hero ? 0.7 : 0.58),
+        ...(tg.status ? { status: tg.status } : {}), ...(lift != null ? { lift } : {}) });
+    }
+    if (dk) nodes.push({ use: 'vm-layer', on: d.members.map(m => m.id), vms: dk.vms, title: `VMs · ${dk.n}`, ...(n > 1 && !stacked && !dk.perHost ? { lanes: false } : {}) });
+    rep.devices[d.id] = { site: d.site, at: [R.x, R.y, z0], size: s, block: [R.w, R.d, R.h].map(r2), box: [R.x, R.y, r2(R.x + R.w), r2(R.y + R.d)], top: r2(z0 + R.h),
+      ...(n > 1 ? { members: d.members.map(m => m.id), stacked } : {}), auto: !(L3.pos(d.id) || shifted(d.id)), tag: tagFor };
+  };
   local.forEach((L, si) => {
     const P = place[si];
-    for (const d of L.boxes) {
-      const R = P.rect(L.rect[d.id]);
-      if (over[d.id]) { R.x = over[d.id][0]; R.y = over[d.id][1]; }   // override: scene coordinates of the block
-      rect[d.id] = R;
-      const s = ISO_SIZE[d.t.iso] ?? [9, 7, 1.6], n = d.members.length, stacked = n > 1 && n <= STACK;
-      d.members.forEach((m, i) => {
-        const off = stacked ? [0, 0] : P.turn ? [0, i * (s[0] + 1.5)] : P.flipX ? [R.w - s[0] - i * (s[0] + 1.5), 0] : [i * (s[0] + 1.5), 0];
-        nodes.push({ use: d.t.iso, id: m.id, at: [r2(R.x + off[0]), r2(R.y + off[1]), stacked ? r2(i * s[2]) : 0], ...(P.turn ? { facing: 'x' } : {}) });
-      });
-      tags.push({ use: 'tag', for: stacked ? d.members.at(-1).id : d.members[0].id, title: n > 1 ? `${d.members[0].label} … ${d.members.at(-1).label}` : d.label ?? d.id, sub: d.group ?? d.sub ?? d.t.role, size: 0.58 });
-    }
+    for (const d of L.boxes) blockNodes(d, rect[d.id], P);
     // zone in scene coordinates (the local rectangle mapped, grown around moved blocks); label outside the front
     // edge (edge 2); the mirrored half like engine/sites.mjs (corner order reversed, label on edge 0, at 1-at)
     const z = L.zone, c = [[z.x0, z.y0], [z.x1, z.y1]].map(p => P.pt(p));
     let X0 = Math.min(c[0][0], c[1][0]), X1 = Math.max(c[0][0], c[1][0]), Y0 = Math.min(c[0][1], c[1][1]), Y1 = Math.max(c[0][1], c[1][1]);
-    for (const d of L.boxes) if (over[d.id]) { const R = rect[d.id]; X0 = Math.min(X0, R.x - ZM); X1 = Math.max(X1, R.x + R.w + ZM); Y0 = Math.min(Y0, R.y - ZM); Y1 = Math.max(Y1, R.y + R.d + ZM); }
+    const so = L3.site(L.site.id);
+    // "fit": the zone hugs this site's own blocks (the automatic one is as wide and deep as the largest site, so that
+    // mirrored sites line up); the back edge still runs through the middle of the edge tier (perimeter)
+    if (so.fit === true && L.boxes.length) {
+      const rs = L.boxes.map(d => rect[d.id]), eg = L.boxes.filter(d => d.t.tier === 'edge').map(d => rect[d.id]);
+      X0 = Math.min(...rs.map(r => r.x)) - ZM; X1 = Math.max(...rs.map(r => r.x + r.w)) + ZM; Y1 = Math.max(...rs.map(r => r.y + r.d)) + ZM;
+      Y0 = eg.length ? Math.min(...eg.map(r => r.y + r.d / 2)) : Math.min(...rs.map(r => r.y)) - ZM;
+    }
+    for (const d of L.boxes) if (shifted(d.id)) { const R = rect[d.id]; X0 = Math.min(X0, R.x - ZM); X1 = Math.max(X1, R.x + R.w + ZM); Y0 = Math.min(Y0, R.y - ZM); Y1 = Math.max(Y1, R.y + R.d + ZM); }
+    const g = num(so.grow) ? [so.grow, so.grow, so.grow, so.grow] : Array.isArray(so.grow) && so.grow.length === 4 && so.grow.every(num) ? so.grow : null;
+    if (g) { X0 -= g[0]; Y0 -= g[1]; X1 += g[2]; Y1 += g[3]; }
     [X0, X1, Y0, Y1] = [X0, X1, Y0, Y1].map(r2);
-    let poly = P.turn ? [[X1, Y0], [X1, Y1], [X0, Y1], [X0, Y0]] : [[X0, Y0], [X1, Y0], [X1, Y1], [X0, Y1]];
-    let label = [{ text: L.site.name, edge: 2, at: 0.5, offset: -1.3, size: 1.2, color: '#ffffff', opacity: 0.9, italic: true },
-      ...(L.site.sub ? [{ text: L.site.sub, edge: 2, at: 0.5, offset: -2.5, size: 0.55, color: '#9FB3CC' }] : [])];
+    // the layer's own zone outline (scene coordinates, any polygon) replaces the computed rectangle
+    const poly = so.zone ?? (P.turn ? [[X1, Y0], [X1, Y1], [X0, Y1], [X0, Y0]] : [[X0, Y0], [X1, Y0], [X1, Y1], [X0, Y1]]);
+    let label = [{ text: L.site.name, edge: 2, at: 0.5, offset: -1.3, size: 1.2, color: '$text', opacity: 0.9, italic: true },
+      ...(L.site.sub ? [{ text: L.site.sub, edge: 2, at: 0.5, offset: -2.5, size: 0.55, color: '$textMuted' }] : [])];
     if (P.turn) label = label.map(l => ({ ...l, edge: 0, at: 1 - l.at }));
-    nodes.unshift({ use: 'zone', poly, fill: null, stroke: '#ffffff', width: 3, dash: [16, 10], label });
+    // label of the layer: the edge (front | back | left | right or an index), the place along it, size, distance, text
+    if (isObj(so.label)) {
+      const sl = so.label, k = num(sl.size) ? sl.size / 1.2 : 1, e = sl.edge != null ? sideEdge(poly, sl.edge) : null;
+      label = label.map((l, i) => {
+        const size = k !== 1 ? r2(l.size * (l.size > 1 ? k : Math.max(1, k))) : l.size, dist = Math.abs(l.offset) * k + (num(sl.offset) ? sl.offset : 0);
+        const edge = e ?? l.edge;
+        return { ...l, ...(i === 0 && sl.text != null ? { text: String(sl.text) } : {}), ...(i === 1 && sl.sub != null ? { text: String(sl.sub) } : {}), edge, ...(num(sl.at) ? { at: sl.at } : {}),
+          ...(k !== 1 || e != null || num(sl.offset) ? { size, offset: r2(outsideOffset(poly, edge, dist)) } : {}) };
+      });
+    }
+    const zn = { use: 'zone', poly, fill: null, stroke: '$edge', width: 3, dash: [16, 10], label };
+    MODEL_SITES.set(zn, L.site.id);
+    nodes.unshift(zn);
+    zones[L.site.id] = poly;
+    rep.sites[L.site.id] = { zone: poly, box: [Math.min(...poly.map(p => p[0])), Math.min(...poly.map(p => p[1])), Math.max(...poly.map(p => p[0])), Math.max(...poly.map(p => p[1]))].map(r2),
+      label: { edge: label[0].edge, at: label[0].at }, move: L3.siteMove(L.site.id), auto: !so.zone && !g };
+    // platforms of the layer: a graphite step under the named devices (their boxes stand on it)
+    for (const pf of Array.isArray(so.platforms) ? so.platforms : []) {
+      if (!isObj(pf)) continue;
+      const ms = (pf.members ?? []).map(devId).filter(id => id && rect[id] && L.boxes.some(b => b.id === id));
+      if (!ms.length) continue;
+      const pad = num(pf.pad) ? pf.pad : 1, ph = num(pf.height) ? pf.height : 0.6, rs = ms.map(id => rect[id]), x0 = Math.min(...rs.map(r => r.x)) - pad, y0 = Math.min(...rs.map(r => r.y)) - pad;
+      const pid = pf.id ?? `${L.site.id}-platform`, w = Math.max(...rs.map(r => r.x + r.w)) + pad - x0, dd = Math.max(...rs.map(r => r.y + r.d)) + pad - y0;
+      nodes.splice(1, 0, { use: 'platform', id: pid, at: [r2(x0), r2(y0), 0], size: [r2(w), r2(dd), ph], title: pf.title ?? '', ...(pf.glow ? { glow: pf.glow } : {}) });
+      const mem = new Set(ms.flatMap(id => M.byId[id].members.map(m => m.id)));
+      for (const nd of nodes) if (mem.has(nd.id)) nd.on = pid;
+      for (const id of ms) { onPlat[id] = pid; rep.devices[id].on = pid; rep.devices[id].top = r2(rep.devices[id].top + ph); }
+      for (const m of mem) if (boxOf[m]) boxOf[m].z = r2(boxOf[m].z + ph);
+      platPad[pid] = pad; platH[pid] = ph;
+    }
+    // levels of the layer: an upper floor above the back of the site with its devices in a row
+    let floorTop = Math.max(0, ...L.boxes.map(d => (rect[d.id].z ?? 0) + rect[d.id].h)) + (Object.values(platH).length ? 0.6 : 0);
+    (Array.isArray(so.levels) ? so.levels : []).forEach((lv, li) => {
+      if (!isObj(lv)) return;
+      const ms = M.devices.filter(d => levelOf[d.id] === li && d.site === L.site.id && d.views.includes('iso'));
+      const lid = lv.id ?? `${L.site.id}-level-${li + 1}`, pad = 1.5;
+      const fs = ms.map(fp), tw = fs.reduce((a, f) => a + f[0], 0) + GAPX * Math.max(0, ms.length - 1), dmax = Math.max(4, ...fs.map(f => f[1]));
+      const w = Math.max(10, tw + 2 * pad), dd = dmax + 2 * pad + 1;
+      // default: above the strip behind the site's back edge, so it covers none of the floor's devices
+      const at = pt2(lv.at) ? lv.at : [r2(X0 + Math.max(0, (X1 - X0 - w) / 2)), r2(Y0 - dd - 1)];
+      const zl = num(lv.z) ? lv.z : r2(floorTop + 3.5);
+      levelNodes.push({ use: 'level', id: lid, at: [r2(at[0]), r2(at[1])], z: zl, size: [r2(pt2(lv.size) ? lv.size[0] : w), r2(pt2(lv.size) ? lv.size[1] : dd)], title: lv.title ?? `LEVEL ${li + 1}` });
+      let x = at[0] + ((pt2(lv.size) ? lv.size[0] : w) - tw) / 2;
+      ms.forEach((d, i) => {
+        const R = { x: r2(x), y: r2(at[1] + pad), w: fs[i][0], d: fs[i][1], h: fs[i][2], z: 0, floor: lid };
+        x += fs[i][0] + GAPX;
+        const o = opt(d.id);
+        if (pt2(o.move)) { R.x = r2(R.x + o.move[0]); R.y = r2(R.y + o.move[1]); }
+        rect[d.id] = R; floorOf[d.id] = lid;
+        blockNodes(d, R, { turn: false }, { on: lid });
+        rep.devices[d.id].on = lid; rep.devices[d.id].level = { id: lid, z: zl };
+      });
+      floorTop = zl + 0.6 + Math.max(0, ...fs.map(f => f[2]));
+    });
   });
+  // levels need a floor for everything else (an invisible ground level spanning the whole picture)
+  if (levelNodes.length) {
+    const all = Object.values(rect), zs = Object.values(zones).flat(), xs = [...all.flatMap(r => [r.x, r.x + r.w]), ...zs.map(p => p[0])], ys = [...all.flatMap(r => [r.y, r.y + r.d]), ...zs.map(p => p[1])];
+    nodes.unshift({ use: 'level', id: 'ground', at: [r2(Math.min(...xs) - 2), r2(Math.min(...ys) - 2), 0], size: [r2(Math.max(...xs) - Math.min(...xs) + 4), r2(Math.max(...ys) - Math.min(...ys) + 4), 0.01],
+      slab: { faces: { top: { fill: 'none' }, front: { fill: 'none' }, side: { fill: 'none' } }, edges: { opacity: 0 }, shadow: false } }, ...levelNodes);
+  }
 
   // ---- outside world: behind the edge tier, on the mirror axis (or centred) ----
   const outside = M.devices.filter(d => d.t.tier === 'outside' && d.views.includes('iso'));
-  const edges = M.devices.filter(d => d.t.tier === 'edge' && rect[d.id]);
+  const edges = M.devices.filter(d => d.t.tier === 'edge' && rect[d.id] && !floorOf[d.id]);
   outside.forEach((d, i) => {
     let at;
     if (mirror) {
@@ -337,9 +628,18 @@ export function toIso(M) {
       const mid = M.sites.length > 1 ? (zx(0)[1] + zx(1)[0]) / 2 : cs.reduce((a, r) => a + r.x + r.w / 2, 0) / Math.max(cs.length, 1);
       at = [r2(mid + i * 10), r2(Math.min(...cs.map(r => r.y)) - 10)];
     }
-    at = over[d.id] ?? at;
-    nodes.push({ use: 'cloud', id: d.id, at, title: d.label ?? d.t.role.toUpperCase(), size: 3.2 });
+    const o = opt(d.id), auto0 = at;
+    if (L3.pos(d.id)) at = L3.pos(d.id).slice(0, 2);
+    else if (typeof o.near === 'string' && rect[devId(o.near)]) {
+      const T = rect[devId(o.near)], side = ISO_SIDES.includes(o.side) ? o.side : 'back', g = (num(o.gap) ? o.gap : 4) + 1.6;
+      at = side === 'back' ? [T.x + T.w / 2, T.y - g] : side === 'front' ? [T.x + T.w / 2, T.y + T.d + g] : side === 'left' ? [T.x - g, T.y + T.d / 2] : [T.x + T.w + g, T.y + T.d / 2];
+    }
+    if (pt2(o.move)) at = [at[0] + o.move[0], at[1] + o.move[1]];
+    at = at.map(r2);
+    const size = num(o.scale) ? r2(3.2 * o.scale) : typeof o.size === 'string' && ISO_SIZES[o.size] ? r2(3.2 * ISO_SIZES[o.size][0]) : 3.2;
+    nodes.push({ use: 'cloud', id: d.id, at, title: d.label ?? d.t.role.toUpperCase(), size });
     rect[d.id] = { x: at[0] - 0.5, y: at[1] - 0.5, w: 1, d: 1, point: true };
+    rep.devices[d.id] = { site: null, at, size: [size], box: [r2(at[0] - size / 2), r2(at[1] - size / 2), r2(at[0] + size / 2), r2(at[1] + size / 2)], cloud: true, auto: at[0] === auto0[0] && at[1] === auto0[1] };
   });
 
   // ---- routing: orthogonal floor routes; visible faces (front = y + d, right = x + w) preferred ----
@@ -351,6 +651,9 @@ export function toIso(M) {
     const m = 0.05, x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1]);
     return x1 > r.x + m && x0 < r.x + r.w - m && y1 > r.y + m && y0 < r.y + r.d - m;
   };
+  // the zones of the sites as boxes: a route between two sites must not run through a third one
+  const zoneBox = Object.fromEntries(Object.entries(zones).map(([id, p]) => { const xs = p.map(q => q[0]), ys = p.map(q => q[1]); return [id, { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), d: Math.max(...ys) - Math.min(...ys) }]; }));
+  const siteOf = id => M.byId[id]?.site ?? null;
   const drawn = [];
   const overlap = (p, q) => {
     let c = 0;
@@ -361,34 +664,54 @@ export function toIso(M) {
     }
     return c;
   };
-  const cost = (pts, skip, hidden) => {
-    let c = hidden;
+  // hits: boxes on the way (other boxes with a margin, the two end boxes only when a segment runs through their
+  // inside) and zones of sites the route does not belong to; boxes on another floor (level) do not count
+  const hits = (pts, skip) => {
+    const fl = floorOf[skip[0]] ?? null, own = new Set(skip.map(siteOf));
+    let c = 0;
     for (let i = 0; i < pts.length - 1; i++) {
-      // other boxes with a margin; the two end boxes only when a segment runs through their inside
-      for (const [id, r] of Object.entries(rect)) if (!r.point && (skip.includes(id) ? segInside(pts[i], pts[i + 1], r) : segHits(pts[i], pts[i + 1], r))) c += 100;
-      c += Math.abs(pts[i + 1][0] - pts[i][0]) + Math.abs(pts[i + 1][1] - pts[i][1]) + overlap(pts[i], pts[i + 1]);
+      for (const [id, r] of Object.entries(rect)) if (!r.point && (floorOf[id] ?? null) === fl && (skip.includes(id) ? segInside(pts[i], pts[i + 1], r) : segHits(pts[i], pts[i + 1], r))) c += 100;
+      for (const [sid, z] of Object.entries(zoneBox)) if (!own.has(sid) && segInside(pts[i], pts[i + 1], z)) c += 50;
     }
+    return c;
+  };
+  const cost = (pts, skip, hidden) => {
+    let c = hidden + hits(pts, skip);
+    for (let i = 0; i < pts.length - 1; i++) c += Math.abs(pts[i + 1][0] - pts[i][0]) + Math.abs(pts[i + 1][1] - pts[i][1]) + overlap(pts[i], pts[i + 1]);
     return c + pts.length * 2;
   };
   // the middle of a face and its outward normal; back and left faces are hidden behind the box (penalty grows with its height)
   const FACES = { front: [[0.5, 1], [0, 1]], right: [[1, 0.5], [1, 0]], back: [[0.5, 0], [0, -1]], left: [[0, 0.5], [-1, 0]] };
-  const face = (R, f) => { const [[u, v], n] = FACES[f]; return { p: [R.x + R.w * u, R.y + R.d * v], n }; };
+  const face = (R, f, t = null) => { const [[u, v], n] = FACES[f], uu = t != null && n[0] === 0 ? t : u, vv = t != null && n[1] === 0 ? t : v; return { p: [R.x + R.w * uu, R.y + R.d * vv], n }; };
   const simplify = pts => pts.filter((p, i, arr) => i === 0 || Math.abs(p[0] - arr[i - 1][0]) > 1e-6 || Math.abs(p[1] - arr[i - 1][1]) > 1e-6)
     .filter((p, i, arr) => {
       if (i === 0 || i === arr.length - 1) return true;
       const a = arr[i - 1], b = arr[i + 1];
       return !((Math.abs(a[0] - p[0]) < 1e-6 && Math.abs(b[0] - p[0]) < 1e-6) || (Math.abs(a[1] - p[1]) < 1e-6 && Math.abs(b[1] - p[1]) < 1e-6));
     });
-  const route = (ia, ib) => {
+  // a face given by the layer: "front" | "back" | "left" | "right", optionally with a share ("front:0.3")
+  const faceOpt = v => { if (typeof v !== 'string') return null; const [f, t] = v.split(':'); return FACES[f] ? { f, t: t == null ? null : Math.max(0, Math.min(1, +t)) } : null; };
+  const route = (ia, ib, ends = {}) => {
     const A = rect[ia], B = rect[ib];
     let best;
     if (B.point) {   // outside world: out at the back, then across
       const cxA = A.x + A.w / 2, cyB = B.y + 0.5, cxB = B.x + 0.5;
       best = [[cxA, A.y], [cxA, cyB], [cxB, cyB]].map(q => q.map(r2));
+      // when that runs through another site (a site of a second row in front of the first): across first, or along a
+      // corridor beside the sites in the way, whichever hits least
+      if (hits(best, [ia, ib])) {
+        const cyA = A.y + A.d / 2, side = cxB >= cxA ? A.x + A.w : A.x, cands = [[[side, cyA], [cxB, cyA], [cxB, cyB]]];
+        for (const z of Object.values(zoneBox)) for (const cx of [z.x - 1.5, z.x + z.w + 1.5]) {
+          const sx = cx >= cxA ? A.x + A.w : A.x;
+          cands.push([[sx, cyA], [cx, cyA], [cx, cyB], [cxB, cyB]]);
+        }
+        const all = [best, ...cands.map(c => simplify(c.map(q => q.map(r2))))].map(p => ({ p, c: cost(p, [ia, ib], 0) }));
+        best = all.sort((p, q) => p.c - q.c)[0].p;
+      }
     } else {
-      const cands = [];
-      for (const fa of Object.keys(FACES)) for (const fb of Object.keys(FACES)) {
-        const a = face(A, fa), b = face(B, fb), o = 1.2;
+      const cands = [], fa0 = faceOpt(ends.start), fb0 = faceOpt(ends.end);
+      for (const fa of fa0 ? [fa0.f] : Object.keys(FACES)) for (const fb of fb0 ? [fb0.f] : Object.keys(FACES)) {
+        const a = face(A, fa, fa0?.t), b = face(B, fb, fb0?.t), o = 1.2;
         const a1 = [a.p[0] + a.n[0] * o, a.p[1] + a.n[1] * o], b1 = [b.p[0] + b.n[0] * o, b.p[1] + b.n[1] * o];
         const hidden = (/back|left/.test(fa) ? 40 + 15 * (A.h ?? 1) : 0) + (/back|left/.test(fb) ? 40 + 15 * (B.h ?? 1) : 0);
         for (const mid of [[b1[0], a1[1]], [a1[0], b1[1]]]) cands.push({ p: simplify([a.p, a1, mid, b1, b.p].map(q => q.map(r2))), hidden });
@@ -400,13 +723,78 @@ export function toIso(M) {
   };
   const tube = (a, b, l, k) => ({ use: 'tunnel', from: [r2(a[0] + (b[0] - a[0]) * k), r2(a[1] + (b[1] - a[1]) * k)], to: [r2(b[0] - (b[0] - a[0]) * k), r2(b[1] - (b[1] - a[1]) * k)],
     label: { text: l.label ?? 'VPN', size: 0.6 }, legend: l.label ?? 'Site-to-site VPN' });
-  const lines = [];
+  // the layer's route hints: the ends on the faces of the two boxes nearest to the first / last via point
+  const edgePt = (R, q) => {
+    if (R.point) return [r2(R.x + 0.5), r2(R.y + 0.5)];
+    const inX = q[0] >= R.x && q[0] <= R.x + R.w, inY = q[1] >= R.y && q[1] <= R.y + R.d;
+    if (inX && !inY) return [r2(q[0]), r2(q[1] < R.y ? R.y : R.y + R.d)];
+    if (inY && !inX) return [r2(q[0] < R.x ? R.x : R.x + R.w), r2(q[1])];
+    return Object.keys(FACES).map(f => face(R, f).p).sort((a, b) => Math.hypot(a[0] - q[0], a[1] - q[1]) - Math.hypot(b[0] - q[0], b[1] - q[1]))[0].map(r2);
+  };
+  const viaPath = (ia, ib, via) => { const v = via.map(q => q.map(r2)); return [edgePt(rect[ia], v[0]), ...v, edgePt(rect[ib], v.at(-1))].filter((q, i, a) => !i || Math.hypot(q[0] - a[i - 1][0], q[1] - a[i - 1][1]) > 1e-6); };
+  const longest = p => { let b = 0; for (let i = 1; i < p.length - 1; i++) if (Math.hypot(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]) > Math.hypot(p[b + 1][0] - p[b][0], p[b + 1][1] - p[b][1])) b = i; return b; };
+  const steps = [];
+  // a numbered step marker (badge) on the longest segment of a drawn path (z: above the floor, or the given height)
+  const stepOn = (p, lo, text, z = 1.4) => {
+    if (lo.step == null || lo.step === false) return;
+    const st = isObj(lo.step) ? lo.step : { n: lo.step }, b = longest(p), a = p[b], c = p[b + 1], k = num(st.at) ? st.at : 0.5;
+    steps.push({ use: 'badge', at: [r2(a[0] + (c[0] - a[0]) * k), r2(a[1] + (c[1] - a[1]) * k), z], n: String(st.n ?? steps.length + 1), legend: st.text ?? text });
+  };
+  // a line between two devices on the same platform (or level) lies on it; a line from the floor to a device on a
+  // platform stops at the platform's edge, a beam climbs onto it with a short ramp (beams take heights per point)
+  const onOf = (a, b) => (onPlat[a] && onPlat[a] === onPlat[b] ? { on: onPlat[a] } : floorOf[a] && floorOf[a] === floorOf[b] ? { on: floorOf[a] } : {});
+  const platEnds = (p, a, b, beam) => {
+    if (onOf(a, b).on || !(onPlat[a] || onPlat[b]) || p.length < 2) return p;
+    let q = p.map(v => [v[0], v[1], v[2] ?? 0]);
+    const end = (pts, id) => {
+      if (!onPlat[id]) return pts;
+      const k = platPad[onPlat[id]], hh = platH[onPlat[id]], [e, n] = pts, L = Math.hypot(n[0] - e[0], n[1] - e[1]);
+      if (L < k + (beam ? 0.8 : 0.1)) return pts;
+      const at = t => [r2(e[0] + (n[0] - e[0]) * t / L), r2(e[1] + (n[1] - e[1]) * t / L)];
+      return beam ? [[e[0], e[1], hh], [...at(k), hh], [...at(k + 0.7), 0], ...pts.slice(1)] : [[...at(k), 0], ...pts.slice(1)];
+    };
+    q = end(q, a); q = end(q.reverse(), b).reverse();
+    return beam ? q : q.map(v => [v[0], v[1]]);
+  };
+  const beamOf = (type, p, lo, text, ends = []) => ({ use: 'beam', path: p, z: 0.05, ...onOf(...ends), colors: beamColors(M.linkTypes[type]?.color), label: lo.label ? { text: lo.label, at: num(lo.labelAt) ? lo.labelAt : 0.5 } : [],
+    legend: lo.step != null && lo.step !== false ? false : lo.legend ?? text ?? false, ...(num(lo.width) ? { width: lo.width } : {}) });
+  // a link between two floors: on the floor to the riser of the upper level, up, and on to the device there
+  const risers = {};
+  const levelPath = (ia, ib) => {
+    const [lo, hi] = floorOf[ib] ? [ia, ib] : [ib, ia], lid = floorOf[hi], lv = levelNodes.find(n => n.id === lid);
+    if (!risers[lid]) { risers[lid] = [r2(lv.at[0] + lv.size[0] - 2.4), r2(lv.at[1] + lv.size[1] - 2.2)]; nodes.push({ use: 'level', riser: { at: risers[lid], from: floorOf[lo] ?? 'ground', to: lid } }); }
+    const rc = [risers[lid][0] + 0.7, risers[lid][1] + 0.7], A = rect[lo], B = rect[hi], lvA = floorOf[lo] ?? 0;
+    const a = edgePt(A, rc), b = edgePt(B, rc);
+    const p = [[...a, lvA], [rc[0], a[1], lvA], [...rc, lvA], [...rc, lid], [rc[0], b[1], lid], [...b, lid]].filter((q, i, s) => !i || q[0] !== s[i - 1][0] || q[1] !== s[i - 1][1] || q[2] !== s[i - 1][2]);
+    return lo === ia ? p : p.reverse();
+  };
+  const lines = [], linkPaths = [], linkRep = {};
+  const keyOf = l => `${l.from}>${l.to}#${l.type}`;
   for (const l of M.links) {
     if (!rect[l.from] || !rect[l.to]) continue;
-    const A = M.byId[l.from], B = M.byId[l.to];
+    const A = M.byId[l.from], B = M.byId[l.to], lo = L3.link(l);
+    if (lo.style === 'hidden') { linkRep[keyOf(l)] = { kind: 'link', style: 'hidden' }; continue; }
     const n = Math.max(A.members.length, B.members.length);
     const fan = n > 1 && (A.t.tier === 'network' || B.t.tier === 'network');
     const [ia, ib] = rect[l.from].point ? [l.to, l.from] : [l.from, l.to];
+    const text = lo.label ?? l.label ?? M.linkTypes[l.type]?.legend;
+    if ((floorOf[ia] ?? null) !== (floorOf[ib] ?? null) && !rect[ib].point) {
+      const p = levelPath(ia, ib);
+      lines.push(ref(beamOf(l.type, p, { legend: false, ...lo }, text), l, 'link'));
+      linkPaths.push({ from: l.from, to: l.to, path: p }); linkRep[keyOf(l)] = { kind: 'link', style: 'beam', path: p };
+      stepOn(p, lo, text, r2((floorOf[ib] ? levelNodes.find(x => x.id === floorOf[ib]).z : 0) + 1.4));
+      continue;
+    }
+    if (lo.via || lo.style || lo.step != null || lo.start || lo.end) {
+      const p = Array.isArray(lo.via) && lo.via.length && lo.via.every(pt2) ? viaPath(ia, ib, lo.via) : route(ia, ib, lo);
+      if (lo.via) for (let i = 0; i < p.length - 1; i++) drawn.push([p[i], p[i + 1]]);
+      const asBeam = lo.style === 'beam' || (l.type === 'vpn' && lo.style !== 'line');
+      lines.push(ref(asBeam ? beamOf(l.type, platEnds(p, ia, ib, true), { ...lo, ...(l.type === 'vpn' && lo.style !== 'beam' ? { legend: false } : {}) }, text, [ia, ib]) : { use: 'line', type: l.type, path: platEnds(p, ia, ib, false), width: num(lo.width) ? lo.width : 3, ...(fan ? { bond: n } : {}), ...onOf(ia, ib) }, l, 'link'));
+      if (l.type === 'vpn' && lo.style !== 'line') lines.push(ref(tube(p[longest(p)], p[longest(p) + 1], l, 0.22), l, 'link'));
+      stepOn(p, lo, text, floorOf[ia] ? r2(levelNodes.find(x => x.id === floorOf[ia]).z + 1.4) : 1.4);
+      linkPaths.push({ from: l.from, to: l.to, path: p }); linkRep[keyOf(l)] = { kind: 'link', style: asBeam ? 'beam' : 'line', path: p };
+      continue;
+    }
     if (l.type === 'vpn') {
       let p;
       const sa = M.sites.findIndex(s => s.id === A.site), sb = M.sites.findIndex(s => s.id === B.site);
@@ -421,64 +809,159 @@ export function toIso(M) {
         p = [[r2(Lr.x + Lr.w), cy], [r2(Rr.x), cy]];
       } else p = route(ia, ib);
       // the VPN is a beam (thin lines are not lifted into a tube) running through a glass tube on its longest segment
-      lines.push({ use: 'beam', type: 'vpn', path: p, legend: false, label: [] });
+      lines.push(ref({ use: 'beam', type: 'vpn', path: p, legend: false, label: [] }, l, 'link'));
       let best = 0;
       for (let i = 1; i < p.length - 1; i++) if (Math.hypot(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]) > Math.hypot(p[best + 1][0] - p[best][0], p[best + 1][1] - p[best][1])) best = i;
-      lines.push(tube(p[best], p[best + 1], l, 0.22));
+      lines.push(ref(tube(p[best], p[best + 1], l, 0.22), l, 'link'));
+      linkPaths.push({ from: l.from, to: l.to, path: p }); linkRep[keyOf(l)] = { kind: 'link', style: 'beam', path: p };
       continue;
     }
-    lines.push({ use: 'line', type: l.type, path: route(ia, ib), width: 3, ...(fan ? { bond: n } : {}) });
+    const p = route(ia, ib);
+    lines.push(ref({ use: 'line', type: l.type, path: platEnds(p, ia, ib, false), width: 3, ...(fan ? { bond: n } : {}), ...onOf(ia, ib) }, l, 'link'));
+    linkPaths.push({ from: l.from, to: l.to, path: p }); linkRep[keyOf(l)] = { kind: 'link', style: 'line', path: p };
   }
-  // relations: relation arcs between the blocks (label at the apex), in the colour of the relation type
-  const top = id => { const d = M.byId[id]; return d.members.length > 1 && d.members.length <= STACK ? d.members.at(-1).id : d.members[0].id; };
-  const arcs = M.relations.filter(r => rect[r.from] && rect[r.to]).map(rel => ({ use: 'arc', from: top(rel.from), to: top(rel.to), label: rel.label ?? rel.type,
-    color: M.linkTypes[rel.type]?.color ?? '#3CC98A', heads: rel.both ? 'both' : 'end', ...(rel.dash ? { dash: rel.dash } : {}) }));
-  return { links: usedTypes(M, M.links), legend: { font: 24, position: 'bottom-left', title: 'LEGEND' }, nodes: [...nodes.filter(n => n.use === 'zone'), ...lines, ...nodes.filter(n => n.use !== 'zone'), ...tags, ...arcs] };
+  // relations: relation arcs between the blocks (label at the apex), in the colour of the relation type; an arc that
+  // would cross a device on screen gets a height that crosses fewer
+  const top = id => { const d = M.byId[id]; return stackedOf(d) ? d.members.at(-1).id : d.members[0].id; };
+  const arcs = [], arcLabels = [];
+  for (const rel of M.relations.filter(r => rect[r.from] && rect[r.to])) {
+    const lo = L3.link(rel), text = lo.label ?? rel.label ?? rel.type;
+    if (lo.style === 'hidden') { linkRep[keyOf(rel)] = { kind: 'relation', style: 'hidden' }; continue; }
+    if (lo.style === 'beam' || lo.style === 'line') {
+      const p = Array.isArray(lo.via) && lo.via.length && lo.via.every(pt2) ? viaPath(rel.from, rel.to, lo.via) : route(rel.from, rel.to, lo);
+      if (lo.style === 'beam') lines.push(ref(beamOf(rel.type, platEnds(p, rel.from, rel.to, true), lo, text, [rel.from, rel.to]), rel, 'relation'));
+      else lines.push(ref({ use: 'line', path: platEnds(p, rel.from, rel.to, false), stroke: M.linkTypes[rel.type]?.color ?? '#3CC98A', width: num(lo.width) ? lo.width : 3, ...(rel.dash ? { dash: rel.dash } : {}), ...onOf(rel.from, rel.to) }, rel, 'relation'));
+      stepOn(p, lo, text);
+      linkRep[keyOf(rel)] = { kind: 'relation', style: lo.style, path: p };
+      continue;
+    }
+    const ta = boxOf[top(rel.from)], tb = boxOf[top(rel.to)], ends = [ta, tb].map(b => b && [b.x + b.w / 2, b.y + b.d / 2, b.z + b.h]);
+    const skip = new Set([...M.byId[rel.from].members, ...M.byId[rel.to].members].map(m => m.id));
+    const ah = ends[0] && ends[1] ? arcHeight(ends[0], ends[1], Object.entries(boxOf).filter(([id]) => !skip.has(id)).map(([, b]) => b), arcLabels, text) : null;
+    if (ah) arcLabels.push(ah.label);
+    const H = lo.height ?? ah?.height ?? null;
+    arcs.push(ref({ use: 'arc', from: top(rel.from), to: top(rel.to), label: text,
+      color: M.linkTypes[rel.type]?.color ?? '#3CC98A', heads: rel.both ? 'both' : 'end', ...(rel.dash ? { dash: rel.dash } : {}), ...(H != null ? { height: H } : {}) }, rel, 'relation'));
+    stepOn([rect[rel.from], rect[rel.to]].map(r => [r.x + r.w / 2, r.y + r.d / 2]), lo, text);
+    linkRep[keyOf(rel)] = { kind: 'relation', style: 'arc', ...(H != null ? { height: H } : {}) };
+  }
+  // decorations: free nodes of the layer, anchored to the blocks and site zones placed above
+  const rects = {};
+  for (const [id, r] of Object.entries(rect)) rects[id] = { ...r, ...(rep.devices[id]?.on && !floorOf[id] ? { z: (r.z ?? 0) + (platH[rep.devices[id].on] ?? 0) } : {}) };
+  const deco = decorationNodes(L3.decorations, { rect: rects, zone: zones, memberOf: L3.memberOf, paths: linkPaths, warn });
+  // a block standing outside its site's zone (an own "zone" that no longer fits, a moved site whose zone stayed)
+  const inPoly = (poly, q) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > q[1]) !== (b[1] > q[1]) && q[0] < (b[0] - a[0]) * (q[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+  for (const [id, v] of Object.entries(rep.devices)) if (v.site && zones[v.site] && !v.level && !inPoly(zones[v.site], [(v.box[0] + v.box[2]) / 2, (v.box[1] + v.box[3]) / 2]))
+    warn(`3D layout: "${id}" stands outside the zone of site "${v.site}" (move it back, or fix the site's "zone": a site's "move" does not shift an own "zone")`);
+  // the legend corners, best first (an estimate of how much of the card would cover zones or devices); "auto" takes the best
+  const lg = style.legend, longText = Math.max(10, ...Object.values(usedTypes(M, M.links)).map(t => String(t.legend ?? '').length), ...steps.map(b => String(b.legend ?? '').length), ...deco.items.map(i => String(i.text).length));
+  const rows = Object.keys(usedTypes(M, M.links)).length + steps.length + deco.items.length + new Set(tags.map(t => t.status).filter(Boolean)).size + lines.filter(n => n.use === 'tunnel' || (n.use === 'beam' && n.legend)).length;
+  const corners = legendCorners(Object.values(zones), Object.values(boxOf), Math.max(1, rows), { longest: Math.min(40, longText), paths: linkPaths.map(l => l.path) });
+  const pos0 = typeof lg === 'string' ? lg : isObj(lg) && lg.position ? lg.position : 'bottom-left', position = pos0 === 'auto' ? corners[0]?.corner ?? 'bottom-left' : pos0;
+  const legend = lg === false ? null : { font: 24, position, title: 'LEGEND',
+    ...(isObj(lg) ? Object.fromEntries(Object.entries(lg).filter(([k]) => k !== 'position')) : {}), ...(deco.items.length ? { items: [...(isObj(lg) && Array.isArray(lg.items) ? lg.items : []), ...deco.items] } : {}) };
+  const crop = Array.isArray(style.crop) && style.crop.length === 2 && style.crop.every(pt2) ? { crop: style.crop } : {};
+  const scene = { links: usedTypes(M, M.links), ...(legend ? { legend } : {}), ...(num(style.pad) ? { pad: style.pad } : {}), ...crop,
+    nodes: [...nodes.filter(n => n.use === 'zone' || n.use === 'level'), ...lines, ...nodes.filter(n => n.use !== 'zone' && n.use !== 'level'), ...tags, ...arcs, ...steps, ...deco.nodes] };
+  // the layout report (tools/model.mjs --layout): where everything stands, so a second pass can adjust it
+  const devs = Object.entries(rep.devices).filter(([, v]) => !v.cloud);
+  const overlaps = [];
+  for (let i = 0; i < devs.length; i++) for (let j = i + 1; j < devs.length; j++) {
+    const [a, A] = devs[i], [b, B] = devs[j];
+    if ((A.on ?? '') !== (B.on ?? '') && (A.level || B.level)) continue;
+    if (A.box[0] < B.box[2] - 0.01 && B.box[0] < A.box[2] - 0.01 && A.box[1] < B.box[3] - 0.01 && B.box[1] < A.box[3] - 0.01 && A.at[2] < B.top - 0.01 && B.at[2] < A.top - 0.01) overlaps.push([a, b]);
+  }
+  const allBoxes = [...Object.values(rep.devices).map(v => v.box), ...Object.values(rep.sites).map(v => v.box)];
+  const report = { unit: 40, axes: 'x: right (to the lower right), y: front (to the lower left), z: up; grid units',
+    picture: { box: allBoxes.length ? [Math.min(...allBoxes.map(b => b[0])), Math.min(...allBoxes.map(b => b[1])), Math.max(...allBoxes.map(b => b[2])), Math.max(...allBoxes.map(b => b[3]))].map(r2) : null, legend: legend?.position ?? null, legendCorners: Object.fromEntries(corners.map(c => [c.corner, c.covered])) },
+    devices: rep.devices, sites: rep.sites, links: linkRep, overlaps, warnings };
+  ISO_INFO.set(scene, { report, warnings });
+  return scene;
 }
 
 // ======================================================================================================
-// Rack: one cabinet per site. Zone "top" packs downwards from the top unit (patch, firewall, switch, servers),
-// zone "bottom" upwards from U1 (UPS, tape, backup, storage: heavy at the bottom); free units stay in the middle
+// Rack: one or more cabinets per site ("racks": n or a list of named racks). Zone "top" packs downwards from the top
+// unit (patch, firewall, switch, servers), zone "bottom" upwards from U1 (UPS, tape, backup, storage: heavy at the
+// bottom); free units stay in the middle. A device goes into the rack it is pinned to ("rack": n | "name" on the
+// device, or { rack } in layout.rack), else the site's default rack; when that is full, into the next one.
+// layout.rack: { id: u | [rack, u] | { rack, u? } } fixes a unit.
 // ======================================================================================================
-export function toRacks(M) {
+// the racks of a site in order: { name, units, title, default }; an empty list counts as one rack
+export const siteRacks = site => {
+  const units = site.rack?.units ?? 42, given = Array.isArray(site.racks) && site.racks.length ? site.racks : null;
+  const list = given ?? Array.from({ length: Math.max(1, Math.min(8, Math.round(+site.racks || 1))) }, () => ({}));
+  const def = Math.max(0, list.findIndex(r => r && r.default));
+  return list.map((r, i) => {
+    const name = r?.name != null && String(r.name).trim() ? String(r.name).trim() : `Rack ${i + 1}`;
+    return { name, units: r?.units ?? units, title: r?.title ?? (i === 0 ? site.rack?.title : undefined) ?? `${site.name} · ${name}`, default: i === def };
+  });
+};
+// a rack reference (device "rack", layout.rack) -> index into siteRacks(site): a 1-based number or a rack name
+// (exact, then ignoring case; a name that is a number counts as the index when no rack has that name)
+export const rackIndex = (defs, v) => {
+  if (v == null || v === '' || v === true) return defs.findIndex(r => r.default);
+  if (typeof v === 'number') return Number.isInteger(v) && v >= 1 && v <= defs.length ? v - 1 : -1;
+  const s = String(v).trim(), low = s.toLowerCase();
+  let i = defs.findIndex(r => r.name === s);
+  if (i < 0) i = defs.findIndex(r => r.name.toLowerCase() === low);
+  if (i < 0 && /^d+$/.test(s)) i = +s >= 1 && +s <= defs.length ? +s - 1 : -1;
+  return i;
+};
+// layout.rack entry -> { rack (1-based) | undefined, u | undefined }
+const rackOver = v => (v == null ? {} : typeof v === 'number' ? { u: v } : Array.isArray(v) ? { rack: v[0], u: v[1] } : { rack: v.rack, u: v.u });
+export function toSiteRacks(M) {
   const over = M.layout.rack ?? {};
   return M.sites.map(site => {
-    const units = site.rack?.units ?? 42;
-    const used = new Array(units + 2).fill(false);
-    const items = [];
-    const take = (u, h) => { for (let k = u; k < u + h; k++) { if (k < 1 || k > units || used[k]) return false; } for (let k = u; k < u + h; k++) used[k] = true; return true; };
+    const defs = siteRacks(site), n = defs.length;
+    const dup = defs.find((r, i) => defs.findIndex(q => q.name.toLowerCase() === r.name.toLowerCase()) !== i);
+    if (dup) throw new Error(`rack ${site.id}: two racks named "${dup.name}"`);
+    const racks = defs.map(d => ({ ...d, used: new Array(d.units + 2).fill(false), items: [], cur: { top: d.units, bottom: 1 }, prev: { top: null, bottom: null } }));
+    const take = (R, u, h) => { for (let k = u; k < u + h; k++) { if (k < 1 || k > R.units || R.used[k]) return false; } for (let k = u; k < u + h; k++) R.used[k] = true; return true; };
     const devs = M.devices.filter(d => d.site === site.id && d.views.includes('rack') && d.t.rack)
-      .flatMap(d => d.members.map(m => ({ d, m, use: d.u && d.t.rack === 'ups-2u' ? `ups-${d.u}u` : d.t.rack })));
-    for (const x of devs) x.h = x.d.u && !String(x.use).startsWith('ups') ? x.d.u : UNITS[x.use] ?? 1;
-    const item = (x, u) => ({ id: x.m.id, u, use: x.use, label: x.m.label, ...(x.d.sub ? { sub: x.d.sub } : { sub: x.d.t.role }), ...(x.h !== UNITS[x.use] ? { height: x.h } : {}), ...(['patch', 'ups'].includes(x.d.type) ? {} : { status: 'active' }) });
-    // overrides first
-    for (const x of devs) if (over[x.m.id] != null) {
-      if (!take(over[x.m.id], x.h)) throw new Error(`rack ${site.id}: ${x.m.id} at U${over[x.m.id]} collides or overhangs`);
-      items.push(item(x, over[x.m.id])); x.done = true;
+      .flatMap(d => d.members.map(m => ({ d, m, use: d.u && d.t.rack === 'ups-2u' ? `ups-${d.u}u` : d.t.rack, ...rackOver(over[m.id]) })));
+    for (const x of devs) {
+      x.h = x.d.u && !String(x.use).startsWith('ups') ? x.d.u : UNITS[x.use] ?? 1;
+      const ref = x.rack ?? (typeof x.d.rack === 'number' || typeof x.d.rack === 'string' ? x.d.rack : undefined), want = rackIndex(defs, ref);
+      if (want < 0) throw new Error(`rack ${site.id}: ${x.m.id} wants rack ${typeof ref === 'string' ? `"${ref}"` : ref}, the site has ${n === 1 ? 'one' : n} (${defs.map(r => r.name).join(', ')})`);
+      x.want = want;
+    }
+    // docked VMs on a rack item: "· n VMs" after its sub (the VMs of a cluster: on its first member)
+    const vmsOn = x => (M.docks?.get(x.d.id) ?? []).filter(v => (v.on ?? x.d.members[0].id) === x.m.id).length;
+    const subOf = x => { const s0 = x.d.sub || ((x.d.t.generic ? x.d.role : null) ?? x.d.t.role), k = vmsOn(x); return k ? `${s0} · ${k} VM${k === 1 ? '' : 's'}` : s0; };
+    const item = (x, u) => ({ id: x.m.id, u, use: x.use, label: x.m.label, sub: subOf(x), ...(x.h !== UNITS[x.use] ? { height: x.h } : {}),
+      ...(x.d.t.generic ? { color: x.d.color, ...(x.d.icon ? { icon: x.d.icon } : {}) } : {}),
+
+      ...(['patch', 'ups'].includes(x.d.type) ? {} : { status: 'active' }), ...frontOf(x.d.asset && !libRef(x.d.asset) ? { brand: x.d.brand } : x.d) });
+    // fixed units first
+    for (const x of devs) if (x.u != null) {
+      const R = racks[x.want];
+      if (!take(R, x.u, x.h)) throw new Error(`rack ${site.id}${n > 1 ? `/${x.want + 1}` : ''}: ${x.m.id} at U${x.u} collides or overhangs`);
+      R.items.push(item(x, x.u)); x.done = true;
     }
     const sorted = devs.filter(x => !x.done).sort((a, b) => a.d.t.order - b.d.t.order);
-    // top zone: from the top, one free unit between different tiers (cable management)
-    let cur = units, prevOrder = null;
-    for (const x of sorted.filter(x => x.d.t.zone === 'top')) {
-      if (prevOrder != null && prevOrder !== x.d.t.order) cur -= 1;
-      let u = cur - x.h + 1;
-      while (u >= 1 && !take(u, x.h)) u--;
-      if (u < 1) throw new Error(`rack ${site.id}: no room for ${x.m.id}`);
-      items.push(item(x, u)); cur = u - 1; prevOrder = x.d.t.order;
-    }
-    // bottom zone: from U1 upwards, reversed order (UPS lowest)
-    cur = 1; prevOrder = null;
-    for (const x of sorted.filter(x => x.d.t.zone === 'bottom').reverse()) {
-      if (prevOrder != null && prevOrder !== x.d.t.order) cur += 1;
-      let u = cur;
-      while (u + x.h - 1 <= units && !take(u, x.h)) u++;
-      if (u + x.h - 1 > units) throw new Error(`rack ${site.id}: no room for ${x.m.id}`);
-      items.push(item(x, u)); cur = u + x.h; prevOrder = x.d.t.order;
-    }
-    items.sort((a, b) => b.u - a.u);
-    return { title: site.rack?.title ?? `${site.name} · Rack 1`, units, items };
+    // top zone: from the top, one free unit between different tiers (cable management); bottom zone: from U1 upwards,
+    // reversed order (UPS lowest). The preferred cabinet first, then the following ones, then the ones before.
+    const place = (x, zone) => {
+      for (const ri of [...Array(n).keys()].map(i => (x.want + i) % n)) {
+        const R = racks[ri], h = x.h;
+        let cur = R.cur[zone];
+        if (R.prev[zone] != null && R.prev[zone] !== x.d.t.order) cur += zone === 'top' ? -1 : 1;
+        let u = zone === 'top' ? cur - h + 1 : cur;
+        if (zone === 'top') while (u >= 1 && !take(R, u, h)) u--;
+        else while (u + h - 1 <= R.units && !take(R, u, h)) u++;
+        if (zone === 'top' ? u < 1 : u + h - 1 > R.units) continue;
+        R.items.push(item(x, u)); R.cur[zone] = zone === 'top' ? u - 1 : u + h; R.prev[zone] = x.d.t.order;
+        return;
+      }
+      throw new Error(`rack ${site.id}: no room for ${x.m.id}`);
+    };
+    for (const x of sorted.filter(x => x.d.t.zone === 'top')) place(x, 'top');
+    for (const x of sorted.filter(x => x.d.t.zone === 'bottom').reverse()) place(x, 'bottom');
+    return racks.map(R => ({ title: R.title, units: R.units, items: R.items.sort((a, b) => b.u - a.u) }));
   });
 }
+// all cabinets side by side, site after site
+export const toRacks = M => toSiteRacks(M).flat();
 
 // ======================================================================================================
 // Free annotations (tools/edit.mjs): model "annotations": { "2d": [...], "iso": [...] }, appended to the generated
@@ -517,34 +1000,82 @@ export function annotate(scene, list = [], view = scene.view === '2d' ? '2d' : '
   return { ...scene, ...(arrow2d ? { links: { ...(scene.links ?? {}), annotation: { color: NOTE_COLOR, legend: false } } } : {}), nodes: [...scene.nodes, ...nodes] };
 }
 
-// all scenes of a model: 2d and iso (with annotations), one rack scene per site and all racks side by side
+// all scenes of a model: 2d and iso (with annotations), one rack scene per site (its cabinets) and all racks side by
+// side; marks: the anchored annotations placed per view (tools/marks.mjs), scope: what each view leaves out and why
+// "views" on the model: the views to generate ("2d", "iso", "racks"; default all three), e.g. ["iso"] for a model that
+// is drawn in 3D only. layoutIssues: overrides of the 3D layer that no longer apply; iso: the 3D layout report and the
+// layer's warnings (tools/iso-layer.mjs, ISO_INFO)
+export const MODEL_VIEWS = ['2d', 'iso', 'racks'];
 export function generate(input) {
-  const M = normalise(input), notes = (input.model ?? input).annotations ?? {};
-  const racks = toRacks(M);
-  return {
-    M,
-    scenes: {
-      '2d': annotate(to2d(M), notes['2d'], '2d'), iso: annotate(toIso(M), notes.iso, 'iso'),
-      ...Object.fromEntries(racks.map((r, i) => [`rack-${M.sites[i].id}`, { view: 'rack', racks: [r] }])), racks: { view: 'rack', racks },
-    },
+  const M = normalise(input), m = input.model ?? input, notes = m.annotations ?? {};
+  const views = Array.isArray(m.views) && m.views.some(v => MODEL_VIEWS.includes(v)) ? m.views : MODEL_VIEWS;
+  const iso0 = views.includes('iso') ? toIso(M) : null, info = iso0 ? ISO_INFO.get(iso0) : null;
+  const per = views.includes('racks') ? toSiteRacks(M) : null;
+  const scenes = {
+    ...(views.includes('2d') ? { '2d': annotate(to2d(M), notes['2d'], '2d') } : {}), ...(iso0 ? { iso: annotate(iso0, notes.iso, 'iso') } : {}),
+    ...(per ? { ...Object.fromEntries(per.map((r, i) => [`rack-${M.sites[i].id}`, { view: 'rack', racks: r }])), racks: { view: 'rack', racks: per.flat() } } : {}),
   };
+  // anchored annotations: nothing is added to a model without "annotations.shared" (or anchored "annotations.iso" entries)
+  const marks = applyMarks(scenes, M, m, MODEL_REFS);
+  return { M, scenes, marks, scope: renderScope(input, M, marks), layoutIssues: isoLayoutIssues(M), iso: info ?? { report: null, warnings: [] } };
+}
+
+// the warnings of the 3D layer for the CLIs: overrides that no longer apply, then what toIso skipped (a decoration
+// whose anchor is gone is named once)
+export function layerWarnings(g) {
+  const gone = new Set(g.layoutIssues.filter(i => i.kind === 'decoration').map(i => `3D decoration "${i.key}":`));
+  return [...g.layoutIssues.map(i => i.text), ...(g.iso?.warnings ?? []).filter(w => ![...gone].some(p => w.startsWith(p)))];
+}
+// the layout report as a file: one line per device, site and link
+export const layoutJSON = r => `{\n${Object.entries(r).map(([k, v]) => (['devices', 'sites', 'links'].includes(k) && Object.keys(v).length
+  ? ` "${k}": {\n${Object.entries(v).map(([id, x]) => `  ${JSON.stringify(id)}: ${JSON.stringify(x)}`).join(',\n')}\n }` : ` "${k}": ${JSON.stringify(v)}`)).join(',\n')}\n}\n`;
+// a short line about the layout report: devices, sites, overlapping blocks
+export const layoutSummary = r => `3D layout: ${Object.keys(r.devices).length} devices, ${Object.keys(r.sites).length} sites${r.overlaps.length ? `, overlapping: ${r.overlaps.map(p => p.join(' + ')).join(', ')}` : ', no overlaps'}`;
+
+// "library" in a model (a folder relative to the model file, e.g. the <stem>.assets/ that the extract step of a
+// whiteboard page writes for its own images): every scene gets it as its asset library (absolute path)
+export function withLibrary(scenes, input, file) {
+  const lib = (input.model ?? input).library;
+  if (typeof lib === 'string' && lib) for (const s of Object.values(scenes)) s.library = path.resolve(path.dirname(path.resolve(file)), lib);
+  return scenes;
 }
 
 // ---------- CLI ----------
 // (compared with ROOT, not the module URL, so the module also goes into the bundles of tools/bundler.mjs, where the
 // CLI never runs; process may be a stand-in without argv there)
+//   --json: one JSON line { ok, out, scenes, leftOut: { "2d", iso, racks }, warnings } instead of the text lines
+//           (leftOut: what each view leaves out and why, tools/marks.mjs renderScope)
+//   --layout: also the 3D layout report (<out>/iso-layout.json, and "layout" in the JSON line): per device its place,
+//             box size, footprint and top; per site its zone; per link its path; overlapping blocks (docs/iso-layer.md)
+//   --views 2d,iso,racks: only these views (as "views" in the model)
+//   --include <ref,…>: "include anyway" (device ids switched on in every view, note:<id> annotations in every view)
 if (process.argv?.[1] && path.resolve(process.argv[1]) === path.join(ROOT, 'tools', 'model.mjs')) {
   const args = process.argv.slice(2), opt = k => { const i = args.indexOf(k); return i < 0 ? undefined : args[i + 1]; };
-  const file = args.find((a, i) => !a.startsWith('--') && !['--out', '--scale', '--audience'].includes(args[i - 1]));
-  if (!file) { console.error('usage: node tools/model.mjs <model.json> [--out <dir>] [--render] [--scale N] [--audience intern|extern]'); process.exit(1); }
-  const { scenes } = generate(JSON.parse(fs.readFileSync(file, 'utf8')));
+  const file = args.find((a, i) => !a.startsWith('--') && !['--out', '--scale', '--audience', '--include', '--views'].includes(args[i - 1]));
+  if (!file) { console.error('usage: node tools/model.mjs <model.json> [--out <dir>] [--render] [--scale N] [--audience intern|extern] [--include <ref,…>] [--views 2d,iso,racks] [--layout] [--json]'); process.exit(1); }
+  const json = args.includes('--json'), log = json ? () => {} : console.log;
+  const inc = withIncluded(JSON.parse(fs.readFileSync(file, 'utf8')), opt('--include') ? opt('--include').split(',').filter(Boolean) : []);
+  const input = inc.input;
+  if (opt('--views')) (input.model ?? input).views = opt('--views').split(',').filter(Boolean);
+  const g = generate(input), { scenes, marks, scope } = g;
+  withLibrary(scenes, input, file);
   const out = path.resolve(opt('--out') ?? path.join(path.dirname(file), 'out', path.basename(file).replace(/(\.model)?\.json$/, '')));
   fs.mkdirSync(out, { recursive: true });
   for (const [name, s] of Object.entries(scenes)) fs.writeFileSync(path.join(out, `${name}.json`), JSON.stringify(s, null, 1) + '\n');
-  console.log(`scenes -> ${out}: ${Object.keys(scenes).join(', ')}`);
+  log(`scenes -> ${out}: ${Object.keys(scenes).join(', ')}`);
+  const result = {};
   if (args.includes('--render')) for (const name of Object.keys(scenes)) {
     const r = spawnSync(process.execPath, [path.join(ROOT, 'engine/render.mjs'), path.join(out, `${name}.json`), '--out', path.join(out, 'render'), '--scale', opt('--scale') ?? '1', '--json', ...(opt('--audience') ? ['--audience', opt('--audience')] : [])], { encoding: 'utf8' });
     const j = (() => { try { return JSON.parse(r.stdout); } catch { return null; } })();
-    console.log(`${name}: ${j?.ok === false ? 'ERROR ' + j.error : r.status ? 'ERROR ' + (r.stderr || r.stdout) : 'ok'}`);
+    result[name] = j?.ok === false ? 'ERROR ' + j.error : r.status ? 'ERROR ' + (r.stderr || r.stdout) : 'ok';
+    log(`${name}: ${result[name]}`);
   }
+  const warnings = [...new Set(Object.values(marks).flatMap(m => m.warnings)), ...inc.unknown.map(r => `--include ${r}: not in the model`), ...layerWarnings(g)];
+  // --layout: the 3D layout report (where every device, site and link stands) as iso-layout.json and in the JSON line
+  const report = args.includes('--layout') && g.iso.report;
+  if (report) { fs.writeFileSync(path.join(out, 'iso-layout.json'), layoutJSON(report)); log(`${layoutSummary(report)} -> ${path.join(out, 'iso-layout.json')}`); }
+  for (const l of scopeLines(scope)) log(l);
+  for (const w of warnings) log(`warning: ${w}`);
+  if (json) console.log(JSON.stringify({ ok: !Object.values(result).some(v => v !== 'ok'), out, scenes: args.includes('--render') ? result : Object.keys(scenes), leftOut: scope, warnings, ...(report ? { layout: report } : {}) }));
 }
+

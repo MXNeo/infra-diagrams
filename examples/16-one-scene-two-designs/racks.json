@@ -1,0 +1,102 @@
+{
+ "view": "rack",
+ "racks": [
+  {
+   "title": "Head office · Network & compute",
+   "units": 24,
+   "items": [
+    {
+     "id": "patch",
+     "u": 24,
+     "use": "patch-24",
+     "label": "patch-01",
+     "sub": "Uplinks"
+    },
+    {
+     "id": "fw",
+     "u": 22,
+     "use": "firewall-1u",
+     "label": "fw-01",
+     "sub": "Gateway · VPN",
+     "status": "active"
+    },
+    {
+     "id": "sw",
+     "u": 20,
+     "use": "switch-1u",
+     "label": "core-sw",
+     "sub": "48 × 10G",
+     "status": "active"
+    },
+    {
+     "id": "hv1",
+     "u": 17,
+     "use": "server-2u",
+     "label": "hv-01",
+     "sub": "Hypervisor · 4 VMs",
+     "status": "active"
+    },
+    {
+     "id": "hv2",
+     "u": 15,
+     "use": "server-2u",
+     "label": "hv-02",
+     "sub": "Hypervisor",
+     "status": "active"
+    },
+    {
+     "id": "hv3",
+     "u": 13,
+     "use": "server-2u",
+     "label": "hv-03",
+     "sub": "Hypervisor",
+     "status": "active"
+    },
+    {
+     "id": "ups1",
+     "u": 1,
+     "use": "ups-2u",
+     "label": "ups-01",
+     "sub": "UPS"
+    }
+   ]
+  },
+  {
+   "title": "Head office · Storage & backup",
+   "units": 24,
+   "items": [
+    {
+     "id": "sto",
+     "u": 14,
+     "use": "storage-2u",
+     "label": "san-01",
+     "sub": "All-flash array",
+     "status": "active"
+    },
+    {
+     "id": "bak",
+     "u": 9,
+     "use": "backup-server",
+     "label": "bak-01",
+     "sub": "Backup to disk",
+     "status": "active"
+    },
+    {
+     "id": "tape",
+     "u": 4,
+     "use": "tape-library",
+     "label": "tape-01",
+     "sub": "LTO library",
+     "status": "active"
+    },
+    {
+     "id": "ups2",
+     "u": 1,
+     "use": "ups-2u",
+     "label": "ups-02",
+     "sub": "UPS"
+    }
+   ]
+  }
+ ]
+}

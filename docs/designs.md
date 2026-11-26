@@ -17,6 +17,9 @@ Order of precedence (later wins): `tokens.json` → design → scene.
 | `hypermodern` (default) | `designs/hypermodern.json` | dark background, glows, gradients, Bahnschrift condensed. This is the original style: scenes without `"design"` look exactly as before. |
 | classic (`klassisch`) | `designs/klassisch.json` | Visio style like data-centre plans: white background, flat surfaces, thin dark outlines, no glows, pastel groups and zones, dark text. Applies to 2D, iso and rack. |
 
+One scene in both designs and all three views: [example 16](../examples/16-one-scene-two-designs/); a busier iso scene
+(generic components, VMs, markers) in both designs: [example 15](../examples/15-generic-and-marks/).
+
 The classic design went through the review with two candidates (A and B); variant B was approved and is used with
 `"design": "klassisch"` (the identifier stays German for compatibility). While a design is still in review, a
 candidate can be addressed directly, e.g. `"design": "staging:klassisch/A"`; after

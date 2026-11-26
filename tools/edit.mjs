@@ -4,6 +4,9 @@
 //   node tools/edit.mjs --standalone <model.json> [--out <file>.editor.html] [--audience intern|extern]
 //       one self-contained HTML file that runs completely in the browser (engine, data, model inside; no server,
 //       no network), see tools/standalone.mjs; prints one JSON line { ok, file, bytes }
+//   node tools/edit.mjs --standalone <input> --whiteboard [--audience intern|extern] [--library …] [--embed …]
+//       the whiteboard page instead (tools/whiteboard.mjs; a saved .whiteboard.html is always rebuilt as one);
+//       --standalone <page.html> --extract [--stencils <folder>] gives its model, fronts and missing library fronts
 // Server mode: the page keeps the model, the undo history and the selection; the server only renders, saves and exports:
 //   GET  /                 the editor page
 //   GET  /api/model        { file, doc }   the model file as it is on disk
@@ -24,8 +27,8 @@ import { editorMeta as meta, editorRender as render } from './editor-core.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 if (process.argv.includes('--standalone')) {
-  const { editorCli } = await import('./standalone.mjs'), { browserRuntime } = await import('./browser-build.mjs');
-  process.exit(await editorCli(process.argv.slice(2).filter(a => a !== '--standalone'), { runtime: browserRuntime }));
+  const { editorCli } = await import('./standalone.mjs'), { browserRuntime } = await import('./browser-build.mjs'), { stencilKitSource } = await import('./stencil-kit.mjs');
+  process.exit(await editorCli(process.argv.slice(2).filter(a => a !== '--standalone'), { runtime: browserRuntime, kit: stencilKitSource }));
 }
 const args = process.argv.slice(2), opt = k => { const i = args.indexOf(k); return i < 0 ? undefined : args[i + 1]; };
 const file0 = args.find((a, i) => !a.startsWith('--') && !['--port', '--audience'].includes(args[i - 1]));

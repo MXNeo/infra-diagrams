@@ -2,7 +2,8 @@
 //   renders every examples/*/scene.json with engine/render.mjs and copies the PNGs from out/ next to the scene:
 //   render.png (audience intern) and render-extern.png when the extern picture differs (logos replaced by text).
 //   A folder without scene.json but with several scenes (e.g. iso.json, 2d.json, rack.json) renders each of them:
-//   render-<name>.png and render-<name>-extern.png. Environment models (*.model.json) are skipped: not scenes.
+//   render-<name>.png and render-<name>-extern.png. Environment models (*.model.json) and their device details
+//   (*.details.json) are skipped: not scenes.
 //   Scenes that fail are skipped with a message; the others still render.
 //   Scenes that use keys of the design system ("design", "colors", "components", "bond" on a connection) wait for
 //   its merge (recognised by docs/designs.md) and are skipped until then; --force renders them anyway.
@@ -23,9 +24,10 @@ const only = argv.filter(a => !a.startsWith('--'));
 
 const EX = path.join(ROOT, 'examples');
 // scenes of a folder: scene.json, else every *.json in it (one picture per view); *.model.json are environment
-// models (tools/model.mjs), the source of the scenes next to them, not scenes themselves
+// models (tools/model.mjs), the source of the scenes next to them, not scenes themselves; *.details.json their device
+// details (docs/details.md)
 const scenesOf = d => fs.existsSync(path.join(EX, d, 'scene.json')) ? ['scene.json']
-  : fs.statSync(path.join(EX, d)).isDirectory() ? fs.readdirSync(path.join(EX, d)).filter(f => f.endsWith('.json') && !f.endsWith('.model.json')).sort() : [];
+  : fs.statSync(path.join(EX, d)).isDirectory() ? fs.readdirSync(path.join(EX, d)).filter(f => f.endsWith('.json') && !/\.(model|details|virtual)\.json$/.test(f)).sort() : [];
 const dirs = fs.readdirSync(EX).filter(d => scenesOf(d).length && (!only.length || only.includes(d))).sort();
 if (!dirs.length) { console.error('no scenes found in examples/*/'); process.exit(1); }
 

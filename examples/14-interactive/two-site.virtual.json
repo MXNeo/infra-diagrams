@@ -1,0 +1,78 @@
+{
+ "_about": "Fictional virtual layer for examples/14-interactive, named by two-site.details.json (\"virtual\"). Site A is described like a distributed virtual switch with port groups (VMware-style), site B like a VLAN-aware Linux bridge on a bond with the VLAN tag on each VM adapter (Proxmox-style, port groups implicit). Private address ranges, made-up VM names. Format: docs/details.md, section Virtual layer.",
+ "source": [
+  { "kind": "inventory-export", "file": "vm-inventory-site-a.xlsx", "date": "2026-11-18", "covers": ["hv-a"] },
+  { "kind": "cluster-config", "file": "cluster-b-network.json", "date": "2026-11-19", "covers": ["hv-b"] }
+ ],
+ "clusters": [
+  {
+   "id": "hv-a",
+   "switches": [
+    {
+     "id": "dvs-a", "name": "dvs-prod-a", "kind": "distributed", "mtu": 9000,
+     "bond": { "name": "lag1", "mode": "lacp" },
+     "portGroups": [
+      { "id": "pg-a-mgmt", "name": "PG-Mgmt", "vlan": 10, "net": "a-mgmt" },
+      { "id": "pg-a-migr", "name": "PG-Migration", "vlan": 20, "net": "a-migr" },
+      { "id": "pg-a-stor", "name": "PG-Storage", "vlan": 40, "net": "a-stor" },
+      { "id": "pg-a-bak", "name": "PG-Backup", "vlan": 50, "net": "a-bak" },
+      { "id": "pg-a-app", "name": "PG-App", "vlan": 30, "net": "a-vm" },
+      { "id": "pg-a-web", "name": "PG-Web", "vlan": 31, "net": "a-web" }
+     ]
+    }
+   ],
+   "nics": {
+    "hv-a1": [
+     { "name": "vmnic0", "speed": "25G", "switch": "dvs-a", "peer": { "device": "sw-a", "port": "eth1/1" } },
+     { "name": "vmnic1", "speed": "25G", "switch": "dvs-a", "peer": { "device": "sw-a", "port": "eth1/2" } }
+    ],
+    "hv-a2": [
+     { "name": "vmnic0", "speed": "25G", "switch": "dvs-a", "peer": { "device": "sw-a", "port": "eth1/3" } },
+     { "name": "vmnic1", "speed": "25G", "switch": "dvs-a", "peer": { "device": "sw-a", "port": "eth1/4" } }
+    ],
+    "hv-a3": [
+     { "name": "vmnic0", "speed": "25G", "switch": "dvs-a", "peer": { "device": "sw-a", "port": "eth1/5" } },
+     { "name": "vmnic1", "speed": "25G", "switch": "dvs-a", "peer": { "device": "sw-a", "port": "eth1/6" } }
+    ]
+   },
+   "vms": [
+    { "id": "web-01", "role": "Web server", "os": "Linux 6.1", "vcpu": 2, "ram": 4, "host": "hv-a1", "nics": [{ "name": "nic0", "pg": "pg-a-web", "ip": "10.10.31.21" }] },
+    { "id": "web-02", "role": "Web server", "os": "Linux 6.1", "vcpu": 2, "ram": 4, "host": "hv-a2", "nics": [{ "name": "nic0", "pg": "pg-a-web", "ip": "10.10.31.22" }] },
+    { "id": "lb-01", "role": "Load balancer", "os": "Linux 6.1", "vcpu": 2, "ram": 4, "host": "hv-a3", "nics": [{ "name": "nic0", "pg": "pg-a-web", "ip": "10.10.31.10" }, { "name": "nic1", "pg": "pg-a-app", "ip": "10.10.30.10" }] },
+    { "id": "app-01", "role": "Application server", "os": "Linux 6.1", "vcpu": 4, "ram": 16, "host": "hv-a1", "nics": [{ "name": "nic0", "pg": "pg-a-app", "ip": "10.10.30.21" }] },
+    { "id": "app-02", "role": "Application server", "os": "Linux 6.1", "vcpu": 4, "ram": 16, "host": "hv-a2", "nics": [{ "name": "nic0", "pg": "pg-a-app", "ip": "10.10.33.22" }], "ai": ["nics"] },
+    { "id": "db-01", "role": "Database", "os": "Linux 6.1", "vcpu": 8, "ram": 64, "host": "hv-a3", "nics": [{ "name": "nic0", "pg": "pg-a-app", "ip": "10.10.30.31" }], "notes": "Primary database of the order system, replica at site B." },
+    { "id": "dc-01", "role": "Directory server", "os": "Windows Server 2022", "vcpu": 2, "ram": 8, "host": "hv-a1", "nics": [{ "name": "nic0", "pg": "pg-a-app", "ip": "10.10.30.5" }] },
+    { "id": "mon-01", "role": "Monitoring", "os": "Linux 6.1", "vcpu": 2, "ram": 8, "host": "hv-a2", "nics": [{ "name": "nic0", "pg": "pg-a-mgmt", "ip": "10.10.10.50" }, { "name": "nic1", "pg": "pg-a-app", "ip": "10.10.30.50" }], "ai": ["role"] },
+    { "id": "bkp-proxy-01", "role": "Backup proxy", "os": "Windows Server 2022", "vcpu": 4, "ram": 16, "host": "hv-a3", "nics": [{ "name": "nic0", "pg": "pg-a-bak", "ip": "10.10.50.60" }, { "name": "nic1", "pg": "pg-a-app", "ip": "10.10.30.60" }] }
+   ]
+  },
+  {
+   "id": "hv-b",
+   "switches": [
+    { "id": "vmbr0", "kind": "bridge", "scope": "host", "vlanAware": true, "mtu": 9000, "bond": { "name": "bond0", "mode": "lacp" } }
+   ],
+   "nics": {
+    "hv-b1": [
+     { "name": "eno1", "speed": "25G", "switch": "vmbr0", "peer": { "device": "sw-b", "port": "eth1/1" }, "mac": "02:00:5e:20:01:01" },
+     { "name": "eno2", "speed": "25G", "switch": "vmbr0", "peer": { "device": "sw-b", "port": "eth1/2" } }
+    ],
+    "hv-b2": [
+     { "name": "eno1", "speed": "25G", "switch": "vmbr0", "peer": { "device": "sw-b", "port": "eth1/3" } },
+     { "name": "eno2", "speed": "25G", "switch": "vmbr0", "peer": { "device": "sw-b", "port": "eth1/4" } }
+    ],
+    "hv-b3": [
+     { "name": "eno1", "speed": "25G", "switch": "vmbr0", "peer": { "device": "sw-b", "port": "eth1/5" } },
+     { "name": "eno2", "speed": "25G", "switch": "vmbr0" }
+    ]
+   },
+   "vms": [
+    { "id": "web-11", "role": "Web server", "os": "Linux 6.1", "vcpu": 2, "ram": 4, "host": "hv-b1", "nics": [{ "name": "net0", "switch": "vmbr0", "vlan": 31, "ip": "10.20.31.21", "mac": "02:00:5e:20:31:21" }] },
+    { "id": "app-11", "role": "Application server", "os": "Linux 6.1", "vcpu": 4, "ram": 16, "host": "hv-b2", "nics": [{ "name": "net0", "switch": "vmbr0", "vlan": 30, "ip": "10.20.30.21" }] },
+    { "id": "db-11", "role": "Database replica", "os": "Linux 6.1", "vcpu": 8, "ram": 64, "host": "hv-b3", "nics": [{ "name": "net0", "switch": "vmbr0", "vlan": 30, "ip": "10.20.30.31" }] },
+    { "id": "dc-02", "role": "Directory server", "os": "Windows Server 2022", "vcpu": 2, "ram": 8, "host": "hv-b1", "nics": [{ "name": "net0", "switch": "vmbr0", "vlan": 30, "ip": "10.20.30.5" }] },
+    { "id": "bkp-proxy-02", "role": "Backup proxy", "os": "Linux 6.1", "vcpu": 4, "ram": 16, "host": "hv-b2", "nics": [{ "name": "net0", "switch": "vmbr0", "vlan": 50, "ip": "10.20.50.60" }, { "name": "net1", "switch": "vmbr0", "vlan": 30, "ip": "10.20.30.60" }] }
+   ]
+  }
+ ]
+}

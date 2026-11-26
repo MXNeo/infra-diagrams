@@ -1,0 +1,164 @@
+{
+ "view": "rack",
+ "racks": [
+  {
+   "title": "Site A · Rack 1",
+   "units": 42,
+   "items": [
+    {
+     "id": "patch-a",
+     "u": 42,
+     "use": "patch-24",
+     "label": "patch-a",
+     "sub": "Fibre to WAN / other site"
+    },
+    {
+     "id": "fw-a",
+     "u": 40,
+     "use": "firewall-1u",
+     "label": "fw-a",
+     "sub": "Perimeter firewall",
+     "status": "active"
+    },
+    {
+     "id": "sw-a",
+     "u": 38,
+     "use": "switch-1u",
+     "label": "sw-a",
+     "sub": "Core switch",
+     "status": "active"
+    },
+    {
+     "id": "hv-a1",
+     "u": 35,
+     "use": "server-2u",
+     "label": "hv-a1",
+     "sub": "Hypervisor · 2 VMs",
+     "status": "active"
+    },
+    {
+     "id": "hv-a2",
+     "u": 33,
+     "use": "server-2u",
+     "label": "hv-a2",
+     "sub": "Hypervisor · 1 VM",
+     "status": "active"
+    },
+    {
+     "id": "hv-a3",
+     "u": 31,
+     "use": "server-2u",
+     "label": "hv-a3",
+     "sub": "Hypervisor",
+     "status": "active"
+    },
+    {
+     "id": "lb-a",
+     "u": 29,
+     "use": "generic",
+     "label": "LB-01",
+     "sub": "Load balancer",
+     "height": 1,
+     "color": "#8E6CF0",
+     "icon": "service",
+     "status": "active"
+    },
+    {
+     "id": "sto-a",
+     "u": 4,
+     "use": "storage-2u",
+     "label": "sto-a",
+     "sub": "All-flash array",
+     "status": "active"
+    },
+    {
+     "id": "ups-a",
+     "u": 1,
+     "use": "ups-2u",
+     "label": "ups-a",
+     "sub": "UPS"
+    }
+   ]
+  },
+  {
+   "title": "Site B · Rack 1",
+   "units": 42,
+   "items": [
+    {
+     "id": "patch-b",
+     "u": 42,
+     "use": "patch-24",
+     "label": "patch-b",
+     "sub": "Fibre to WAN / other site"
+    },
+    {
+     "id": "fw-b",
+     "u": 40,
+     "use": "firewall-1u",
+     "label": "fw-b",
+     "sub": "Perimeter firewall",
+     "status": "active"
+    },
+    {
+     "id": "sw-b",
+     "u": 38,
+     "use": "switch-1u",
+     "label": "sw-b",
+     "sub": "Core switch",
+     "status": "active"
+    },
+    {
+     "id": "hv-b",
+     "u": 35,
+     "use": "server-2u",
+     "label": "hv-b",
+     "sub": "Hypervisor · 3 VMs",
+     "status": "active"
+    },
+    {
+     "id": "sto-b",
+     "u": 4,
+     "use": "storage-2u",
+     "label": "sto-b",
+     "sub": "All-flash array",
+     "status": "active"
+    },
+    {
+     "id": "ups-b",
+     "u": 1,
+     "use": "ups-2u",
+     "label": "ups-b",
+     "sub": "UPS"
+    }
+   ]
+  }
+ ],
+ "marks": [
+  {
+   "id": "note:m4",
+   "style": "marker",
+   "for": "hv-a1",
+   "n": "4"
+  },
+  {
+   "id": "note:t1",
+   "style": "chip",
+   "for": "sto-a",
+   "text": "PROD",
+   "color": "#3CC98A"
+  }
+ ],
+ "legend": {
+  "items": [
+   {
+    "swatch": "badge",
+    "n": "4",
+    "colors": [
+     "$accentDeep",
+     "$accentBright"
+    ],
+    "text": "Patch window Sunday 02:00"
+   }
+  ]
+ }
+}

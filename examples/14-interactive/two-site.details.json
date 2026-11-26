@@ -1,0 +1,220 @@
+{
+  "_about": "Fictional sample inventory for examples/14-interactive: private and documentation address ranges (RFC 1918, RFC 5737), example.net names. Keys are device or cluster member ids of two-site.model.json. Format: docs/details.md.",
+  "source": { "kind": "inventory", "file": "inventory.csv", "date": "2026-11-20" },
+  "networks": [
+    { "id": "a-mgmt", "name": "Management A", "site": "a", "cidr": "10.10.10.0/24", "vlan": 10, "gateway": "10.10.10.1" },
+    { "id": "a-migr", "name": "Live migration A", "site": "a", "cidr": "10.10.20.0/24", "vlan": 20 },
+    { "id": "a-vm", "name": "Workloads A", "site": "a", "cidr": "10.10.30.0/24", "vlan": 30, "gateway": "10.10.30.1" },
+    { "id": "a-web", "name": "Web A", "site": "a", "cidr": "10.10.31.0/24", "vlan": 31, "gateway": "10.10.31.1" },
+    { "id": "a-stor", "name": "Storage A", "site": "a", "cidr": "10.10.40.0/24", "vlan": 40 },
+    { "id": "a-bak", "name": "Backup A", "site": "a", "cidr": "10.10.50.0/24", "vlan": 50 },
+    { "id": "a-wan", "name": "Internet edge A", "site": "a", "cidr": "198.51.100.0/28", "gateway": "198.51.100.1" },
+    { "id": "b-mgmt", "name": "Management B", "site": "b", "cidr": "10.20.10.0/24", "vlan": 10, "gateway": "10.20.10.1" },
+    { "id": "b-migr", "name": "Live migration B", "site": "b", "cidr": "10.20.20.0/24", "vlan": 20 },
+    { "id": "b-vm", "name": "Workloads B", "site": "b", "cidr": "10.20.30.0/24", "vlan": 30, "gateway": "10.20.30.1" },
+    { "id": "b-web", "name": "Web B", "site": "b", "cidr": "10.20.31.0/24", "vlan": 31, "gateway": "10.20.31.1" },
+    { "id": "b-stor", "name": "Storage B", "site": "b", "cidr": "10.20.40.0/24", "vlan": 40 },
+    { "id": "b-bak", "name": "Backup B", "site": "b", "cidr": "10.20.50.0/24", "vlan": 50 },
+    { "id": "b-wan", "name": "Internet edge B", "site": "b", "cidr": "203.0.113.0/28", "gateway": "203.0.113.1" },
+    { "id": "vpn-transit", "name": "Site-to-site VPN transit", "cidr": "192.0.2.0/30" }
+  ],
+  "devices": {
+    "fw-a": {
+      "hostname": "fw-a01.dc-a.example.net",
+      "role": "Perimeter firewall, VPN endpoint",
+      "os": "Firewall OS 10.2",
+      "mgmt": "10.10.10.2",
+      "notes": "Default gateway for management and workload networks. Rule base reviewed quarterly.",
+      "interfaces": [
+        { "name": "wan0", "net": "a-wan", "ip": "198.51.100.2" },
+        { "name": "vpn0", "net": "vpn-transit", "ip": "192.0.2.1" },
+        { "name": "lan0", "net": "a-mgmt", "ip": "10.10.10.1" },
+        { "name": "lan1.30", "net": "a-vm", "ip": "10.10.30.1" },
+        { "name": "lan1.31", "net": "a-web", "ip": "10.10.31.1" }
+      ],
+      "docs": [{ "title": "Firewall rule base", "href": "https://wiki.example.net/network/firewall-rules" }]
+    },
+    "sw-a": {
+      "hostname": "core-a01.dc-a.example.net",
+      "role": "Core switch, L2 for all site VLANs",
+      "os": "Switch OS 9.3",
+      "mgmt": "10.10.10.3",
+      "interfaces": [
+        { "name": "vlan10", "net": "a-mgmt", "ip": "10.10.10.3" },
+        { "name": "eth1/49", "mode": "trunk", "vlans": [10,30,31], "speed": "25G", "note": "uplink firewall", "peer": { "device": "fw-a", "port": "lan1" } },
+        { "name": "eth1/1-6", "mode": "trunk", "vlans": [10,20,30,31,40,50], "speed": "25G", "mtu": 9216, "note": "hypervisor hosts", "peer": { "device": "hv-a" } },
+        { "name": "eth1/7-10", "mode": "access", "vlans": [40], "speed": "25G", "note": "storage", "peer": { "device": "sto-a" } }
+      ],
+      "docs": [{ "title": "Switch port plan", "href": "https://wiki.example.net/network/core-ports" }]
+    },
+    "hv-a": {
+      "role": "Hypervisor cluster (3 hosts, N+1)",
+      "notes": "HA and load balancing on; one host may fail without losing workloads.",
+      "docs": [{ "title": "Cluster runbook", "href": "https://wiki.example.net/compute/cluster-runbook" }]
+    },
+    "hv-a1": {
+      "hostname": "hv-a01.dc-a.example.net",
+      "role": "Hypervisor host",
+      "os": "Hypervisor 8.0",
+      "mgmt": "10.10.10.21",
+      "interfaces": [
+        { "name": "mgmt0", "net": "a-mgmt", "ip": "10.10.10.11", "pg": "pg-a-mgmt" },
+        { "name": "migr0", "net": "a-migr", "ip": "10.10.20.11", "pg": "pg-a-migr" },
+        { "name": "stor0", "net": "a-stor", "ip": "10.10.40.11", "pg": "pg-a-stor" },
+        { "name": "bak0", "net": "a-bak", "ip": "10.10.50.11", "pg": "pg-a-bak" }
+      ]
+    },
+    "hv-a2": {
+      "hostname": "hv-a02.dc-a.example.net",
+      "role": "Hypervisor host",
+      "os": "Hypervisor 8.0",
+      "mgmt": "10.10.10.22",
+      "ai": ["os", "mgmt"],
+      "interfaces": [
+        { "name": "mgmt0", "net": "a-mgmt", "ip": "10.10.10.12", "pg": "pg-a-mgmt" },
+        { "name": "migr0", "net": "a-migr", "ip": "10.10.20.12", "pg": "pg-a-migr" },
+        { "name": "stor0", "net": "a-stor", "ip": "10.10.40.12", "pg": "pg-a-stor" },
+        { "name": "bak0", "net": "a-bak", "ip": "10.10.50.12", "pg": "pg-a-bak" }
+      ]
+    },
+    "hv-a3": {
+      "hostname": "hv-a03.dc-a.example.net",
+      "role": "Hypervisor host",
+      "os": "Hypervisor 8.0",
+      "mgmt": "10.10.10.23",
+      "interfaces": [
+        { "name": "mgmt0", "net": "a-mgmt", "ip": "10.10.10.13", "pg": "pg-a-mgmt" },
+        { "name": "migr0", "net": "a-migr", "ip": "10.10.20.13", "pg": "pg-a-migr" },
+        { "name": "stor0", "net": "a-stor", "ip": "10.10.40.13", "pg": "pg-a-stor" },
+        { "name": "bak0", "net": "a-bak", "ip": "10.10.50.13", "pg": "pg-a-bak" }
+      ]
+    },
+    "sto-a": {
+      "hostname": "sto-a01.dc-a.example.net",
+      "role": "All-flash array, active-active with the other site",
+      "os": "Storage OS 6.5",
+      "mgmt": "10.10.10.31",
+      "notes": "Synchronous replication, RPO 0. Witness in a third location (not drawn).",
+      "interfaces": [
+        { "name": "ct0.eth4", "net": "a-stor", "ip": "10.10.40.31" },
+        { "name": "ct1.eth4", "net": "a-stor", "ip": "10.10.40.32" },
+        { "name": "repl0", "net": "a-stor", "ip": "10.10.40.35", "note": "replication" }
+      ]
+    },
+    "bak-a": {
+      "hostname": "bak-a01.dc-a.example.net",
+      "role": "Backup server (disk), copy target of the other site",
+      "os": "Linux 6.1",
+      "mgmt": "10.10.10.41",
+      "notes": "Daily incremental, weekly full, nightly copy to the other site.",
+      "interfaces": [
+        { "name": "bak0", "net": "a-bak", "ip": "10.10.50.41" }
+      ]
+    },
+    "ups-a": {
+      "hostname": "ups-a01.dc-a.example.net",
+      "role": "UPS",
+      "mgmt": "10.10.10.61",
+      "notes": "About 15 minutes at full load.",
+      "ai": ["notes"]
+    },
+    "fw-b": {
+      "hostname": "fw-b01.dc-b.example.net",
+      "role": "Perimeter firewall, VPN endpoint",
+      "os": "Firewall OS 10.2",
+      "mgmt": "10.20.10.2",
+      "notes": "Default gateway for management and workload networks. Rule base reviewed quarterly.",
+      "ai": ["os"],
+      "interfaces": [
+        { "name": "wan0", "net": "b-wan", "ip": "203.0.113.2" },
+        { "name": "vpn0", "net": "vpn-transit", "ip": "192.0.2.2" },
+        { "name": "lan0", "net": "b-mgmt", "ip": "10.20.10.1" },
+        { "name": "lan1.30", "net": "b-vm", "ip": "10.20.30.1" },
+        { "name": "lan1.31", "net": "b-web", "ip": "10.20.31.1" }
+      ],
+      "docs": [{ "title": "Firewall rule base", "href": "https://wiki.example.net/network/firewall-rules" }]
+    },
+    "sw-b": {
+      "hostname": "core-b01.dc-b.example.net",
+      "role": "Core switch, L2 for all site VLANs",
+      "os": "Switch OS 9.3",
+      "mgmt": "10.20.10.3",
+      "interfaces": [
+        { "name": "vlan10", "net": "b-mgmt", "ip": "10.20.10.3" },
+        { "name": "eth1/49", "mode": "trunk", "vlans": [10,30,31], "speed": "25G", "note": "uplink firewall", "peer": { "device": "fw-b", "port": "lan1" } },
+        { "name": "eth1/1-6", "mode": "trunk", "vlans": [10,20,30,40,50], "speed": "25G", "mtu": 1500, "note": "hypervisor hosts", "peer": { "device": "hv-b" } },
+        { "name": "eth1/7-10", "mode": "access", "vlans": [40], "speed": "25G", "note": "storage", "peer": { "device": "sto-b" } }
+      ],
+      "docs": [{ "title": "Switch port plan", "href": "https://wiki.example.net/network/core-ports" }]
+    },
+    "hv-b": {
+      "role": "Hypervisor cluster (3 hosts, N+1)",
+      "notes": "HA and load balancing on; one host may fail without losing workloads.",
+      "docs": [{ "title": "Cluster runbook", "href": "https://wiki.example.net/compute/cluster-runbook" }]
+    },
+    "hv-b1": {
+      "hostname": "hv-b01.dc-b.example.net",
+      "role": "Hypervisor host",
+      "os": "Hypervisor 8.0",
+      "mgmt": "10.20.10.21",
+      "interfaces": [
+        { "name": "mgmt0", "net": "b-mgmt", "ip": "10.20.10.11", "pg": "vmbr0.10" },
+        { "name": "migr0", "net": "b-migr", "ip": "10.20.20.11", "pg": "vmbr0.20" },
+        { "name": "stor0", "net": "b-stor", "ip": "10.20.40.11", "pg": "vmbr0.40" },
+        { "name": "bak0", "net": "b-bak", "ip": "10.20.50.11", "pg": "vmbr0.50" }
+      ]
+    },
+    "hv-b2": {
+      "hostname": "hv-b02.dc-b.example.net",
+      "role": "Hypervisor host",
+      "os": "Hypervisor 8.0",
+      "mgmt": "10.20.10.22",
+      "interfaces": [
+        { "name": "mgmt0", "net": "b-mgmt", "ip": "10.20.10.12", "pg": "vmbr0.10" },
+        { "name": "migr0", "net": "b-migr", "ip": "10.20.20.12", "pg": "vmbr0.20" },
+        { "name": "stor0", "net": "b-stor", "ip": "10.20.40.12", "pg": "vmbr0.40" },
+        { "name": "bak0", "net": "b-bak", "ip": "10.20.50.12", "pg": "vmbr0.50" }
+      ]
+    },
+    "sto-b": {
+      "hostname": "sto-b01.dc-b.example.net",
+      "role": "All-flash array, active-active with the other site",
+      "os": "Storage OS 6.5",
+      "mgmt": "10.20.10.31",
+      "notes": "Synchronous replication, RPO 0. Witness in a third location (not drawn).",
+      "interfaces": [
+        { "name": "ct0.eth4", "net": "b-stor", "ip": "10.20.40.31" },
+        { "name": "ct1.eth4", "net": "b-stor", "ip": "10.20.40.32" },
+        { "name": "repl0", "net": "b-stor", "ip": "10.20.40.35", "note": "replication" }
+      ]
+    },
+    "bak-b": {
+      "hostname": "bak-b01.dc-b.example.net",
+      "role": "Backup server (disk), copy target of the other site",
+      "os": "Linux 6.1",
+      "mgmt": "10.20.10.41",
+      "notes": "Daily incremental, weekly full, nightly copy to the other site.",
+      "ai": ["notes"],
+      "interfaces": [
+        { "name": "bak0", "net": "b-bak", "ip": "10.20.55.41" }
+      ]
+    },
+    "ups-b": {
+      "hostname": "ups-b01.dc-b.example.net",
+      "role": "UPS",
+      "mgmt": "10.20.10.61",
+      "notes": "About 15 minutes at full load.",
+      "ai": ["notes"]
+    },
+    "tape-a": {
+      "hostname": "tape-a01.dc-a.example.net",
+      "role": "Tape library, monthly offsite rotation",
+      "mgmt": "10.10.10.51"
+    },
+    "inet": {
+      "role": "Two independent upstream links",
+      "notes": "Public addresses are from the documentation ranges (RFC 5737)."
+    }
+  },
+  "virtual": "two-site.virtual.json"
+}

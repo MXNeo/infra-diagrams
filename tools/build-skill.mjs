@@ -3,9 +3,12 @@
 // Packs the runtime of this library into one flat folder for a Custom Skill (Microsoft 365 Copilot Cowork, Claude, …)
 // within the Cowork limits (20 extra files, 5 MB per file, 10 MB in total, SKILL.md at most 1 MB):
 //   SKILL.md                    skills/infra-diagrams/SKILL.md
-//   infra-diagrams.mjs          engine + runtime tools in ONE ES module, CLI: render | stencil | asset | init | status | editor | model | vsdx | check
+//   infra-diagrams.mjs          engine + runtime tools in ONE ES module, CLI: render | stencil | asset | init | status | editor | model | vsdx | interactive | check
 //   infra-diagrams-data.json    components, designs, tokens.json, brands.json and the brand images (base64), plus the
-//                               standalone editor's page (tools/edit.html) and browser engine (editor/runtime.js)
+//                               standalone editor's page (tools/edit.html) and browser engine (editor/runtime.js),
+//                               the whiteboard page (tools/whiteboard.html) and its stencil reader (editor/stencil-kit.js),
+//                               the interactive export's page (tools/interactive.html) and its virtual-layer script
+//                               (tools/interactive-virtual.js)
 //   *.md                        reference: scene format, catalogue, designs, stencils, rules, examples, Cowork workflow
 //   LICENSE, NOTICE             from the project root when present (the public repository has them)
 // Relative links in the bundled documents point to the flat file names; links to files that are not in the
@@ -27,6 +30,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parseModule } from './bundler.mjs';
 import { browserRuntime } from './browser-build.mjs';
+import { stencilKitSource } from './stencil-kit.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
@@ -44,7 +48,7 @@ const die = m => { console.error(`build-skill: ${m}`); process.exit(1); };
 // `import * as ns from 'node:…'`, `export const|let|function|async function|class name`, `await import('./x.mjs')`.
 // Entry modules (CLIs) become async functions, all others blocks evaluated in ESM order at load time.
 
-const ENTRIES = { render: 'engine/render.mjs', stencil: 'tools/stencil.mjs', workspace: 'tools/workspace.mjs', asset: 'tools/asset.mjs', editor: 'tools/editor-cmd.mjs', model: 'tools/model-cmd.mjs', vsdx: 'tools/vsdx-cmd.mjs' };
+const ENTRIES = { render: 'engine/render.mjs', stencil: 'tools/stencil.mjs', workspace: 'tools/workspace.mjs', asset: 'tools/asset.mjs', editor: 'tools/editor-cmd.mjs', model: 'tools/model-cmd.mjs', vsdx: 'tools/vsdx-cmd.mjs', interactive: 'tools/interactive-cmd.mjs' };
 const parse = rel => parseModule(rel, { read, die });
 
 function bundle() {
@@ -91,9 +95,10 @@ function bundle() {
 //   node infra-diagrams.mjs stencil search|extract|lib|index|reindex|catalog …
 //   node infra-diagrams.mjs asset add <image> --brand <id> --role <role> [--crop x0,y0,x1,y1] [--workspace <folder-B>] [--json]
 //   node infra-diagrams.mjs init|status --workspace <folder-B> [--json]
-//   node infra-diagrams.mjs editor <model.json | file.editor.html> [--out <file>.editor.html] [--audience intern|extern] [--extract]
+//   node infra-diagrams.mjs editor <model.json | file.editor.html | file.whiteboard.html> [--out <file>] [--audience intern|extern] [--whiteboard] [--extract]
 //   node infra-diagrams.mjs model <model.json | file.editor.html> [--out <dir>]
 //   node infra-diagrams.mjs vsdx export <scene.json> [<scene2.json> ...] [--out file.vsdx] [--audience intern|extern] [--images auto|on|off] [--json] | vsdx check <file.vsdx>
+//   node infra-diagrams.mjs interactive <model.json> [--out <file>.html] [--audience intern|extern] [--details on|off|masked] [--appendix csv|md|csv,md]
 //   node infra-diagrams.mjs check
 // Project files (components/, designs/, tokens.json, brands.json, assets/) come from infra-diagrams-data.json next to
 // this file; everything else (scenes, library, own images, output) is read and written on the real file system.
@@ -171,10 +176,11 @@ if (process.argv[1] && __same(__n_path.default.resolve(process.argv[1]), __self)
        node infra-diagrams.mjs stencil search|extract|lib|index|reindex|catalog …   (without arguments: help)
        node infra-diagrams.mjs asset add <image> --brand <id> --role <role> [--crop x0,y0,x1,y1] [--workspace <folder-B>] [--json]
        node infra-diagrams.mjs init|status --workspace <folder-B> [--stencils <listing of A>] [--json]
-       node infra-diagrams.mjs editor <model.json | file.editor.html> [--out <file>.editor.html] [--audience intern|extern] [--extract]
+       node infra-diagrams.mjs editor <model.json | file.editor.html | file.whiteboard.html> [--out <file>] [--audience intern|extern] [--whiteboard [--library <vendors>] [--embed <vendors|folder>]] [--extract [--stencils <folder>]]
        node infra-diagrams.mjs model <model.json | file.editor.html> [--out <dir>]
        node infra-diagrams.mjs vsdx export <scene.json> [<scene2.json> ...] [--out file.vsdx] [--audience intern|extern] [--images auto|on|off] [--json]
        node infra-diagrams.mjs vsdx check <file.vsdx> [--json]
+       node infra-diagrams.mjs interactive <model.json> [--out <file>.html] [--audience intern|extern] [--details on|off|masked] [--appendix csv|md|csv,md] [--title "…"]
        node infra-diagrams.mjs check [--json]\`;
   if (cmd === 'render') {
     // default output: ./out in the working directory (the skill folder itself may be read-only)
@@ -202,6 +208,10 @@ if (process.argv[1] && __same(__n_path.default.resolve(process.argv[1]), __self)
     // Visio export (.vsdx) of one or more scenes, one page each, or the structural check of a .vsdx
     process.argv = [process.argv[0], __self, ...rest];
     await __main_vsdx();
+  } else if (cmd === 'interactive') {
+    // one offline HTML page with all views of a model, side panel and device details (level on | off | masked), leak check
+    process.argv = [process.argv[0], __self, ...rest];
+    await __main_interactive();
   } else if (cmd === 'check') {
     // the PNG route as render uses it: backend, the browser found (incl. Playwright roots such as /opt/<folder>/chromium-*)
     // and whether --no-sandbox is added (Linux container or root, or INFRA_DIAGRAMS_CHROME_NO_SANDBOX)
@@ -247,6 +257,12 @@ function dataBundle() {
   // standalone editor ("editor" command, tools/standalone.mjs): the page template and the engine built for the browser
   text['tools/edit.html'] = read('tools/edit.html');
   text['editor/runtime.js'] = browserRuntime();
+  // whiteboard page ("editor --whiteboard", tools/whiteboard.mjs): its template and the stencil reader of internal pages
+  text['tools/whiteboard.html'] = read('tools/whiteboard.html');
+  text['editor/stencil-kit.js'] = stencilKitSource();
+  // interactive export ("interactive" command, tools/interactive.mjs): the page template
+  text['tools/interactive.html'] = read('tools/interactive.html');
+  text['tools/interactive-virtual.js'] = read('tools/interactive-virtual.js');
   return { format: 'infra-diagrams/skill-data@1', note: 'Project files for infra-diagrams.mjs (tools/build-skill.mjs). Do not edit by hand.', text, base64 };
 }
 
@@ -264,9 +280,9 @@ function localLinks(s, names) {
 
 function docs() {
   const out = {};
-  out['README.md'] = flatLinks(read('README.md').replace(/<table>[\s\S]*?<\/table>\n*/, ''));
+  out['README.md'] = flatLinks(read('README.md').replace(/<table>[\s\S]*?<\/table>\n*/g, ''));
   out['LESSONS.md'] = flatLinks(read('LESSONS.md'));
-  for (const f of ['designs.md', 'catalog.md', 'building-components.md', 'stencils.md', 'logo-usage.md', 'cowork.md', 'custom-images.md']) {
+  for (const f of ['designs.md', 'catalog.md', 'building-components.md', 'stencils.md', 'logo-usage.md', 'cowork.md', 'custom-images.md', 'details.md', 'iso-layer.md']) {
     if (fs.existsSync(path.join(ROOT, 'docs', f))) out[f] = flatLinks(read(`docs/${f}`));
   }
   // own device images (asset add): the workflow the agent follows when a user attaches a device photo
@@ -448,7 +464,7 @@ for (const [name, f] of files) for (const audience of ['intern', 'extern']) {
   const walk = (d, r = '') => fs.readdirSync(path.join(d, r), { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(d, r ? `${r}/${e.name}` : e.name) : [r ? `${r}/${e.name}` : e.name]);
   const scenes = [
     ...walk(path.join(ROOT, 'scenes')).filter(f => f.endsWith('.json') && !f.startsWith('gen/')).map(f => `scenes/${f}`),
-    ...walk(path.join(ROOT, 'examples')).filter(f => f.endsWith('.json') && !f.endsWith('.model.json')).map(f => `examples/${f}`),   // models are not scenes
+    ...walk(path.join(ROOT, 'examples')).filter(f => f.endsWith('.json') && !/\.(model|details|virtual)\.json$/.test(f)).map(f => `examples/${f}`),   // models, their details and virtual layers are not scenes
   ];
   let same = 0, skipped = [];
   const cliDiff = [];
@@ -652,6 +668,44 @@ console.log(JSON.stringify(r));
       const ok = ea.status === 0 && eb.status === 0 && ex.status === 0 && hash(fa) === hash(fb) &&
         JSON.stringify(JSON.parse(fs.readFileSync(fx, 'utf8'))) === JSON.stringify(JSON.parse(fs.readFileSync(model, 'utf8')));
       report(ok, `editor: standalone file ${ok ? `identical (${(jb.bytes / 1024).toFixed(0)} KB), --extract gives the model back` : `differs ${ea.out}${ea.err}${eb.out}${eb.err}${ex.out}`.trim()}`);
+      // the whiteboard page: "editor --whiteboard" of the bundle = tools/make-whiteboard.mjs, intern with the
+      // stencil library and its reader, extern without any of it; --extract of a whiteboard page gives its model
+      const res = [];
+      for (const audience of ['intern', 'extern']) {
+        const wa = path.join(tmp, 'wb-src', `two-site.${audience}.html`), wb = path.join(tmp, 'wb-bundle', `two-site.${audience}.html`), env = { INFRA_DIAGRAMS_ASSET_LIBRARY: path.join(tmp, 'no-library') };
+        const ra = run([path.join(ROOT, 'tools', 'make-whiteboard.mjs'), model, '--audience', audience, '--out', wa], env), rb = run([B, 'editor', model, '--whiteboard', '--audience', audience, '--out', wb], env);
+        const same = ra.status === 0 && rb.status === 0 && hash(wa) === hash(wb), html = same ? fs.readFileSync(wb, 'utf8') : '';
+        const marks = ['id="wb-stencil-kit"', 'window.StencilKit =', 'function wbStencilLibrary', 'Open stencil folder'], has = marks.filter(m => html.includes(m));
+        const ok = same && (audience === 'intern' ? has.length === marks.length : !has.length);
+        res.push(`${audience} ${ok ? `${(Buffer.byteLength(html) / 1024).toFixed(0)} KB, stencil library ${audience === 'intern' ? 'in' : 'absent'}` : `failed ${same ? `markers ${has.join(', ')}` : `${ra.out}${ra.err}${rb.out}${rb.err}`}`.trim()}`);
+        if (!ok) fails++;
+      }
+      const wx = run([B, 'editor', path.join(tmp, 'wb-bundle', 'two-site.intern.html'), '--extract', '--out', path.join(tmp, 'wb-bundle', 'x.model.json')]);
+      const okX = wx.status === 0 && JSON.parse(wx.out).ok;
+      if (!okX) fails++;
+      console.log(`${res.every(r => !r.includes('failed')) && okX ? 'ok   ' : 'ERROR'}  whiteboard: ${res.join('; ')}; --extract ${okX ? 'gives the model' : `failed ${wx.out}${wx.err}`}`);
+    }
+  }
+
+  // 9b. 3D layout layer (examples/19-3d-layer): "model --layout" of the bundle writes the same iso scene and layout
+  //     report as tools/model.mjs, the committed iso.json is that scene, and "model detach" gives a scene that renders
+  //     the same SVG; "model diff" of it against the model reports no changes
+  {
+    const model = path.join(ROOT, 'examples', '19-3d-layer', 'two-site.model.json');
+    if (fs.existsSync(model)) {
+      const da = path.join(tmp, 'layer-src'), db = path.join(tmp, 'layer-bundle');
+      const ra = run([path.join(ROOT, 'tools', 'model.mjs'), model, '--out', da, '--views', 'iso', '--layout', '--json']);
+      const rb = run([B, 'model', model, '--out', db, '--views', 'iso', '--layout']);
+      const jb = (() => { try { return JSON.parse(rb.out); } catch { return null; } })();
+      const same = ra.status === 0 && jb?.ok && hash(path.join(da, 'iso.json')) === hash(path.join(db, 'two-site-iso.json')) && hash(path.join(da, 'iso-layout.json')) === hash(path.join(db, 'two-site-iso-layout.json'));
+      const committed = path.join(ROOT, 'examples', '19-3d-layer', 'iso.json');
+      const current = !fs.existsSync(committed) || JSON.stringify(JSON.parse(fs.readFileSync(committed, 'utf8'))) === JSON.stringify(JSON.parse(fs.readFileSync(path.join(da, 'iso.json'), 'utf8')));
+      const art = path.join(tmp, 'layer-bundle', 'art.iso.json');
+      const rd = run([B, 'model', 'detach', model, '--out', art]), rf = rd.status === 0 ? run([B, 'model', 'diff', art, model]) : { status: 1, out: '' };
+      const sa = rd.status === 0 && run([B, 'render', art, '--out', path.join(tmp, 'layer-render'), '--name', 'art', '--png', 'off']).status === 0;
+      const sb = run([B, 'render', path.join(db, 'two-site-iso.json'), '--out', path.join(tmp, 'layer-render'), '--name', 'gen', '--png', 'off']).status === 0;
+      const detached = sa && sb && hash(path.join(tmp, 'layer-render', 'art-extern.svg')) === hash(path.join(tmp, 'layer-render', 'gen-extern.svg')) && /"total":0/.test(rf.out);
+      report(same && current && detached, `3D layer: model --layout ${same ? 'identical (scene and report)' : `differs ${ra.err}${rb.out}${rb.err}`.trim()}, examples/19 iso.json ${current ? 'current' : 'out of date (node scenes/gen/beispiel-model-scenes.mjs)'}, detach ${detached ? 'renders the same SVG, diff: no changes' : `failed ${rd.out}${rd.err}${rf.out}`.trim()}`);
     }
   }
 
@@ -667,6 +721,75 @@ console.log(JSON.stringify(r));
       const jc = (() => { try { return JSON.parse(vc.out); } catch { return null; } })();
       const ok = va.status === 0 && vb.status === 0 && vc.status === 0 && hash(fa) === hash(fb);
       report(ok, `vsdx: ${ok ? `export identical (${(fs.statSync(fb).size / 1024).toFixed(0)} KB, ${jc?.summary ?? 'checked'})` : `differs ${va.err}${vb.err}${vc.out}${vc.err}`.trim()}`);
+    }
+  }
+
+  // 11. interactive export: "interactive" of the bundle gives the same page and appendix files as tools/interactive.mjs
+  //     for intern (details on), extern (off) and extern masked; no hostname or address of the details file in the extern
+  //     and masked outputs; the leak check of the bundle catches a value planted into a page. Virtual layer (example 14):
+  //     intern carries it with its checks, extern has none of it (no data, no script, no value of the virtual file),
+  //     masked keeps the structure without VM names, addresses, MAC addresses or notes; planted VM values are caught
+  {
+    const model = path.join(ROOT, 'examples', '14-interactive', 'two-site.model.json');
+    if (fs.existsSync(model)) {
+      const doc = JSON.parse(fs.readFileSync(model, 'utf8')), m = doc.model ?? doc;
+      const det = typeof m.details === 'string' ? JSON.parse(fs.readFileSync(path.resolve(path.dirname(model), m.details), 'utf8')) : m.details;
+      const secret = [...Object.values(det.devices).flatMap(d => [d.hostname, d.mgmt, ...(d.interfaces ?? []).map(i => i.ip)]), ...det.networks.flatMap(n => [n.cidr, n.gateway])].filter(Boolean);
+      const virtFile = typeof det.virtual === 'string' ? path.resolve(path.dirname(model), path.dirname(m.details), det.virtual) : null;
+      const virt = virtFile ? JSON.parse(fs.readFileSync(virtFile, 'utf8')) : det.virtual ?? null;
+      // VM values a masked page must not show; names of switches / port groups an extern page must not show
+      const vmVals = virt ? virt.clusters.flatMap(c => [...(c.vms ?? []).flatMap(v => [v.id, v.notes, ...(v.nics ?? []).flatMap(n => [n.ip, n.mac])]),
+        ...Object.values(c.nics ?? {}).flat().map(n => n.mac)]).filter(Boolean) : [];
+      const virtVals = virt ? [...vmVals, ...virt.clusters.flatMap(c => (c.switches ?? []).flatMap(s => [s.name, ...(s.portGroups ?? []).map(p => p.name)]))].filter(v => typeof v === 'string' && v.length >= 4) : [];
+      const out = [];
+      for (const [name, args, want] of [['intern', ['--audience', 'intern'], 'on'], ['extern', ['--audience', 'extern'], 'off'], ['masked', ['--audience', 'extern', '--details', 'masked'], 'masked']]) {
+        const fa = path.join(tmp, 'ix-src', `${name}.html`), fb = path.join(tmp, 'ix-bundle', `${name}.html`);
+        const ia = run([path.join(ROOT, 'tools', 'interactive.mjs'), model, ...args, '--appendix', 'csv,md', '--out', fa]);
+        const ib = run([B, 'interactive', model, ...args, '--appendix', 'csv,md', '--out', fb]);
+        const ja = (() => { try { return JSON.parse(ia.out); } catch { return null; } })(), jb = (() => { try { return JSON.parse(ib.out); } catch { return null; } })();
+        const sides = ['.devices.csv', '.devices.md'];
+        const same = ja?.ok && jb?.ok && [fa, ...sides.map(s => fa.replace(/\.html$/, s))].every((f, i) => hash(f) === hash([fb, ...sides.map(s => fb.replace(/\.html$/, s))][i]));
+        const texts = same ? [fb, ...sides.map(s => fb.replace(/\.html$/, s))].map(f => fs.readFileSync(f, 'utf8')) : [];
+        const leaked = want === 'on' ? [] : secret.filter(v => texts.some(t => t.includes(v)));
+        // virtual layer: in the page at on / masked only; masked without VM names, addresses, MAC addresses, notes
+        const vx = virt ? (() => {
+          const page = texts[0] ?? '', has = page.includes('"levels":{"virtual"'), script = page.includes("id: 'virtual', label: 'Virtual layer'");
+          const priv = vmVals.filter(v => texts.some(t => t.includes(v)));
+          if (want === 'off') return !has && !script && !virtVals.some(v => texts.some(t => t.includes(v))) && jb?.virtual?.inPage === false ? '' : 'virtual layer in the extern page';
+          if (!has || !script || !jb?.virtual?.inPage) return 'virtual layer missing';
+          if (want === 'masked') return !priv.length && page.includes('Web server 1') ? '' : `masked page shows ${priv.slice(0, 3).join(' ')}`;
+          return priv.length === vmVals.length && jb.virtual.checks.error > 0 ? '' : 'intern page lacks VM values or checks';
+        })() : '';
+        const ok = same && jb.details === want && jb.leakCheck.leaks === 0 && !leaked.length && (want === 'on') === texts[0].includes(secret[0]) && !vx;
+        out.push(`${name} ${ok ? `${(jb.bytes / 1024).toFixed(0)} KB, ${jb.details}, ${jb.leakCheck.checked} values checked${virt ? `, virtual ${jb.virtual.inPage ? 'in page' : 'absent'}` : ''}` : `failed ${vx} ${ia.out}${ia.err}${ib.out}${ib.err} ${leaked.slice(0, 3).join(' ')}`.trim()}`);
+        if (!ok) fails++;
+      }
+      const runner = path.join(tmp, 'ix-leak.mjs');
+      fs.writeFileSync(runner, `
+import fs from 'node:fs'; import { pathToFileURL } from 'node:url';
+const [bundle, detFile, page, maskedPage, virtFile] = process.argv.slice(2);
+const m = await import(pathToFileURL(bundle).href);
+const det = JSON.parse(fs.readFileSync(detFile, 'utf8')), html = fs.readFileSync(page, 'utf8');
+const host = Object.values(det.devices).find(d => d.hostname).hostname;
+const clean = m.detailsLeaks(m.detailsSecrets(det, 'off'), html).length, planted = m.detailsLeaks(m.detailsSecrets(det, 'off'), html.replace('</body>', host + '</body>')).length;
+const masked = m.detailsLeaks(m.detailsSecrets(det, 'masked'), html.replace('</body>', JSON.stringify(det.devices)));
+// virtual layer: a VM name, a VM address and a MAC address planted into the masked page, a port group name into the extern page
+let vm = null;
+if (virtFile && fs.existsSync(virtFile)) {
+  const virt = JSON.parse(fs.readFileSync(virtFile, 'utf8')), mp = fs.readFileSync(maskedPage, 'utf8');
+  const v = virt.clusters.flatMap(c => c.vms ?? []).find(x => x.nics?.some(n => n.mac)), pgName = virt.clusters.flatMap(c => (c.switches ?? []).flatMap(s => s.portGroups ?? []))[0]?.name;
+  const leaks = (mode, text) => m.detailsLeaks(m.virtualSecrets(virt, mode), text).length;
+  vm = { maskedClean: leaks('masked', mp), maskedPlanted: leaks('masked', mp.replace('</body>', [v.id, v.nics.find(n => n.mac).ip, v.nics.find(n => n.mac).mac].join(' ') + '</body>')),
+    offClean: leaks('off', html), offPlanted: leaks('off', html.replace('</body>', pgName + '</body>')) };
+}
+console.log(JSON.stringify({ clean, planted, masked: masked.length, maskedRole: masked.some(f => /\\.role$/.test(f)), vm }));
+`);
+      const lr = run([runner, B, path.resolve(path.dirname(model), m.details), path.join(tmp, 'ix-bundle', 'extern.html'), path.join(tmp, 'ix-bundle', 'masked.html'), virtFile ?? '']);
+      const jl = (() => { try { return JSON.parse(lr.out); } catch { return null; } })();
+      const okV = !virt || (jl?.vm && jl.vm.maskedPlanted === jl.vm.maskedClean + 3 && jl.vm.offPlanted === jl.vm.offClean + 1);
+      const okL = jl && jl.planted === jl.clean + 1 && jl.masked > 0 && !jl.maskedRole && okV;
+      if (!okL) fails++;
+      console.log(`${out.every(o => !o.includes('failed')) && okL ? 'ok   ' : 'ERROR'}  interactive: ${out.join('; ')}; leak check ${okL ? `catches a planted value${virt ? ' (details and virtual layer)' : ''}` : `failed ${lr.out}${lr.err}`}`);
     }
   }
 

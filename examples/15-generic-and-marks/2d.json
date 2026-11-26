@@ -1,0 +1,545 @@
+{
+ "view": "2d",
+ "unit": 20,
+ "links": {
+  "wan": {
+   "color": "#F29A3A",
+   "legend": "WAN / internet"
+  },
+  "vpn": {
+   "color": "#F06BA8",
+   "dash": [
+    8,
+    5
+   ],
+   "legend": "Site-to-site VPN"
+  },
+  "lan": {
+   "color": "$accent",
+   "legend": "LAN"
+  },
+  "san": {
+   "color": "#3CC98A",
+   "legend": "SAN / storage"
+  }
+ },
+ "legend": {
+  "at": [
+   37.4,
+   69.9
+  ],
+  "title": "LEGEND",
+  "items": [
+   {
+    "swatch": "badge",
+    "n": "1",
+    "colors": [
+     "$accentDeep",
+     "$accentBright"
+    ],
+    "text": "Encrypted site-to-site tunnel"
+   },
+   {
+    "swatch": "badge",
+    "n": "2",
+    "colors": [
+     "$accentDeep",
+     "$accentBright"
+    ],
+    "text": "Asynchronous replication, 15 min"
+   },
+   {
+    "swatch": "badge",
+    "n": "3",
+    "colors": [
+     "$accentDeep",
+     "$accentBright"
+    ],
+    "text": "Nightly dump to site B"
+   },
+   {
+    "swatch": "badge",
+    "n": "4",
+    "colors": [
+     "$accentDeep",
+     "$accentBright"
+    ],
+    "text": "Patch window Sunday 02:00"
+   },
+   {
+    "swatch": "icon",
+    "icon": "lock",
+    "color": "$accent",
+    "text": "Hardened, MFA for admins"
+   }
+  ]
+ },
+ "nodes": [
+  {
+   "kind": "text",
+   "at": [
+    1,
+    1.2
+   ],
+   "text": "Two sites with generic components and annotations",
+   "size": 20
+  },
+  {
+   "kind": "zone",
+   "at": [
+    1,
+    16.51
+   ],
+   "size": [
+    37.4,
+    46.39
+   ],
+   "title": "Site A · Primary data centre"
+  },
+  {
+   "kind": "zone",
+   "at": [
+    52.4,
+    16.51
+   ],
+   "size": [
+    37.4,
+    46.39
+   ],
+   "title": "Site B · Secondary data centre",
+   "labelAt": "top-right"
+  },
+  {
+   "kind": "group",
+   "id": "fw-a",
+   "at": [
+    14.2,
+    14.5
+   ],
+   "size": [
+    11
+   ],
+   "title": "Firewall",
+   "sub": "Perimeter firewall",
+   "color": "#F04A4A",
+   "devices": [
+    {
+     "id": "fw-a-front",
+     "look": "firewall-1u",
+     "label": "fw-a"
+    }
+   ]
+  },
+  {
+   "kind": "device",
+   "id": "sw-a",
+   "look": "switch-1u",
+   "label": "sw-a",
+   "sub": "Core switch",
+   "at": [
+    8.2,
+    24.74
+   ],
+   "w": 11
+  },
+  {
+   "kind": "group",
+   "id": "lb-a",
+   "at": [
+    21.2,
+    24.74
+   ],
+   "size": [
+    10
+   ],
+   "title": "Load balancer",
+   "sub": "",
+   "color": "#8E6CF0",
+   "devices": [
+    {
+     "id": "lb-a-front",
+     "look": "generic",
+     "label": "LB-01",
+     "shape": "pill",
+     "color": "#8E6CF0",
+     "icon": "service"
+    }
+   ]
+  },
+  {
+   "kind": "group",
+   "id": "hv-a",
+   "at": [
+    3,
+    35.96
+   ],
+   "size": [
+    33.4
+   ],
+   "title": "Hypervisor cluster A",
+   "sub": "3 × Hypervisor host",
+   "color": "#3CC98A",
+   "vms": [
+    {
+     "label": "DC-01",
+     "on": "hv-a1"
+    },
+    {
+     "label": "APP-01",
+     "on": "hv-a1"
+    },
+    {
+     "label": "SQL-01",
+     "on": "hv-a2"
+    }
+   ],
+   "vmTitle": "Virtual machines · 3",
+   "layout": "row",
+   "gap": 1,
+   "devices": [
+    {
+     "id": "hv-a1",
+     "look": "server-2u",
+     "label": "hv-a1",
+     "sub": "Hypervisor"
+    },
+    {
+     "id": "hv-a2",
+     "look": "server-2u",
+     "label": "hv-a2",
+     "sub": "Hypervisor"
+    },
+    {
+     "id": "hv-a3",
+     "look": "server-2u",
+     "label": "hv-a3",
+     "sub": "Hypervisor"
+    }
+   ]
+  },
+  {
+   "kind": "group",
+   "id": "sto-a",
+   "at": [
+    8.7,
+    52.45
+   ],
+   "size": [
+    10
+   ],
+   "title": "Storage",
+   "sub": "All-flash array",
+   "color": "#3CC98A",
+   "devices": [
+    {
+     "id": "sto-a-front",
+     "look": "storage-2u",
+     "label": "sto-a"
+    }
+   ]
+  },
+  {
+   "kind": "group",
+   "id": "db-a",
+   "at": [
+    20.7,
+    52.45
+   ],
+   "size": [
+    10
+   ],
+   "title": "Database",
+   "sub": "",
+   "color": "#F29A3A",
+   "devices": [
+    {
+     "id": "db-a-front",
+     "look": "generic",
+     "label": "DB-01",
+     "shape": "cylinder",
+     "color": "#F29A3A",
+     "icon": "database"
+    }
+   ]
+  },
+  {
+   "kind": "group",
+   "id": "fw-b",
+   "at": [
+    65.6,
+    14.5
+   ],
+   "size": [
+    11
+   ],
+   "title": "Firewall",
+   "sub": "Perimeter firewall",
+   "color": "#F04A4A",
+   "devices": [
+    {
+     "id": "fw-b-front",
+     "look": "firewall-1u",
+     "label": "fw-b"
+    }
+   ]
+  },
+  {
+   "kind": "device",
+   "id": "sw-b",
+   "look": "switch-1u",
+   "label": "sw-b",
+   "sub": "Core switch",
+   "at": [
+    65.6,
+    24.74
+   ],
+   "w": 11
+  },
+  {
+   "kind": "group",
+   "id": "hv-b",
+   "at": [
+    66.1,
+    35.96
+   ],
+   "size": [
+    10
+   ],
+   "title": "Hypervisor host B",
+   "sub": "Hypervisor",
+   "color": "#3CC98A",
+   "vms": [
+    {
+     "label": "WEB-01"
+    },
+    {
+     "label": "WEB-02"
+    },
+    {
+     "label": "DR-01"
+    }
+   ],
+   "vmTitle": "Virtual machines · 3",
+   "devices": [
+    {
+     "id": "hv-b-front",
+     "look": "server-2u",
+     "label": "hv-b"
+    }
+   ]
+  },
+  {
+   "kind": "group",
+   "id": "sto-b",
+   "at": [
+    60.1,
+    52.45
+   ],
+   "size": [
+    10
+   ],
+   "title": "Storage",
+   "sub": "All-flash array",
+   "color": "#3CC98A",
+   "devices": [
+    {
+     "id": "sto-b-front",
+     "look": "storage-2u",
+     "label": "sto-b"
+    }
+   ]
+  },
+  {
+   "kind": "group",
+   "id": "pc-b",
+   "at": [
+    72.1,
+    52.45
+   ],
+   "size": [
+    10
+   ],
+   "title": "Workstation",
+   "sub": "",
+   "color": "#8A94A3",
+   "devices": [
+    {
+     "id": "pc-b-front",
+     "look": "generic",
+     "label": "Admin PC",
+     "shape": "tower",
+     "color": "#8A94A3",
+     "icon": "user"
+    }
+   ]
+  },
+  {
+   "kind": "cloud",
+   "id": "inet",
+   "at": [
+    45.4,
+    6
+   ],
+   "size": 8,
+   "title": "INTERNET"
+  },
+  {
+   "type": "wan",
+   "arrow": "none",
+   "from": "fw-a:top",
+   "to": "inet:left",
+   "via": [
+    [
+     19.7,
+     5.4
+    ]
+   ]
+  },
+  {
+   "type": "wan",
+   "arrow": "none",
+   "from": "fw-b:top",
+   "to": "inet:right",
+   "via": [
+    [
+     71.1,
+     5.4
+    ]
+   ]
+  },
+  {
+   "type": "vpn",
+   "arrow": "none",
+   "label": "Site-to-site VPN",
+   "from": "fw-a:right",
+   "to": "fw-b:left"
+  },
+  {
+   "type": "lan",
+   "arrow": "none",
+   "from": "lb-a",
+   "to": "fw-a"
+  },
+  {
+   "type": "lan",
+   "arrow": "none",
+   "from": "sw-a",
+   "to": "fw-a"
+  },
+  {
+   "type": "lan",
+   "arrow": "none",
+   "from": "sw-b",
+   "to": "fw-b"
+  },
+  {
+   "type": "lan",
+   "arrow": "none",
+   "from": "sw-a:bottom",
+   "to": "hv-a1:top"
+  },
+  {
+   "type": "lan",
+   "arrow": "none",
+   "from": "sw-a:bottom",
+   "to": "hv-a2:top"
+  },
+  {
+   "type": "lan",
+   "arrow": "none",
+   "from": "sw-a:bottom",
+   "to": "hv-a3:top"
+  },
+  {
+   "type": "lan",
+   "arrow": "none",
+   "from": "sw-b",
+   "to": "hv-b"
+  },
+  {
+   "type": "san",
+   "arrow": "none",
+   "from": "hv-a",
+   "to": "sto-a"
+  },
+  {
+   "type": "san",
+   "arrow": "none",
+   "from": "hv-b",
+   "to": "sto-b"
+  },
+  {
+   "type": "lan",
+   "arrow": "none",
+   "from": "hv-a",
+   "to": "db-a"
+  },
+  {
+   "kind": "arc",
+   "label": "Replication",
+   "color": "#F04A4A",
+   "heads": "both",
+   "from": "sto-a:bottom",
+   "to": "sto-b:bottom",
+   "bend": "down",
+   "height": 7
+  },
+  {
+   "kind": "mark",
+   "id": "note:m1",
+   "style": "marker",
+   "link": 17,
+   "t": 0.3,
+   "n": "1"
+  },
+  {
+   "kind": "mark",
+   "id": "note:m2",
+   "style": "marker",
+   "link": 28,
+   "t": 0.3,
+   "n": "2"
+  },
+  {
+   "kind": "mark",
+   "id": "note:m3",
+   "style": "marker",
+   "for": "db-a",
+   "n": "3"
+  },
+  {
+   "kind": "mark",
+   "id": "note:m4",
+   "style": "marker",
+   "for": "hv-a",
+   "n": "4"
+  },
+  {
+   "kind": "mark",
+   "id": "note:t1",
+   "style": "chip",
+   "for": "sto-a",
+   "text": "PROD",
+   "color": "#3CC98A"
+  },
+  {
+   "kind": "mark",
+   "id": "note:p1",
+   "style": "plate",
+   "at": [
+    1,
+    62.900000000000006
+   ],
+   "where": "around",
+   "text": "Frankfurt DC1",
+   "sub": "Primary"
+  },
+  {
+   "kind": "mark",
+   "id": "note:i1",
+   "style": "icon",
+   "for": "fw-b",
+   "icon": "lock"
+  }
+ ]
+}

@@ -11,6 +11,7 @@ import { ROOT, readJSON, component, build } from '../engine/scene.mjs';
 import { KINDS } from '../engine/iso.mjs';
 import { DEVICES } from '../engine/fronts.mjs';
 import { shot, page } from '../engine/shot.mjs';
+import { KIND_DEMOS } from './catalog-demos.mjs';
 
 // committed output never depends on a company's private brands.local.json (set BRANDS_LOCAL=<file> to use one)
 process.env.BRANDS_LOCAL ??= 'off';
@@ -37,6 +38,8 @@ const DESC = {
   span: 'Double arrow across an area, flat on the floor',
   arc: 'Relation arc for a logical state (active-active, replication, failover) over the scene, apart from the cables; from/to = box id or [x, y, z]; plus label, style (line | bold), heads, dash, color, type, legend',
   vms: 'VM layer: glass slab with flat VM tiles on the top of a host stack ("on": host ids; one layer for a stack, a lane per host for side-by-side hosts with "on" per VM); vms, title, accent tiles',
+  shape: 'Generic component: a neutral block (box | slab | tower | cylinder | pill | chip) in its colour with a line icon, for things without a device front (appliance, database, service, workstation, VM); "facing": "x" turns it. Model device types "generic" / "vm"',
+  mark: 'Annotation anchored to the drawing: style marker (number n) | chip | plate | icon | callout, text, sub, color, icon; anchor "for" (box id + anchor), "link" (scene node index + t), "around" (ids of a site) or "at"; offset [dx, dy] on screen, else the default place (moved aside when it covers a tag). Model "annotations.shared"',
   level: 'Level/floor (slab), content stands on it with "on"; with "riser" a riser',
   riser: 'Riser between levels (created from level.riser, do not use directly)',
 };
@@ -55,6 +58,8 @@ const STYLE_KINDS = {
 const KINDS_2D = [
   ['group', 'at, size: [w, h?], title, sub, color, glow, devices: [...], vms, vmStyle (band | tray), vmTitle', 'Container card, height from the stacked devices; "vms": VM band under the devices (a column per host when every VM has "on")'],
   ['device', 'at, w, brand, asset, look (server/storage/switch), u, h, text, label, sub, glow', 'Device front: neutral without a brand (look); with brand + asset a front image you added yourself (internal, or external once cleared), otherwise a neutral front with the vendor name'],
+  ['device (look generic)', 'look: "generic", shape (box | slab | tower | cylinder | pill | chip), color, icon, at, w, label, sub', 'Generic component: its shape as the front, in its colour with a line icon (no 19" front); model types "generic" / "vm"'],
+  ['mark', 'style (marker | chip | plate | icon | callout), n, text, sub, color, icon, for + anchor | link + t | around | at, offset', 'Annotation anchored to an element, a connection (scene node index) or a site; the default place moves aside when it covers a title or another mark; legend rows via "legend.items"'],
   ['hub', 'at, r, title, sub, color, glow', 'Round network node (LAN, SAN, core)'],
   ['cloud', 'at, size, title, sub, color', 'Cloud (internet, WAN, S3)'],
   ['text', 'at, text, size, anchor, color, weight', 'Free text, e.g. a title'],
@@ -85,7 +90,7 @@ function signature(src, name) {
   }).filter(p => !INTERNAL.includes(p.key) && !INTERNAL.includes(`${name}.${p.key}`));
 }
 // set by the engine (bridges, tunnels, "on", "under", "for"), not by scenes
-const INTERNAL = ['depth', 'layer', 'beam.base', 'beam.bridges', 'beam.cuts', 'beam.front', 'beam.range', 'tag.box', 'glow.footprint'];
+const INTERNAL = ['depth', 'layer', 'mark.box', 'mark.where', 'beam.base', 'beam.bridges', 'beam.cuts', 'beam.front', 'beam.range', 'tag.box', 'glow.footprint'];
 
 const src = ['iso.mjs', 'levels.mjs'].map(f => fs.readFileSync(path.join(ROOT, 'engine', f), 'utf8')).join('\n');
 const LEVEL_PARAMS = [
@@ -124,6 +129,13 @@ const keyParams = (raw, resolved) => {
 
 const imgDir = path.join(ROOT, 'docs', 'catalog');
 if (renders) fs.mkdirSync(imgDir, { recursive: true });
+
+// demo pictures of kinds without a component (tools/catalog-demos.mjs; tools/check-public.mjs checks them too)
+const kindImg = {};
+for (const [name, scene] of Object.entries(KIND_DEMOS)) {
+  if (renders) { const r = build(scene, { audience: 'extern' }); shot(page(r.svg), path.join(imgDir, `${name}.png`), r.width, r.height, { scale }); }
+  if (fs.existsSync(path.join(imgDir, `${name}.png`))) kindImg[name] = `[Demo](catalog/${name}.png)`;
+}
 
 const rows = [], styleRows = [];
 for (const name of names) {
@@ -187,6 +199,8 @@ Raw basic shapes of the isometric engine, used in a scene with \`{ "kind": "<pri
 
 ${primTable}
 
+Demo pictures: \`shape\` ${kindImg['kind-shape'] ?? '(run with --renders)'}, \`mark\` ${kindImg['kind-mark'] ?? '(run with --renders)'}.
+
 Common to placed nodes: \`id\`, \`on\` (stands on a platform/level), \`under\` (centred under a node, e.g. a glow;
 also a list of ids), \`for\` (tag on a device), \`depth\` (force the drawing order).
 
@@ -200,6 +214,11 @@ Numbers for \`glow\` (cloud, tunnel, bundle, span, tag, riser) are instead the s
 ## Rack devices (\`"view": "rack"\`)
 
 ${rackTable}
+| \`generic\` | 1 (or \`height\`) | generic | \`color\`, \`icon\`: a generic component with a height (model type \`generic\` with \`u\`): plain vented panel, colour bar, icon |
+
+Annotations in a rack view: scene \`"marks": [{ "for": "<item id>", "style": "marker", "n": "1" }]\` (marker | chip | plate | icon |
+callout, text, sub, color, icon), drawn left of the cabinet with a short leader to the device; their legend rows with
+\`"legend": { "items": [...] }\` under the racks. ${kindImg['rack-generic'] ?? ''}
 
 Without \`brand\` every device is vendor-neutral. Every option can be overridden per entry, e.g.
 \`{ "u": 10, "use": "server-2u", "brand": "dell" }\` for the vendor name on the front (with your own front image for the
@@ -212,7 +231,10 @@ Glow only on request: \`"glow": "gold"\` on an entry (light behind the device), 
 | kind | Parameters | Purpose |
 |---|---|---|
 ${KINDS_2D.map(([k, p, d]) => `| \`${k}\` | ${md(p)} | ${md(d)} |`).join('\n')}
+
+Generic components in 2D: ${kindImg['look-generic-2d'] ?? '(run with --renders)'}
 `;
+
 
 fs.writeFileSync(path.join(ROOT, 'docs', 'catalog.md'), out);
 

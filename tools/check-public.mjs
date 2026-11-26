@@ -11,7 +11,7 @@
 //      size always, pixels only with a PNG renderer (Chrome/Edge) and without --no-pixels. Fonts differ between
 //      operating systems, so a pixel only counts when it differs clearly, and a share of --pixel-threshold
 //      is allowed (default 0.02 = 2 %). Without a PNG renderer only the size is checked (--strict: error),
-//   5. a catalogue picture (docs/catalog/*.png) does not match a fresh render of its component demo (as
+//   5. a catalogue picture (docs/catalog/*.png) does not match a fresh render of its component demo or kind demo (as
 //      tools/catalog.mjs --renders: the demo's audience, otherwise extern; pixel ratio --catalog-scale, otherwise
 //      derived from the picture width, e.g. 0.5 for reduced catalogue pictures), same rules as under 4.,
 //   6. working folders (staging/, review/, out/, dist/, asset-library/) are in the repository or staging/ is
@@ -125,15 +125,16 @@ try {
     process.env.BRANDS_LOCAL = 'off';
     const { build, component, readJSON } = await import(pathToFileURL(path.join(ROOT, 'engine', 'scene.mjs')).href);
     const { shot, page, findBrowser } = await import(pathToFileURL(path.join(ROOT, 'engine', 'shot.mjs')).href);
+    const demos = path.join(ROOT, 'tools', 'catalog-demos.mjs'), { KIND_DEMOS } = fs.existsSync(demos) ? await import(pathToFileURL(demos).href) : { KIND_DEMOS: {} };
     const chrome = PIXELS && findBrowser();
     let kPixel = 0, kMissing = false;
     const items = [];
     for (const f of catalog) {
       const name = path.basename(f, '.png');
-      const demoFile = path.join(ROOT, 'components', 'demos', `${name}.json`);
-      if (!fs.existsSync(demoFile) || !fs.existsSync(path.join(ROOT, 'components', `${name}.json`))) { fail(`${f}: no component with demo components/demos/${name}.json`); continue; }
+      const demoFile = path.join(ROOT, 'components', 'demos', `${name}.json`), kind = KIND_DEMOS[name];   // kind demos: tools/catalog-demos.mjs
+      if (!kind && (!fs.existsSync(demoFile) || !fs.existsSync(path.join(ROOT, 'components', `${name}.json`)))) { fail(`${f}: no component with demo components/demos/${name}.json (nor a kind demo in tools/catalog-demos.mjs)`); continue; }
       let r;
-      try { r = build(readJSON(demoFile), { candidate: component(name) }); } catch (e) { fail(`${f}: render of the demo failed: ${e.message}`); continue; }
+      try { r = kind ? build(kind, { audience: 'extern' }) : build(readJSON(demoFile), { candidate: component(name) }); } catch (e) { fail(`${f}: render of the demo failed: ${e.message}`); continue; }
       items.push({ f, name, r, have: decodePng(fs.readFileSync(path.join(ROOT, f))) });
     }
     // one pixel ratio for all pictures: --catalog-scale, else the most frequent ratio of picture to scene width

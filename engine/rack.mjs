@@ -3,8 +3,9 @@
 // Both come from the same rack definition; device fronts are drawn once, in front-local px (engine/fronts.mjs).
 import fs from 'node:fs';
 import path from 'node:path';
-import { brandify, component, merge, frontStyle, glowOf, ROOT, similar, tagSince } from './scene.mjs';
-import { STATUS, DEVICES, PALETTE, kit, front } from './fronts.mjs';
+import { brandify, component, merge, frontStyle, glowOf, ROOT, similar, tagSince, styleParams } from './scene.mjs';
+import { STATUS, DEVICES, PALETTE, kit, front, GENERIC_DEVICE } from './fronts.mjs';
+import { markSvg, markSize } from './marks.mjs';
 import { isLib, libItem } from './library.mjs';
 import { imageSize } from './iso.mjs';
 
@@ -57,7 +58,7 @@ function place(rack, ctx, style, U, k, iso) {
     // "asset": "lib:<vendor>/<slug>" = front image from the asset library; without "use" a server of the
     // entry's height (rack units guessed from the aspect ratio), the brand is the entry's vendor
     const ref = isLib(item.asset) ? item.asset : null, lib = ref ? libItem(ref, ctx.library) : null;
-    const base = DEVICES[item.use] ?? (lib && !item.use ? DEVICES[`server-${lib.u ?? 1}u`] ?? { h: lib.u ?? 1, draw: 'server', bays: [Math.min(lib.u ?? 1, 4), 6] } : null);
+    const base = DEVICES[item.use] ?? (item.use === 'generic' ? GENERIC_DEVICE : null) ?? (lib && !item.use ? DEVICES[`server-${lib.u ?? 1}u`] ?? { h: lib.u ?? 1, draw: 'server', bays: [Math.min(lib.u ?? 1, 4), 6] } : null);
     if (!base) throw new Error(`rack "${rack.title}": unknown device "${item.use}".${similar(item.use ?? '', Object.keys(DEVICES))} Rack devices: ${Object.keys(DEVICES).join(', ')}.`);
     const dev = merge(base, item);
     if (lib) { dev.photo = ref; if (item.brand === undefined) dev.brand = lib.vendor; if ((!item.use || base.fit) && !item.height) dev.h = lib.u ?? base.h; }
@@ -127,6 +128,11 @@ export function rack(scene, { iso, ctx, candidate, th, ids, geometry: wantGeo })
   const pal = merge(merge(PALETTE, opt.palette ?? {}), opt.fronts.own ?? {});
   const U = opt.uh, k = kit(iso, pal);
   opt.iso = iso;
+  // annotations (engine/marks.mjs): scene "marks": [{ for: "<item id>", style, n, text, sub, icon, color }], drawn left
+  // of the cabinet with a short leader to the device front; their legend rows ("legend": { items }) under the racks
+  const marksOf = id => (id == null ? [] : (scene.marks ?? []).filter(m => m.for === id));
+  for (const m of scene.marks ?? []) if (!scene.racks.some(r => (r.items ?? []).some(it => it.id === m.for))) throw new Error(`rack: mark "for": no rack item with id "${m.for}"`);
+  const MF = 0.38 * U;   // base font size of rack marks: a marker fits one rack unit
   const racks = scene.racks.map(r => {
     const rack = { units: 42, ...r }, g = geometry(rack, U);
     return { rack, g, devs: place(rack, ctx, opt, U, k, iso) };
@@ -162,6 +168,11 @@ export function rack(scene, { iso, ctx, candidate, th, ids, geometry: wantGeo })
         iso.box({ at: [xo + g.px * s, d, zf + (g.H - ty - hh) * s], size: [g.P * s, opt.protrude, hh * s], depth: base + 1 + j * 0.001,
           faces: { front: front(dev, g.P, U, k, opt), top: { fill: '#2C343E' }, side: { fill: '#0C0F12' } } });
         if (ids && dev.id != null) tagSince(iso, k0, { id: dev.id, rack: i, u: dev.u, h: dev.h });
+        marksOf(dev.id).forEach((m, mi) => {
+          const A = iso.P(xo + g.px * s, d + opt.protrude, zf + (g.H - ty - hh / 2) * s), L = [A[0] - 1.3 * U - mi * 1.1 * U, A[1]], k1 = iso.items.length;
+          iso.add('overlay', base + 2, `<g>${markSvg(iso, { style: m.style ?? 'marker', ...m }, A, m.offset ? [A[0] + m.offset[0] * U, A[1] + m.offset[1] * U] : L, MF, { auto: !m.offset }).svg}</g>`);
+          if (ids && m.id != null) tagSince(iso, k1, { id: m.id });
+        });
       });
       const rg = own(rack);
       if (rg) iso.glow({ at: [xo + w / 2, d / 2], footprint: [w, d], spread: rg.spread ?? 1.25, color: tint(rg), opacity: rg.opacity ?? 0.55, blur: rg.blur ?? 30 });
@@ -180,6 +191,10 @@ export function rack(scene, { iso, ctx, candidate, th, ids, geometry: wantGeo })
       iso.grow([cx, cy + 1.2 * U + 18]);
     };
     racks.forEach(({ rack, g, devs }, ri) => {
+      // marks: a column left of the cabinet, as wide as the widest row of marks of one device (racks without marks: none)
+      const rowW = dev => marksOf(dev.id).reduce((a, m) => a + markSize(iso, { style: 'marker', ...m }, MF).w + 0.3 * U, 0);
+      const mw = Math.max(0, ...devs.map(rowW));
+      if (mw) X += mw + 0.4 * U;
       const Y = H - g.H;   // racks stand on one floor line
       let s = cabinet(rack, g, U, k, opt);
       for (const dev of devs) s += itemGlow(dev, g, U, iso, tint);
@@ -197,6 +212,19 @@ export function rack(scene, { iso, ctx, candidate, th, ids, geometry: wantGeo })
       iso.add('object', 0, `<g transform="translate(${f2(X)} ${f2(Y)})">${s}</g>`);
       if (ids) tagSince(iso, k0, { rack: ri, uh: U, top: f2(Y + g.top(rack.units)), units: rack.units });
       iso.grow([X, Y]); iso.grow([X + g.W, H + feet]);
+      for (const dev of devs) {
+        let x = X - 0.35 * U;   // right edge of the next mark, leftwards from the cabinet
+        const A = [X + g.px, Y + g.top(dev.u + dev.h - 1) + dev.h * U / 2];
+        for (const m of marksOf(dev.id)) {
+          const o = { style: 'marker', ...m }, z = markSize(iso, o, MF), round = o.style === 'marker' || o.style === 'icon';
+          const L = m.offset ? [A[0] + m.offset[0] * U, A[1] + m.offset[1] * U] : [round ? x - z.h / 2 : o.style === 'chip' ? x - z.w / 2 : x - z.w, A[1]];
+          const r = markSvg(iso, o, A, L, MF), k1 = iso.items.length;
+          iso.add('overlay', 1, `<g>${r.svg}</g>`);
+          if (ids && m.id != null) tagSince(iso, k1, { id: m.id });
+          if (geo) geo.push({ kind: 'mark', rack: ri, id: m.id, for: dev.id, style: o.style, anchor: A, at: r.at, box: r.box, lead: r.lead, n: m.n, text: m.text, sub: m.sub, icon: m.icon, color: iso.col(m.color ?? '$accent'), font: MF });
+          x -= z.w + 0.3 * U;
+        }
+      }
       const c = opt.labels === 'side' ? callouts(devs, g, U, k, X, Y) : { svg: '', w: 0 };
       if (c.svg) { iso.add('overlay', 0, `<g>${c.svg}</g>`); iso.grow([X + g.W + c.w, Y]); }
       const rg = own(rack);
@@ -204,8 +232,18 @@ export function rack(scene, { iso, ctx, candidate, th, ids, geometry: wantGeo })
       X += g.W + c.w + opt.gap * U;
     });
     if (glowCol) floorGlow((X - opt.gap * U) / 2, (X - opt.gap * U) / 2 * 0.9, all, glowCol);
+    // legend rows of the marks (numbered markers, icons) under the racks
+    const items = scene.legend?.items ?? [];
+    if (items.length) {
+      const st = merge(styleParams('legend', th), { font: 13, ...scene.legend }), F = st.font, y = H + feet + 0.8 * U;
+      const w = F * 2.2 + F * 2.6 + F * 0.8 + Math.max(...items.map(e => String(e.text).length)) * F * 0.5 * iso.fw;
+      const h = (st.title === '' || st.title === false ? F * 0.6 : F * 2.2) + items.length * F * 1.9 + F * 0.6;
+      iso.add('overlay', 2, iso.legendSvg({ ...st, entries: items, position: 'top-left', margin: 0 }, 0, y, w, h));
+      iso.grow([0, y]); iso.grow([w, y + h]);
+    }
   }
-  const out = iso.svg({ background: scene.background ?? '$bg', pad: scene.pad ?? 32, scale: scene.scale ?? 1 });
+  const legendIso = opt.style === 'iso' && scene.legend?.items?.length ? { ...merge(styleParams('legend', th), { position: 'bottom-left', ...scene.legend }), entries: scene.legend.items } : null;
+  const out = iso.svg({ background: scene.background ?? '$bg', pad: scene.pad ?? 32, scale: scene.scale ?? 1, legend: legendIso });
   const g2 = geo ? { geometry: { view: 'rack', style: opt.style, background: iso.col(scene.background ?? '$bg'), fw: iso.fw, font: iso.tokens.font, items: geo } } : {};
   return { ...out, audience: ctx.audience, fallbacks: [...ctx.report], warnings: [...ctx.warnings], ...g2 };
 }

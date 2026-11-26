@@ -1,0 +1,46 @@
+{
+ "model": {
+  "title": "Head office, DR site and two branches",
+  "sites": [
+   { "id": "hq", "name": "Head office", "sub": "Data centre" },
+   { "id": "dr", "name": "DR site", "sub": "Standby data centre" },
+   { "id": "b1", "name": "Branch 1", "sub": "Office · 40 users" },
+   { "id": "b2", "name": "Branch 2", "sub": "Office · 25 users" }
+  ],
+  "devices": [
+   { "id": "inet", "type": "internet", "label": "INTERNET" },
+
+   { "site": "*", "id": "fw-{site}", "type": "firewall", "sub": "Firewall · VPN" },
+   { "site": "*", "id": "sw-{site}", "type": "switch", "sub": "Switch" },
+   { "site": "hq", "id": "hv-hq", "type": "hypervisor", "count": 3, "group": "Cluster HQ", "sub": "Hypervisor" },
+   { "site": "dr", "id": "hv-dr", "type": "hypervisor", "count": 2, "group": "Cluster DR", "sub": "Hypervisor" },
+   { "site": "b1", "id": "srv-b1", "type": "server", "sub": "Branch server" },
+   { "site": "b2", "id": "srv-b2", "type": "server", "sub": "Branch server" },
+   { "site": "hq", "id": "sto-hq", "type": "storage", "sub": "All-flash array" },
+   { "site": "dr", "id": "sto-dr", "type": "storage", "sub": "All-flash array" },
+   { "site": "hq", "id": "bak-hq", "type": "backup", "sub": "Backup to disk" }
+  ],
+  "links": [
+   { "from": "fw-hq", "to": "inet", "type": "wan" },
+   { "from": "fw-dr", "to": "inet", "type": "wan" },
+   { "from": "sw-{site}", "to": "fw-{site}", "type": "lan" },
+   { "from": "sw-hq", "to": "hv-hq", "type": "lan" },
+   { "from": "sw-dr", "to": "hv-dr", "type": "lan" },
+   { "from": "sw-b1", "to": "srv-b1", "type": "lan" },
+   { "from": "sw-b2", "to": "srv-b2", "type": "lan" },
+   { "from": "hv-hq", "to": "sto-hq", "type": "san" },
+   { "from": "hv-dr", "to": "sto-dr", "type": "san" },
+   { "from": "hv-hq", "to": "bak-hq", "type": "backup" }
+  ],
+  "relations": [
+   { "from": "sto-hq", "to": "sto-dr", "type": "replication", "label": "Replication" }
+  ],
+  "annotations": {
+   "shared": [
+    { "id": "v1", "type": "icon", "on": "fw-b1", "icon": "lock", "legend": "Site-to-site VPN to the head office" },
+    { "id": "v2", "type": "icon", "on": "fw-b2", "icon": "lock" },
+    { "id": "p1", "type": "plate", "on": "site:hq", "text": "Primary", "sub": "Production" }
+   ]
+  }
+ }
+}

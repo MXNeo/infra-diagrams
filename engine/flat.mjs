@@ -8,6 +8,8 @@ import { ROOT, merge, component, brandContext, brandify, theme, styleParams, fro
 import { DEVICES, unitsOf } from './fronts.mjs';
 import { isLib, libItem } from './library.mjs';
 import { arcSvg, bow } from './arc.mjs';
+import { flatShape, flatAspect, SHAPES } from './generic.mjs';
+import { markSvg, along, markOffset, markAnchor, occupy } from './marks.mjs';
 
 const f2 = v => +v.toFixed(2);
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
@@ -84,6 +86,7 @@ export function build2d(scene, { candidate, audience, ids, geometry } = {}) {
   };
   function ratio(d) {
     if (d.ratio) return d.ratio;
+    if (d.look === 'generic') return flatAspect(d.shape);   // generic component (engine/generic.mjs)
     const lib = d.brand && libOf(d);
     if (lib) return lib.aspect;
     const [id, asset] = brandOf(d), src = d.brand && ctx.brands[id]?.assets?.[asset];
@@ -101,7 +104,9 @@ export function build2d(scene, { candidate, audience, ids, geometry } = {}) {
   // short names of drawn looks; an unknown look is an error (it used to draw an empty grey front)
   const LOOK_ALIAS = { firewall: 'firewall-1u', ups: 'ups-2u', patch: 'patch-24', tape: 'tape-library', backup: 'backup-server', 'storage-1u': 'storage-2u' };
   function device(d, x, y, w, vms) {
-    if (d.look != null) {
+    const gen = d.look === 'generic';   // generic component: its shape as a silhouette in its colour, no 19" front
+    if (gen && d.shape != null && !SHAPES[d.shape]) throw new Error(`2d: device ${d.id != null ? `"${d.id}" ` : ''}has unknown "shape": "${d.shape}" (${Object.keys(SHAPES).join(', ')})`);
+    if (d.look != null && !gen) {
       if (LOOK_ALIAS[d.look] && !FRONTS[d.look]) d = { ...d, look: LOOK_ALIAS[d.look] };
       if (!FRONTS[d.look] && !DEVICES[d.look]) {
         const looks = [...Object.keys(FRONTS), ...Object.keys(DEVICES)];
@@ -113,7 +118,8 @@ export function build2d(scene, { candidate, audience, ids, geometry } = {}) {
     if (!d.brand && isLib(d.asset)) d = { ...d, brand: libItem(d.asset, ctx.library).vendor };
     const h = d.h ? d.h * u : w / ratio(d), D = look.device;
     let spec;
-    if (d.brand) {
+    if (gen) spec = { fill: 'none', svg: flatShape(iso, d, w, h) };
+    else if (d.brand) {
       const [id, asset] = brandOf(d), lib = isLib(asset) ? libItem(asset, ctx.library) : null;
       // a brand id no register knows: its name as text on the neutral front, with a warning (never an abort)
       if (id != null && !ctx.brands[id] && !lib && !ctx.libVendors?.has(id)) unknownBrand(ctx, id);
@@ -123,8 +129,8 @@ export function build2d(scene, { candidate, audience, ids, geometry } = {}) {
     } else if (drawnLook(d)) spec = drawn(drawnLook(d), w, h, d.text);
     else spec = { ...FRONTS[d.look ?? 'server'], ...(d.text ? { text: { value: d.text, x: 0.12, size: Math.min(h * 0.42, 13) / u, color: '#E6EDF5', weight: 700 } } : {}) };
     const front = iso.face([x, y], [1, 0], [0, 1], w, h, spec);
-    let out = front +
-      `<rect x="${f2(x)}" y="${f2(y)}" width="${f2(w)}" height="${f2(h)}" fill="none" stroke="#000" stroke-opacity="0.55"/>`;
+    let out = front + (gen ? '' :
+      `<rect x="${f2(x)}" y="${f2(y)}" width="${f2(w)}" height="${f2(h)}" fill="none" stroke="#000" stroke-opacity="0.55"/>`);
     const cap = d.label != null || d.sub != null;
     let capH = cap ? D.capH : 0;
     if (cap && D.style === 'box') {
@@ -144,6 +150,7 @@ export function build2d(scene, { candidate, audience, ids, geometry } = {}) {
     iso.add('object', 0, `<g>${out}</g>`);
     put(d.id, { x, y, w, h, shape: 'rect' });
     if (geo) rec({ kind: 'device', id: d.id, x, y, w, h, label: d.label, sub: d.sub, caption: D.style === 'box' ? 'box' : 'line', capH, front,
+      ...(gen ? { generic: { shape: SHAPES[d.shape] ? d.shape : 'box', color: col(d.color ?? '#8A94A3'), icon: d.icon } } : {}),
       fill: col(typeof spec.fill === 'object' ? spec.fill?.to ?? spec.fill?.from ?? '#1E242B' : spec.fill ?? '#1E242B'),
       text: { color: col('$textSoft'), sub: col('$textMuted'), size: D.caption, subSize: D.sub, boxFill: col(D.boxFill ?? '$accentSoft'), boxStroke: col(D.boxStroke ?? '$edge'), boxText: col('$text') } });
     return h + capH + vmH;
@@ -353,10 +360,12 @@ export function build2d(scene, { candidate, audience, ids, geometry } = {}) {
       if (Z.label === 'box') {
         const tw = String(n.title).length * fs_ * 0.5 * fw + fs_ * 1.8, bh = fs_ * 1.7, inset = Z.inset ?? 12;
         const bx = left ? x + inset : x + w - inset - tw, by = top ? y + inset : y + h - inset - bh;
+        occupy(iso, { x: bx, y: by, w: tw, h: bh });   // marks keep clear of the title (engine/marks.mjs)
         out += `<rect x="${f2(bx)}" y="${f2(by)}" width="${f2(tw)}" height="${f2(bh)}" fill="${col(Z.labelFill ?? '#F8CBAD')}" stroke="${col(Z.labelStroke ?? c)}" stroke-width="0.8"/>` +
           txt(n.title, fs_, bx + tw / 2, by + bh / 2, { color: Z.labelColor ?? '$text', weight: 700 });
       } else {
-        const tx = left ? x + 14 : x + w - 14, ty = top ? y + fs_ * 1.2 : y + h - fs_ * 1.2;
+        const tx = left ? x + 14 : x + w - 14, ty = top ? y + fs_ * 1.2 : y + h - fs_ * 1.2, tl = String(n.title).length * fs_ * 0.6 * fw + String(n.title).length * 1.2;
+        occupy(iso, { x: left ? tx : tx - tl, y: ty - fs_ * 0.7, w: tl, h: fs_ * 1.4 });   // marks keep clear of the title (engine/marks.mjs)
         out += txt(Z.upper === false ? n.title : String(n.title).toUpperCase(), fs_, tx, ty, { anchor: left ? 'start' : 'end', color: Z.labelColor ?? c, weight: 700, spacing: 1.2 });
       }
     }
@@ -658,6 +667,7 @@ export function build2d(scene, { candidate, audience, ids, geometry } = {}) {
     const type = n.type != null ? types[n.type] ?? {} : {};
     const c = n.color ?? type.color ?? '#3CC98A', dash = n.dash ?? type.dash;
     const bowPts = bow(pa, pb, nv, h);
+    markPts.set(n0, bowPts);   // marks on a relation
     const { svg, bounds } = arcSvg(iso, bowPts, { ...n, color: c, dash, u, px: n.labelSize ?? A0.label });
     if (geo) {
       const L = typeof n.label === 'string' ? { text: n.label } : n.label ?? {};
@@ -681,6 +691,35 @@ export function build2d(scene, { candidate, audience, ids, geometry } = {}) {
     // under a device inside a group: over the group's card (else the card covers it), under links and devices
     const inCard = [].concat(n.under).some(id => nested.has(id));
     iso.add(inCard ? 'floor' : 'glow', inCard ? 0.5 : 0, `<rect x="${f2(s.x - sp)}" y="${f2(s.y - sp)}" width="${f2(s.w + 2 * sp)}" height="${f2(s.h + 2 * sp)}" rx="${f2(sp * 2)}" fill="${c}" opacity="${n.opacity ?? 0.35}" filter="url(#${iso.blur(n.blur ?? 26)})"/>`);
+  }
+
+  // ---------- mark (engine/marks.mjs): an annotation anchored to an element ("for" + "anchor"), a connector or relation
+  // ("link": scene node index + "t"), elements ("around": a site's devices) or a point ("at"); offset [dx, dy] in grid
+  // units on screen, without it the default place (moved aside when it covers a title or another mark) ----------
+  const markPts = new Map();   // drawn connector / relation node -> its points in px
+  function mark(n) {
+    const style = n.style ?? 'marker', F = (n.size ?? 0.62) * u;
+    let A, where = 'point';
+    if (n.link != null) {
+      const t = nodes[req.glows.length + n.link], pts = t && markPts.get(t);
+      if (!pts) throw new Error(`2d: mark "link": scene node #${n.link} is not a drawn connector or relation`);
+      A = along(pts, n.t ?? 0.5);
+    } else if (n.for != null || n.around != null) {
+      where = n.for != null ? 'box' : 'around';
+      const ss = [].concat(n.for ?? n.around).map(id => shapes[id] ?? (() => { throw new Error(`2d: mark: no element with id "${id}".${similar(id, Object.keys(shapes))}`); })());
+      const x = Math.min(...ss.map(r => r.x)), y = Math.min(...ss.map(r => r.y));
+      const r = { x, y, w: Math.max(...ss.map(q => q.x + q.w)) - x, h: Math.max(...ss.map(q => q.y + q.h)) - y };
+      if (where === 'around') { r.x -= 1.5 * u; r.y -= 1.5 * u; r.w += 3 * u; r.h += 3 * u; }   // a site: around its devices
+      // the iso anchor names on a flat rectangle: top = top right corner, corner / edge / back = top left, front = bottom
+      const a = n.anchor ?? markAnchor('2d', style, where);
+      const P = { top: [r.x + r.w, r.y], corner: [r.x, r.y], edge: [r.x, r.y], back: [r.x, r.y], front: [r.x + r.w / 2, r.y + r.h], bottom: [r.x, r.y + r.h],
+        right: [r.x + r.w, r.y + r.h / 2], left: [r.x, r.y + r.h / 2], center: [r.x + r.w / 2, r.y + r.h / 2] };
+      A = P[a] ?? P.top;
+    } else { A = pos(n.at ?? [0, 0]); if (n.where === 'around') where = 'around'; }
+    const off = n.offset ?? markOffset('2d', style, where);
+    const m = markSvg(iso, { ...n, style }, A, [A[0] + off[0] * u, A[1] + off[1] * u], F, { auto: !n.offset });
+    if (geo) rec({ kind: 'mark', id: n.id, style, anchor: A, at: m.at, box: m.box, lead: m.lead, n: n.n, text: n.text, sub: n.sub, icon: n.icon, color: col(n.color ?? '$accent'), font: F });
+    iso.add('overlay', 1, `<g>${m.svg}</g>`);
   }
 
   const DRAW = {
@@ -718,7 +757,7 @@ export function build2d(scene, { candidate, audience, ids, geometry } = {}) {
   for (const n of nodes) if (kindOf(n) === 'zone') tagged(n, zone);
   for (const n of nodes) {
     const k = kindOf(n);
-    if (k === 'link' || k === 'glow' || k === 'zone' || k === 'arc') continue;
+    if (k === 'link' || k === 'glow' || k === 'zone' || k === 'arc' || k === 'mark') continue;
     if (!DRAW[k]) {
       throw new Error(k == null ? `2d: node ${n.id != null ? `"${n.id}"` : ''} needs "kind" (${KINDS_2D.join(', ')}) or "from"/"to" for a line`
         : `2d: unknown kind "${k}" in node ${n.id ?? ''}.${similar(k, KINDS_2D)} 2D kinds: ${KINDS_2D.join(', ')}.`);
@@ -732,6 +771,8 @@ export function build2d(scene, { candidate, audience, ids, geometry } = {}) {
   if (links.some(r => r.A.spread || r.B.spread)) nudge(links);
   links.forEach(r => tagged(r.L, () => link(r)));
   for (const n of nodes) if (kindOf(n) === 'arc') tagged(n, arc);
+  for (const r of links) markPts.set(r.L, r.pts);
+  for (const n of nodes) if (kindOf(n) === 'mark') tagged(n, mark);   // marks last: over everything, anchors known
 
   // legend: glass card from the iso engine, entries from the connector types in use, then "items";
   // "at": [x, y] puts it on the grid, otherwise it goes into a corner ("position") like in iso scenes

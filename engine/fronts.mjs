@@ -6,6 +6,8 @@
 // Style ("fronts" component, kind "fronts"): "detail" (default, the rack fronts as approved with the rack) or "bold"
 // (simplified, fewer and bolder details).
 
+import { rackFront } from './generic.mjs';
+
 const f2 = v => +v.toFixed(2);
 
 // status colours (tags, legend dots, rack LEDs): active / passive / warn / error
@@ -36,6 +38,10 @@ export const DEVICES = {
   'backup-server': { h: 4, draw: 'server', bays: [4, 6], baysU: { 1: [1, 4], 2: [3, 4], 3: [3, 5], 4: [4, 6] }, photo: 'front-backup-server', fit: true },
   'tape-library': { h: 4, draw: 'tape', photo: 'front-tape-library', fit: true },
 };
+
+// a generic component (engine/generic.mjs) in a rack: rack item "use": "generic" with "height", "color" and "icon".
+// Kept out of DEVICES so the lists of drawn device types (2D looks, Excalidraw library, catalogue) stay as they are.
+export const GENERIC_DEVICE = { h: 1, draw: 'generic' };
 
 // colours of cabinet and chassis; designs change them with "components": { "rack": { "palette": { ... } } }
 // (pairs are gradients top -> bottom; equal colours = flat)
@@ -125,6 +131,9 @@ export function front(dev, W, U, k, opt) {
     s += k.rect(x0 + 0.2 * U, y, x1 - x0 - 0.4 * U, h, '#05070A', h / 2, ' stroke="#3A4450" stroke-width="0.8"');
     for (let x = x0 + 0.6 * U; x < x1 - 0.5 * U; x += 2.2) s += k.line(x, y + 1.5, x + 0.6, y + h - 1.5, '#2A323C', 0.8);
     s += k.line(x0 + 0.4 * U, H / 2, x1 - 0.4 * U, H / 2, '#000000', 1.2, ' opacity="0.8"');
+  } else if (dev.draw === 'generic') {   // generic component: colour bar, icon, plain vented panel
+    s = chassis(k, W, H, U) + rackFront(dev, H, U, k, x1, area);
+    if (!plate) s += leds(x0 + 0.25 * U, 0.5 * U);
   } else {
     s = chassis(k, W, H, U);
     if (!plate) s += leds(x0 + 0.25 * U, 0.5 * U);
@@ -216,6 +225,7 @@ function frontBold(dev, W, U, k, opt) {
     for (const x of [0, W - e]) s += k.rect(x, 0, e, H, P.ear, 0.1 * U) + k.rect(x + e * 0.3, H / 2 - Math.min(0.3 * U, H * 0.3), e * 0.4, Math.min(0.6 * U, H * 0.6), P.screw, e * 0.2);
     if (dev.draw === 'blank') s += k.rect(x0, H / 2 - 0.03 * U, x1 - x0, 0.06 * U, '#000000', 0, ' opacity="0.4"');
     else if (dev.draw === 'cable') s += block(x0 + 0.2 * U, H * 0.3, x1 - x0 - 0.4 * U, H * 0.4, '#05070A', H * 0.2);
+    else if (dev.draw === 'generic') s += rackFront(dev, H, U, k, x1, area);
     else {
       if (!plate) s += k.rect(x0 + 0.1 * U, 0.2 * U, 0.12 * U, H - 0.4 * U, status, 0.06 * U);   // status bar
       const ports = (x, y, w, h, n, rows, group, fill, lit) => {
