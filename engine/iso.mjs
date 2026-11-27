@@ -579,7 +579,9 @@ export class Iso {
       const s = (t.at ?? 0.5) * len, o = t.offset ?? 0.6;
       out += this.label3d([a[0] + d[0] * s + n[0] * o, a[1] + d[1] * s + n[1] * o, z], d, t);
     }
-    this.add('floor', depth ?? 0, `<g>${out}</g>`);
+    // a filled zone (a site floor, e.g. $siteFloor in the classic design) lies under the platforms and their shadows,
+    // which would vanish under its fill otherwise; an unfilled one keeps its place (its border above them)
+    this.add('floor', depth ?? (fill && this.col(fill) !== 'none' ? -3 : 0), `<g>${out}</g>`);
   }
 
   // tone: named colour from tokens.glow; footprint (set via "under") sizes the glow to an element,
@@ -881,7 +883,7 @@ export class Iso {
   }
 
   // generic component (engine/generic.mjs): box | slab | tower | cylinder | pill | chip in the component colour
-  shape({ at = [0, 0, 0], size, shape = 'box', color, icon, edges = true, facing, depth }) { isoShape(this, { at, size, shape, color, icon, edges, facing, depth }); }
+  shape({ at = [0, 0, 0], size, shape = 'box', color, icon, edges = true, facing, depth, light }) { isoShape(this, { at, size, shape, color, icon, edges, facing, depth, light }); }
 
   // annotation (engine/marks.mjs) anchored to a box ("for" -> box + "anchor") or a point ("at", also set from "link" /
   // "around" by the scene); offset = [dx, dy] in units on screen, without it the default place (nudged when covered)

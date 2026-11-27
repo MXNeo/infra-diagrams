@@ -2,7 +2,7 @@
 // one rack elevation per site), hover highlight of a device and its links, a side panel (search, site / role /
 // network filters, device list, inventory check, detail view) and the device details kept next to the model.
 //   node tools/interactive.mjs <model.json> [--out <file>.html] [--audience intern|extern] [--details on|off|masked]
-//        [--appendix csv|md|csv,md] [--title "…"]
+//        [--appendix csv|md|csv,md] [--title "…"] [--arrangements all|flow,hub,…]
 //   node infra-diagrams.mjs interactive …                                   (skill bundle, tools/interactive-cmd.mjs)
 // --details  on      everything in the details file (default for audience intern)
 //            off     no details at all, only what the drawing shows anyway (default and forced for audience extern)
@@ -21,20 +21,39 @@
 // its checks (error / warning / undocumented) are in the result line under "virtual" at every level.
 // Leak check (every build): the page and the appendix files are searched for every value of the details file and of
 // the virtual layer the level must not show; a hit fails the build and nothing is written.
+// --arrangements  the 3D arrangement styles (tools/iso-arrange.mjs) the iso view offers in a dropdown, each rendered
+//            here as a variant of the iso view and switched in the page without a reload ("all": every offered
+//            style); the first entry is the model's own (its style, or "Automatic (Pods)" without one); without the
+//            option the page is as before (one iso view, as the model says)
 // Output: <model dir>/<stem>.<audience>[-masked].html unless --out. One JSON line on stdout:
 //   { ok, file, bytes, audience, details, views, devices, withDetails, appendix, leakCheck, warnings, virtual?, notes? }
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { editorRender, editorMeta } from './editor-core.mjs';
-import { MODEL_REFS, MODEL_TYPES, normalise } from './model.mjs';
-import { build } from '../engine/scene.mjs';
+import { MODEL_REFS, MODEL_TYPES, normalise, modelLook } from './model.mjs';
+import { ARRANGEMENT_OFFER, arrangementOf, arrangementUsed } from './iso-arrange.mjs';
+import { build, theme } from '../engine/scene.mjs';
 import { readVirtual, virtualModel, virtualSummary, virtualPage, virtualSecrets } from './virtual.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MARK_DATA = '<!--interactive-data-->', MARK_APPENDIX = '<!--interactive-appendix-->', MARK_LEVELS = '<!--interactive-levels-->';
 const jsonInHtml = v => JSON.stringify(v).replace(/</g, '\\u003c');
 const escHtml = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// the page chrome in the model's design and company colours ("design", "colors"): a light page for a light design
+// (classic), the accent colour of the palette; nothing for a model without them (the page stays as it was)
+function lookStyle(look) {
+  if (!Object.keys(look).length) return '';
+  const c = theme(look).tokens.color, hex = v => /^#[0-9a-f]{6}$/i.test(v) ? v : null;
+  const luma = v => { const n = parseInt(v.slice(1), 16); return (0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255; };
+  const light = hex(c.bg) && luma(c.bg) > 0.6;
+  const vars = light
+    ? { '--bg': c.bg, '--chrome': '#FFFFFF', '--chrome2': '#EEF1F5', '--line': '#D5DBE2', '--text': c.text, '--soft': c.textMuted, '--mute': '#8A939C', '--accent': c.accent }
+    : { '--accent': c.accent };
+  return `<style id="ix-look">:root { ${Object.entries(vars).filter(([, v]) => hex(v)).map(([k, v]) => `${k}: ${v};`).join(' ')} }${light ? ' #tip { background: rgba(255, 255, 255, .97); box-shadow: 0 8px 28px rgba(0, 0, 0, .18); }' : ''}</style>
+`;
+}
 
 // ---------- addresses ----------
 const ip4 = s => {
@@ -326,12 +345,15 @@ const prefixIds = (svg, p) => svg
 
 // ---------- build ----------
 // interactiveBuild(modelFile, opts) -> { html, files: { csv?, md? }, result } without writing anything
-export function interactiveBuild(modelFile, { out, audience = 'intern', details, appendix = [], title } = {}) {
+export function interactiveBuild(modelFile, { out, audience = 'intern', details, appendix = [], title, arrangements = [] } = {}) {
   if (!['intern', 'extern'].includes(audience)) throw new Error('--audience must be intern or extern');
   let mode = details ?? (audience === 'intern' ? 'on' : 'off');
   if (!['on', 'off', 'masked'].includes(mode)) throw new Error('--details must be on, off or masked');
   const extra = (Array.isArray(appendix) ? appendix : String(appendix).split(',')).map(s => String(s).trim().toLowerCase()).filter(Boolean);
   for (const a of extra) if (!['csv', 'md'].includes(a)) throw new Error('--appendix must be csv, md or csv,md');
+  const ids0 = ARRANGEMENT_OFFER.map(a => a.id), arr0 = (Array.isArray(arrangements) ? arrangements : String(arrangements).split(',')).map(x => String(x).trim().toLowerCase()).filter(Boolean);
+  const arrs = arr0.includes('all') ? ids0 : arr0;
+  for (const a of arrs) if (!ids0.includes(a)) throw new Error(`--arrangements: unknown style "${a}" (${ids0.join(', ')}, all)`);
   const notes = [];
   if (audience === 'extern' && mode === 'on') { mode = 'off'; notes.push('audience extern: full details are never exported (--details masked gives a reduced set on explicit request)'); }
 
@@ -383,21 +405,39 @@ export function interactiveBuild(modelFile, { out, audience = 'intern', details,
   }
   const order = ['2d', 'iso', ...meta.sites.map(s => `rack-${s.id}`)];
   const outViews = [];
-  for (const name of order) {
-    const v = views[name];
-    if (!v) continue;
-    if (v.error) { warnings.push(`view ${name}: ${v.error}`); continue; }
-    // data-n (scene node index) -> link index or the device a label belongs to
+  // data-n (scene node index) -> link index or the device a label belongs to
+  const nodesOf = v => {
     const nodes = {};
     (v.scene.nodes ?? []).forEach((n, i) => {
       const r = MODEL_REFS.get(n);
       if (r) { const k = idx.get(key(r)); if (k != null) nodes[i] = ['L', k]; }
       else if (n.use === 'tag' && leaf[n.for]) nodes[i] = ['T', n.for];
     });
+    return nodes;
+  };
+  for (const name of order) {
+    const v = views[name];
+    if (!v) continue;
+    if (v.error) { warnings.push(`view ${name}: ${v.error}`); continue; }
     const site = name.startsWith('rack-') ? meta.sites.find(s => `rack-${s.id}` === name) : null;
+    const vi = outViews.length;
     outViews.push({ id: name, label: name === '2d' ? '2D' : name === 'iso' ? 'Iso' : `Rack ${site?.name ?? name.slice(5)}`, width: v.width, height: v.height,
-      svg: prefixIds(v.svg, `v${outViews.length}-`), nodes });
+      svg: prefixIds(v.svg, `v${vi}-`), nodes: nodesOf(v) });
     warnings.push(...(v.warnings ?? []).map(x => `view ${name}: ${x}`));
+    // --arrangements: the same model with another layout.isoStyle.arrangement, one iso SVG per style (variants[0] is
+    // the iso view above, as the model says)
+    if (name === 'iso' && arrs.length) {
+      // the model's own style: the one it names, else the default ("Automatic", pods); not rendered twice
+      const asked = arrangementOf(plain.layout?.isoStyle), own = arrangementUsed(plain.layout?.isoStyle), label = id => ARRANGEMENT_OFFER.find(a => a.id === id)?.label ?? id;
+      const variants = [{ id: '', label: asked ? `${label(own)} (model)` : `Automatic (${label(own)})` }];
+      for (const a of arrs.filter(x => x !== own)) {
+        const m = { ...plain, views: ['iso'], layout: { ...(plain.layout ?? {}), isoStyle: { ...(plain.layout?.isoStyle ?? {}), arrangement: a } } };
+        const w = editorRender({ model: m }, audience, true).iso;
+        if (!w || w.error) { warnings.push(`view iso (${a}): ${w?.error ?? 'not rendered'}`); continue; }
+        variants.push({ id: a, label: label(a), text: ARRANGEMENT_OFFER.find(x => x.id === a).text, width: w.width, height: w.height, svg: prefixIds(w.svg, `v${vi}${a}-`), nodes: nodesOf(w) });
+      }
+      outViews[vi].variants = variants;
+    }
   }
 
   const det = det0 && mode !== 'off' ? detailsReduce(det0, mode, new Set(Object.keys(leaf))) : null;
@@ -430,7 +470,8 @@ export function interactiveBuild(modelFile, { out, audience = 'intern', details,
   const html = template.replace(MARK_APPENDIX, () => appendixHtml(data, rows))
     .replace(MARK_DATA, () => `<script type="application/json" id="ix-data">${jsonInHtml(data)}</script>`)
     .replace(MARK_LEVELS, () => (levelJs ? `<script>\n${levelJs}</script>` : ''))
-    .replace('<html lang="en">', `<html lang="en" data-audience="${audience}" data-details="${data.details}">`);
+    .replace('<html lang="en">', `<html lang="en" data-audience="${audience}" data-details="${data.details}">`)
+    .replace('</head>', () => `${lookStyle(modelLook(plain))}</head>`);
   const files = {};
   if (extra.includes('csv')) files.csv = appendixCsv(data, rows);
   if (extra.includes('md')) files.md = appendixMd(data, rows);
@@ -444,6 +485,7 @@ export function interactiveBuild(modelFile, { out, audience = 'intern', details,
   const target = path.resolve(out ?? path.join(path.dirname(file), `${stem}.${audience}${data.details === 'masked' ? '-masked' : ''}.html`));
   const side = Object.fromEntries(Object.keys(files).map(k => [k, target.replace(/\.html?$/i, '') + `.devices.${k}`]));
   const result = { ok: !leaks.length, file: target, bytes: Buffer.byteLength(html), audience, details: data.details, views: outViews.map(v => v.id),
+    ...(arrs.length ? { arrangements: outViews.find(v => v.variants)?.variants.map(v => v.id || 'model') ?? [] } : {}),
     devices: Object.keys(leaf).length, withDetails, appendix: Object.values(side), leakCheck: { checked: secrets.length, leaks: leaks.length },
     warnings, ...(virtual ? { virtual: { ...virtual, inPage: !!data.levels } } : {}), ...(notes.length ? { notes } : {}) };
   if (leaks.length) Object.assign(result, { error: `leak check failed: ${leaks.length} value(s) of the details or the virtual layer that the level "${data.details}" must not show (nothing written)`, leaks });
@@ -461,17 +503,17 @@ export function interactiveFile(modelFile, opts = {}) {
 }
 
 // ---------- CLI ----------
-const USAGE = 'usage: interactive <model.json> [--out <file>.html] [--audience intern|extern] [--details on|off|masked] [--appendix csv|md|csv,md] [--title "…"]';
+const USAGE = 'usage: interactive <model.json> [--out <file>.html] [--audience intern|extern] [--details on|off|masked] [--appendix csv|md|csv,md] [--title "…"] [--arrangements all|flow,hub,…]';
 // interactiveCli(args) -> exit code; also the "interactive" command of the skill bundle (tools/interactive-cmd.mjs)
 export function interactiveCli(args) {
-  const valued = ['--out', '--audience', '--details', '--appendix', '--title'];
+  const valued = ['--out', '--audience', '--details', '--appendix', '--title', '--arrangements'];
   const opt = k => { const i = args.indexOf(k); return i < 0 ? undefined : args[i + 1]; };
   const model = args.find((a, i) => !a.startsWith('--') && !valued.includes(args[i - 1]));
   try {
     if (!model) throw new Error(USAGE);
     const bad = args.filter(a => a.startsWith('--') && !valued.includes(a));
     if (bad.length) throw new Error(`unknown option ${bad.join(', ')}; ${USAGE}`);
-    const r = interactiveFile(model, { out: opt('--out'), audience: opt('--audience')?.toLowerCase(), details: opt('--details')?.toLowerCase(), appendix: opt('--appendix') ?? [], title: opt('--title') });
+    const r = interactiveFile(model, { out: opt('--out'), audience: opt('--audience')?.toLowerCase(), details: opt('--details')?.toLowerCase(), appendix: opt('--appendix') ?? [], title: opt('--title'), arrangements: opt('--arrangements') ?? [] });
     console.log(JSON.stringify(r));
     return r.ok ? 0 : 1;
   } catch (e) {

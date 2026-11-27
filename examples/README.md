@@ -28,6 +28,7 @@ are the source of the scenes next to them and are not rendered themselves, nor a
 | 17 | [Four sites](17-many-sites/) | iso | four sites from one model in rows of two going into the depth, relation arc between the data centres, VPN as an icon annotation, name plate | <a href="17-many-sites/"><img src="17-many-sites/render-iso.png" width="220" alt="Four sites"></a> |
 | 18 | [3D only](18-3d-only/) | iso | a presentation picture written directly as an iso scene (3D-only mode): hero cluster, own boxes, generic shapes for cloud services, platform, VPC sub-zone, numbered beams, air gap, legend | <a href="18-3d-only/"><img src="18-3d-only/render.png" width="220" alt="3D only"></a> |
 | 19 | [A 3D layout layer on the model](19-3d-layer/) | iso | the model of 13 plus a 3D layer (hero, slim switches, small tape library, platform, backup chain as beams with steps, caption), written in two passes from the layout report | <a href="19-3d-layer/"><img src="19-3d-layer/render-iso.png" width="220" alt="A 3D layout layer on the model"></a> |
+| 20 | [A complete start prompt](20-full-start-prompt/) | 2d, iso, racks | one prompt with stencils, a workspace, an environment model in the classic design with company colours, name plates, steps, a lock icon, a 3D layer (hero, copy beam through the VPN, air gap), the whiteboard and a Visio file; test-generated with the skill bundle | <a href="20-full-start-prompt/"><img src="20-full-start-prompt/render-iso.png" width="220" alt="A complete start prompt"></a> |
 
 Regenerate all images (needs Chrome or Edge):
 
@@ -38,7 +39,15 @@ node tools/examples.mjs --scale 2       # double pixel density
 ```
 
 Examples 15, 16, 17 and 19 take their scenes from `node scenes/gen/beispiel-model-scenes.mjs` (environment model →
-scenes, both designs for 16), example 10 from `node scenes/gen/beispiel-metro.mjs`.
+scenes, both designs for 16), example 10 from `node scenes/gen/beispiel-metro.mjs`, examples 13 and 20 from
+`tools/model.mjs` on their models.
+
+The 3D pictures generated from a model (13, 14, 15, 16, 17, 19, 20) use the default arrangement, **pods** (network,
+compute and storage as labelled pods, straight links; `layout.isoStyle.arrangement`, docs/iso-layer.md). None of them
+pins another style; 15, 19 and 20 carry small 3D-layer entries made for pods (see their prompt files), 17 draws its
+devices at `"scale": 0.9` (the picture of four sites with their pod platforms stays under the 2 MB a published image
+may have). A model gets
+the tier rows of earlier versions with `"arrangement": "flow", "routing": "classic"`.
 
 Scenes with keys of the design system (`design`, `colors`, `components`, `bond`) are skipped as long as
 `docs/designs.md` is missing; `--force` renders them anyway (the keys are then ignored).

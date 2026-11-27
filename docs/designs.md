@@ -15,7 +15,10 @@ Order of precedence (later wins): `tokens.json` → design → scene.
 | Design | File | Effect |
 |---|---|---|
 | `hypermodern` (default) | `designs/hypermodern.json` | dark background, glows, gradients, Bahnschrift condensed. This is the original style: scenes without `"design"` look exactly as before. |
-| classic (`klassisch`) | `designs/klassisch.json` | Visio style like data-centre plans: white background, flat surfaces, thin dark outlines, no glows, pastel groups and zones, dark text. Applies to 2D, iso and rack. |
+| classic (`klassisch`) | `designs/klassisch.json` | Visio style like data-centre plans: a light page (`#F7F8FA`), white cards with thin dark outlines, no glows, pastel groups and zones, dark text; in 3D grey device bodies with a top-to-bottom shading, a clear floor shadow and grey site floors. Applies to 2D, iso and rack. |
+
+In an environment model, `"design"` sits at model level and reaches every generated scene (see
+[Design and colours in an environment model](#design-and-colours-in-an-environment-model)).
 
 One scene in both designs and all three views: [example 16](../examples/16-one-scene-two-designs/); a busier iso scene
 (generic components, VMs, markers) in both designs: [example 15](../examples/15-generic-and-marks/).
@@ -37,7 +40,7 @@ changing one role is enough. The old names (`$cyan`, `$navy`, `$proxmoxOrange` �
 
 | Role | hypermodern | classic A | classic B |
 |---|---|---|---|
-| `bg` | `#0B1016` | `#FFFFFF` | `#FFFFFF` |
+| `bg` | `#0B1016` | `#FFFFFF` | `#F7F8FA` |
 | `surface` | `#121A23` | `#FFFFFF` | `#FFFFFF` |
 | `surfaceAlt` | `#0F151C` | `#F7F9FB` | `#F3F5F8` |
 | `edge` | `#ffffff` | `#5B6670` | `#44505C` |
@@ -51,6 +54,8 @@ changing one role is enough. The old names (`$cyan`, `$navy`, `$proxmoxOrange` �
 | `warn` | `#F2A33A` | `#E08A1E` | `#D98E04` |
 | `error` | `#F04A4A` | `#C0392B` | `#B42318` |
 | `neutral` | `#8A94A3` | `#8C96A0` | `#8A939C` |
+| `siteFloor` | `none` | – | `#DFE4E9` |
+| `vmLayer` | – | – | `#CCD9E6` |
 | `accentDeep` | `#0E5C80` | as hypermodern | as hypermodern |
 | `accentBright` | `#22C4EE` | as hypermodern | as hypermodern |
 | `accentVivid` | `#00C2EA` | as hypermodern | as hypermodern |
@@ -67,6 +72,8 @@ What the roles stand for:
 - `accent`: main colour (default colour of LAN, nodes, groups, clouds, tags, legend border),
   `accentStrong`: dark variant (start of the beam gradients), `accentSoft`: light variant (e.g. label boxes in classic A)
 - `ok` / `warn` / `error` / `neutral`: status active / warning / fault / standby (tags, legend, rack LEDs)
+- `siteFloor`: the floor of the site zones in generated 3D pictures (`none` = no fill, the hypermodern default); classic
+  also fills its hand-written iso zones with it. `vmLayer` (classic only): the plate of the VM layer
 - Accent shades of individual components (derived, see below): `accentDeep` / `accentBright` badge gradient,
   `accentVivid` chevrons, `accentMuted` / `accentPale` / `accentDim` line, fill and text of the iso zone (grey-blue)
 
@@ -89,6 +96,7 @@ the derived token itself):
 | `accentVivid` | `accent` | chevrons |
 | `accentMuted` / `accentDim` | `accent`, mixed with grey | zone line / zone text |
 | `accentPale` | `accent`, 90 % white | zone fill |
+| `vmLayer` (classic) | `accentSoft`, 12 % darker | VM layer plate (a derivation in the design's own `tokens.derive`) |
 
 Without `"colors"` the fixed values apply; designs do not trigger derivation, so hypermodern and classic look exactly
 as before. If you set a derived token yourself (`"cyan": "#00A0E0"`), it is kept. A derivation is a role name
@@ -100,6 +108,24 @@ Not bound to the palette are device colours (metal, graphite, LEDs), glows (only
 `"tokens": { "glow": { "gold": "#…" } }`), the dark surfaces (`tag`, `cloud`, level sign) and the link types (own
 colours via `"links"`). Grey-blue text (`textMuted`) and dark surfaces (`bg`, `surface`) are slightly blue in
 hypermodern; for a fully neutral version, set these roles in `"colors"` as well.
+
+## Design and colours in an environment model
+
+An environment model (`*.model.json`, README "Editor") takes the same two keys at model level; the generator
+(`tools/model.mjs`) puts them in front of every scene it writes (2D, iso, each rack scene), so every view, the
+whiteboard page (its 2D drawing too), the interactive export, the Visio export and the form editor use them:
+
+```json
+{ "model": {
+  "title": "Two sites", "design": "classic",
+  "colors": { "accent": "#C8102E", "accentStrong": "#8A0B1F", "accentSoft": "#F9E3E6", "textMuted": "#5B6B7F", "edge": "#44546A" },
+  "sites": [ ... ], "devices": [ ... ] } }
+```
+
+`design`: `hypermodern` (default, left out of the scenes) or `classic` (alias `klassisch`). `colors`: colour roles
+as above, values `#rrggbb` or another role (`"$accent"`); the derived colours follow as in a scene. A model without
+both keys gives exactly the scenes it gave before. In the whiteboard page, **Modern | Classic** at the top and
+**Colours** change them (saved into the model).
 
 ## Link types
 

@@ -75,23 +75,23 @@
    "use": "zone",
    "poly": [
     [
-     32.5,
-     2.1
+     48.5,
+     -4.5
     ],
     [
-     58,
-     2.1
+     81,
+     -4.5
     ],
     [
-     58,
-     46.2
+     81,
+     31.7
     ],
     [
-     32.5,
-     46.2
+     48.5,
+     31.7
     ]
    ],
-   "fill": null,
+   "fill": "$siteFloor",
    "stroke": "$edge",
    "width": 3,
    "dash": [
@@ -123,23 +123,23 @@
    "use": "zone",
    "poly": [
     [
-     -3,
-     2.1
+     -4.5,
+     -4.5
     ],
     [
-     22.5,
-     2.1
+     38.5,
+     -4.5
     ],
     [
-     22.5,
-     46.2
+     38.5,
+     31.7
     ],
     [
-     -3,
-     46.2
+     -4.5,
+     31.7
     ]
    ],
-   "fill": null,
+   "fill": "$siteFloor",
    "stroke": "$edge",
    "width": 3,
    "dash": [
@@ -172,15 +172,15 @@
    "type": "wan",
    "path": [
     [
-     9.75,
-     0
+     30.25,
+     -1
     ],
     [
-     9.75,
+     30.25,
      -10
     ],
     [
-     27.5,
+     43.5,
      -10
     ]
    ],
@@ -191,15 +191,15 @@
    "type": "wan",
    "path": [
     [
-     45.25,
-     0
+     57.5,
+     -1
     ],
     [
-     45.25,
+     57.5,
      -10
     ],
     [
-     27.5,
+     43.5,
      -10
     ]
    ],
@@ -210,11 +210,11 @@
    "type": "vpn",
    "path": [
     [
-     12.55,
+     33.05,
      2.1
     ],
     [
-     42.45,
+     54.7,
      2.1
     ]
    ],
@@ -224,11 +224,11 @@
   {
    "use": "tunnel",
    "from": [
-    19.13,
+    37.81,
     2.1
    ],
    "to": [
-    35.87,
+    49.94,
     2.1
    ],
    "label": {
@@ -242,85 +242,64 @@
    "type": "lan",
    "path": [
     [
-     15.75,
-     15.3
+     30.25,
+     9.6
     ],
     [
-     15.75,
-     16.5
-    ],
-    [
-     9.75,
-     16.5
-    ],
-    [
-     9.75,
+     30.25,
      4.2
     ]
    ],
-   "width": 3
+   "width": 3,
+   "on": "a-pod-net"
   },
   {
    "use": "line",
    "type": "lan",
    "path": [
     [
-     9,
-     13.7
+     19,
+     7.7
     ],
     [
-     9.75,
-     13.7
+     19,
+     2.1
     ],
     [
-     9.75,
+     27.45,
+     2.1
+    ]
+   ],
+   "width": 3,
+   "on": "a-pod-net"
+  },
+  {
+   "use": "line",
+   "type": "lan",
+   "path": [
+    [
+     57.5,
+     7.7
+    ],
+    [
+     57.5,
      4.2
     ]
    ],
-   "width": 3
+   "width": 3,
+   "on": "b-pod-net"
   },
   {
    "use": "line",
    "type": "lan",
    "path": [
     [
-     49.75,
-     13.7
+     13.5,
+     11.2
     ],
     [
-     50.95,
-     13.7
-    ],
-    [
-     50.95,
-     2.1
-    ],
-    [
-     48.05,
-     2.1
-    ]
-   ],
-   "width": 3
-  },
-  {
-   "use": "line",
-   "type": "lan",
-   "path": [
-    [
-     4.5,
-     17.2
-    ],
-    [
-     4.5,
-     31.4
-    ],
-    [
-     9.75,
-     31.4
-    ],
-    [
-     9.75,
-     30.2
+     10,
+     11.2
     ]
    ],
    "width": 3,
@@ -331,24 +310,12 @@
    "type": "lan",
    "path": [
     [
-     45.25,
-     17.2
+     63,
+     11.2
     ],
     [
-     45.25,
-     18.4
-    ],
-    [
-     50.95,
-     18.4
-    ],
-    [
-     50.95,
-     26.7
-    ],
-    [
-     49.75,
-     26.7
+     66.5,
+     11.2
     ]
    ],
    "width": 3
@@ -358,24 +325,20 @@
    "type": "san",
    "path": [
     [
-     9.75,
-     30.2
+     5.25,
+     15.7
     ],
     [
-     9.75,
-     31.4
+     5.25,
+     17.45
     ],
     [
-     13.1,
-     31.4
+     14.3,
+     17.45
     ],
     [
-     13.1,
-     39.7
-    ],
-    [
-     11.9,
-     39.7
+     14.3,
+     19.2
     ]
    ],
    "width": 3
@@ -385,16 +348,12 @@
    "type": "san",
    "path": [
     [
-     45.25,
-     30.2
+     72,
+     15.7
     ],
     [
-     45.25,
-     39.7
-    ],
-    [
-     44.5,
-     39.7
+     72,
+     19.2
     ]
    ],
    "width": 3
@@ -404,80 +363,168 @@
    "type": "lan",
    "path": [
     [
-     14.25,
-     26.7
+     3.75,
+     15.7
     ],
     [
-     20.7,
-     26.7
-    ],
-    [
-     20.7,
-     39.7
-    ],
-    [
-     19.5,
-     39.7
+     3.75,
+     20.4
     ]
    ],
    "width": 3
   },
   {
+   "use": "platform",
+   "id": "b-pod-storage",
+   "at": [
+    66.5,
+    19.2,
+    0
+   ],
+   "size": [
+    11,
+    9,
+    0.4
+   ],
+   "title": "STORAGE"
+  },
+  {
+   "use": "platform",
+   "id": "b-pod-compute",
+   "at": [
+    66.5,
+    6.7,
+    0
+   ],
+   "size": [
+    11,
+    9,
+    0.4
+   ],
+   "title": "COMPUTE"
+  },
+  {
+   "use": "platform",
+   "id": "b-pod-net",
+   "at": [
+    52,
+    -1,
+    0
+   ],
+   "size": [
+    11,
+    16.7,
+    0.4
+   ],
+   "title": "NETWORK"
+  },
+  {
+   "use": "platform",
+   "id": "a-pod-storage",
+   "at": [
+    1.2,
+    19.2,
+    0
+   ],
+   "size": [
+    18.6,
+    9,
+    0.4
+   ],
+   "title": "STORAGE"
+  },
+  {
+   "use": "platform",
+   "id": "a-pod-compute",
+   "at": [
+    -1,
+    6.7,
+    0
+   ],
+   "size": [
+    11,
+    9,
+    0.4
+   ],
+   "title": "COMPUTE"
+  },
+  {
+   "use": "platform",
+   "id": "a-pod-net",
+   "at": [
+    13.5,
+    -1,
+    0
+   ],
+   "size": [
+    21.5,
+    16.7,
+    0.4
+   ],
+   "title": "NETWORK"
+  },
+  {
    "use": "firewall",
    "id": "fw-a",
    "at": [
-    6.95,
+    27.45,
     0,
     0
-   ]
-  },
-  {
-   "use": "switch-1u",
-   "id": "sw-a",
-   "at": [
-    0,
-    10.2,
-    0
-   ]
+   ],
+   "on": "a-pod-net"
   },
   {
    "kind": "shape",
    "id": "lb-a",
    "at": [
-    12,
-    12.1,
+    26.5,
+    9.6,
     0
    ],
    "shape": "pill",
    "color": "#8E6CF0",
-   "icon": "service"
+   "icon": "service",
+   "on": "a-pod-net"
+  },
+  {
+   "use": "switch-1u",
+   "id": "sw-a",
+   "at": [
+    14.5,
+    7.7,
+    0
+   ],
+   "on": "a-pod-net"
   },
   {
    "use": "server-2u",
    "id": "hv-a1",
    "at": [
-    5.25,
-    23.2,
+    0,
+    7.7,
     0
-   ]
+   ],
+   "on": "a-pod-compute"
   },
   {
    "use": "server-2u",
    "id": "hv-a2",
    "at": [
-    5.25,
-    23.2,
+    0,
+    7.7,
     1.6
-   ]
+   ],
+   "on": "a-pod-compute"
   },
   {
    "use": "server-2u",
    "id": "hv-a3",
    "at": [
-    5.25,
-    23.2,
+    0,
+    7.7,
     3.2
-   ]
+   ],
+   "on": "a-pod-compute"
   },
   {
    "use": "vm-layer",
@@ -503,52 +550,57 @@
    "title": "VMs · 3"
   },
   {
-   "use": "storage-2u",
-   "id": "sto-a",
-   "at": [
-    2.9,
-    36.2,
-    0
-   ]
-  },
-  {
    "kind": "shape",
    "id": "db-a",
    "at": [
-    14.9,
-    37.4,
+    2.2,
+    21.4,
     0
    ],
    "shape": "cylinder",
    "color": "#F29A3A",
-   "icon": "database"
+   "icon": "database",
+   "on": "a-pod-storage"
+  },
+  {
+   "use": "storage-2u",
+   "id": "sto-a",
+   "at": [
+    9.8,
+    20.2,
+    0
+   ],
+   "on": "a-pod-storage"
   },
   {
    "use": "firewall",
    "id": "fw-b",
    "at": [
-    42.45,
+    54.7,
     0,
     0
-   ]
+   ],
+   "on": "b-pod-net"
   },
   {
    "use": "switch-1u",
    "id": "sw-b",
    "at": [
-    40.75,
-    10.2,
+    53,
+    7.7,
     0
-   ]
+   ],
+   "on": "b-pod-net"
   },
   {
    "use": "server-2u",
    "id": "hv-b",
    "at": [
-    40.75,
-    23.2,
+    67.5,
+    7.7,
     0
-   ]
+   ],
+   "on": "b-pod-compute"
   },
   {
    "use": "vm-layer",
@@ -569,11 +621,21 @@
    "title": "VMs · 3"
   },
   {
+   "use": "storage-2u",
+   "id": "sto-b",
+   "at": [
+    67.5,
+    20.2,
+    0
+   ],
+   "on": "b-pod-storage"
+  },
+  {
    "kind": "shape",
    "id": "pc-b",
    "at": [
-    47.5,
-    37.5,
+    55.7,
+    18.2,
     0
    ],
    "shape": "tower",
@@ -581,19 +643,10 @@
    "icon": "user"
   },
   {
-   "use": "storage-2u",
-   "id": "sto-b",
-   "at": [
-    35.5,
-    36.2,
-    0
-   ]
-  },
-  {
    "use": "cloud",
    "id": "inet",
    "at": [
-    27.5,
+    43.5,
     -10
    ],
    "title": "INTERNET",
@@ -608,16 +661,16 @@
   },
   {
    "use": "tag",
-   "for": "sw-a",
-   "title": "sw-a",
-   "sub": "Core switch",
+   "for": "lb-a",
+   "title": "LB-01",
+   "sub": "Load balancer",
    "size": 0.58
   },
   {
    "use": "tag",
-   "for": "lb-a",
-   "title": "LB-01",
-   "sub": "Load balancer",
+   "for": "sw-a",
+   "title": "sw-a",
+   "sub": "Core switch",
    "size": 0.58
   },
   {
@@ -630,16 +683,16 @@
   },
   {
    "use": "tag",
-   "for": "sto-a",
-   "title": "sto-a",
-   "sub": "All-flash array",
+   "for": "db-a",
+   "title": "DB-01",
+   "sub": "Database",
    "size": 0.58
   },
   {
    "use": "tag",
-   "for": "db-a",
-   "title": "DB-01",
-   "sub": "Database",
+   "for": "sto-a",
+   "title": "sto-a",
+   "sub": "All-flash array",
    "size": 0.58
   },
   {
@@ -666,16 +719,16 @@
   },
   {
    "use": "tag",
-   "for": "pc-b",
-   "title": "Admin PC",
-   "sub": "Workstation",
+   "for": "sto-b",
+   "title": "sto-b",
+   "sub": "All-flash array",
    "size": 0.58
   },
   {
    "use": "tag",
-   "for": "sto-b",
-   "title": "sto-b",
-   "sub": "All-flash array",
+   "for": "pc-b",
+   "title": "Admin PC",
+   "sub": "Workstation",
    "size": 0.58
   },
   {
@@ -685,7 +738,7 @@
    "label": "Replication",
    "color": "#F04A4A",
    "heads": "both",
-   "height": 8.95
+   "height": 25.3
   },
   {
    "kind": "mark",
@@ -699,7 +752,7 @@
    "kind": "mark",
    "id": "note:m2",
    "style": "marker",
-   "link": 41,
+   "link": 47,
    "t": 0.3,
    "n": "2"
   },
@@ -730,8 +783,8 @@
    "id": "note:p1",
    "style": "plate",
    "at": [
-    -3,
-    2.1,
+    -4.5,
+    -4.5,
     0
    ],
    "where": "around",

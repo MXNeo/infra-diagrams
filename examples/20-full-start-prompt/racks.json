@@ -1,0 +1,97 @@
+{
+ "design": "classic",
+ "colors": {
+  "accent": "#C8102E",
+  "accentStrong": "#8A0B1F",
+  "accentSoft": "#F9E3E6",
+  "textMuted": "#5B6B7F",
+  "edge": "#44546A"
+ },
+ "view": "rack",
+ "racks": [
+  {
+   "title": "Site A · Rack 1",
+   "units": 42,
+   "items": [
+    {
+     "id": "fw-a",
+     "u": 42,
+     "use": "firewall-1u",
+     "label": "FW-A",
+     "sub": "Perimeter firewall",
+     "status": "active"
+    },
+    {
+     "id": "sw-a",
+     "u": 40,
+     "use": "switch-1u",
+     "label": "SW-A",
+     "sub": "Core switch",
+     "status": "active"
+    },
+    {
+     "id": "hv-a1",
+     "u": 37,
+     "use": "server-2u",
+     "label": "HV-A1",
+     "sub": "Hypervisor host · 4 VMs",
+     "status": "active"
+    },
+    {
+     "id": "hv-a2",
+     "u": 35,
+     "use": "server-2u",
+     "label": "HV-A2",
+     "sub": "Hypervisor host",
+     "status": "active"
+    },
+    {
+     "id": "hv-a3",
+     "u": 33,
+     "use": "server-2u",
+     "label": "HV-A3",
+     "sub": "Hypervisor host",
+     "status": "active"
+    },
+    {
+     "id": "sto-a",
+     "u": 6,
+     "use": "storage-2u",
+     "label": "STO-A",
+     "sub": "All-flash storage",
+     "status": "active"
+    },
+    {
+     "id": "bak-a",
+     "u": 1,
+     "use": "backup-server",
+     "label": "BAK-A",
+     "sub": "Backup server",
+     "status": "active"
+    }
+   ]
+  },
+  {
+   "title": "Site B · Rack 1",
+   "units": 42,
+   "items": [
+    {
+     "id": "fw-b",
+     "u": 42,
+     "use": "firewall-1u",
+     "label": "FW-B",
+     "sub": "Perimeter firewall",
+     "status": "active"
+    },
+    {
+     "id": "bak-b",
+     "u": 1,
+     "use": "backup-server",
+     "label": "BAK-B",
+     "sub": "Off-site target · immutable 30 d",
+     "status": "active"
+    }
+   ]
+  }
+ ]
+}

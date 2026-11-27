@@ -166,7 +166,10 @@ missing PNG into an error (default from `defaults.png`).
 ```
 
 2D block diagram with `"view": "2d"` (groups, devices, nodes, lines with `type`), rack with `"view": "rack"`
-(`racks[].items[]` with `u`, `use` or `asset`). Classic design `"design": "classic"` (alias `klassisch`; default `hypermodern`), company colours `"colors"`.
+(`racks[].items[]` with `u`, `use` or `asset`). Classic design `"design": "classic"` (alias `klassisch`; default `hypermodern`), company colours `"colors"`
+(colour roles: `accent` main, `accentStrong` dark, `accentSoft` light, `textMuted` secondary text, `edge` outlines). In an
+environment model put both at **model level** (`"model": { "design": "classic", "colors": { … } }`): every generated
+scene, the whiteboard page, the interactive and the Visio export then use them; never add them to the scenes afterwards.
 Devices are vendor-neutral; a brand only when the user names one: iso `"components": { "server-2u": { "faces": { "top": { "brand": { "id": "dell" } }, "front": { "brand": { "id": "dell" } } } } }`, rack `"brand": "dell"` on the item, 2D `"brand"` + `"asset"` on the device (without an image of your own the name appears as text). A brand id that is not registered renders as text too, with a warning under `"warnings"`.
 Iso axes: x to the lower right, y to the lower left, z up; fronts face +y; details in `README.md` ("Iso coordinates and axes"). Primitives go with `"kind"` (`"kind": "text"`), components with `"use"`.
 Glow only when the user asks for it, as `"glow": "gold"` (or `true`, `{ "tone", "opacity", "spread" }`) on the object (iso, 2D, rack); otherwise none. Legend with `"legend": true`.
@@ -231,14 +234,22 @@ Decide once per request (details and the full vocabulary: `iso-layer.md`):
   **3D layer**, keyed by model ids, never into a second copy of a device: `layout.iso[id]` (`move`, `near` +
   `side`, `row`, `size`: small | slim | large, `hero`, `glow`, `tag`), `layout.sites[id].iso` (`move`, `fit`, `grow`,
   `zone`, `label`, `platforms`, `levels`), `layout.isoLinks["<from>><to>#<type>"]` (`style`: line | beam |
-  hidden, `step`, `via`), `layout.isoStyle` (`scale`, `legend`: a corner or `"auto"`, `crop`) and `decorations.iso` (text, caption,
-  span, airgap, line, arrow, zone, legend, badge, node). `layout` and `decorations` go inside `"model"`.
+  hidden, `step`, `via`, `start` / `end`: the face), `layout.isoStyle` (`arrangement`, `routing`, `hub`, `scale`,
+  `legend`: a corner or `"auto"`, `crop`) and `decorations.iso` (text, caption, span, airgap, line, arrow, zone,
+  legend, badge, node). `layout` and `decorations` go inside `"model"`.
+- **Arrangement of the 3D picture** (`layout.isoStyle.arrangement`; only 3D changes, per-device entries still win):
+  leave it out for the default **pods** (network, compute and storage as labelled pods, linked devices in line,
+  straight links). Pick another only when it fits better: `"pipeline"` for a chain (internet → firewall → servers →
+  storage, a backup path), `"hub"` when one device has 3 or more links (a core switch; `isoStyle.hub` names it),
+  `"compact"` for a small site of a few devices, `"flow"` for the tier rows of before (with `"routing": "classic"`:
+  exactly the earlier picture). Absolute points (`via`, `zone`, decoration `at`) belong to the arrangement they were
+  read from; after switching, take them again from the new layout report.
 - **Write the layer in two passes, never by guessing coordinates:** `model <name>.model.json --out <dir> --views iso
-  --layout` → render `<name>-iso.json` → read the layout report (`<name>-iso-layout.json`: every device's `at`,
-  `size`, `box`, `top`; every site's `zone`; every link's `path`; `overlaps`) → add relative entries (`move`,
-  `near`, `size`, `hero`, `step`; sizes and `hero` first, since they move the rows, then `via`, `zone` and decoration
-  points from the new report) → run again and look once more. Only what the user asked for or the picture
-  needs; `overlaps` must be empty; read `warnings` (entries that no longer apply are skipped, never an error).
+  --layout` → render `<name>-iso.json` → read the layout report (`<name>-iso-layout.json`: the `arrangement` used,
+  every device's `at`, `size`, `box`, `top`; every site's `zone`; every link's `path`; `overlaps`) → add relative
+  entries (`move`, `near`, `size`, `hero`, `step`; sizes and `hero` first, since they move the rows, then `via`,
+  `zone` and decoration points from the new report) → run again and look once more. Only what the user asked for or
+  the picture needs; `overlaps` must be empty; read `warnings` (entries that no longer apply are skipped, never an error).
 - **3D-only mode:** when the user asks for "only 3D", "one isometric picture", "a presentation picture" (or the picture
   is mostly things that are not devices): write one iso scene directly in the full scene vocabulary (templates
   `examples.md` 01, 10, 11, 18; composition guide and checklist in `iso-layer.md`), render only it, no model, no 2D
@@ -271,12 +282,14 @@ and UPS are rack-only, links are never drawn in racks) unless asked.
 **When to hand it over:** after you built the complete diagram, for an internal audience (vendor fronts allowed:
 colleagues, interns, internal documentation), when the user wants to fine-tune it, swap device fronts or add
 devices from their own Visio stencil library (SharePoint folder synced with OneDrive). Build the model, then
-`node infra-diagrams.mjs editor <name>.model.json --whiteboard --audience intern --out <name>.whiteboard.html` (one
-JSON line) and give the user that one file (upload it next to the scenes). Tell them in two sentences: open it in
+`node infra-diagrams.mjs editor <name>.model.json --whiteboard --audience intern --workspace work/B --out <name>.whiteboard.html`
+(one JSON line; `--workspace` or `--lib <library>` takes the library fronts the model uses (`lib:…`) from that
+library, else the model's `"library"`; check `images` in the result) and give the user that one file (upload it next to the scenes). Tell them in two sentences: open it in
 Chrome or Edge, **Add › Stencils › Open stencil folder…** (the synced SharePoint folder), drag a stencil onto a site
 for a new device or onto a device to replace its front (**Replace front…** in the context menu for several), save
-with Ctrl+S; **Export** gives SVG/PNG of 2D, 3D and Racks directly. Without `--audience intern` (default extern)
-the page has no stencil library at all.
+with Ctrl+S; **Export** gives SVG/PNG of 2D, 3D and Racks and a Visio file (2D, 3D, racks) directly; **Modern |
+Classic** at the top and **Colours** switch the design and the company colours of the whole page (saved in the model).
+Without `--audience intern` (default extern) the page has no stencil library at all.
 
 **A returned page:** fetch `<name>.whiteboard.html`, run
 `node infra-diagrams.mjs editor <name>.whiteboard.html --extract --out <name>.model.json` (add
@@ -291,7 +304,10 @@ the page with the current engine (drawing and its fronts kept).
 **Licensing:** stencil fronts are vendor material licensed for internal diagrams. A saved page passed on contains
 only the fronts in use (never the library), but still vendor images: keep it internal. Never use stencil fronts in
 outputs for an outside audience: render, `vsdx` and `interactive` with `--audience extern`, and if a whiteboard page
-must go outside, rebuild it with `--audience extern` (drops the stencil fronts, their names and the reader). Do not
+must go outside, rebuild it with `--audience extern` (drops the stencil fronts, their names and the reader). An
+extern render still prints the vendor's name as text on the neutral front (as for any brand that is not cleared); when
+not even the name may appear, render from a copy of the model without `asset` / `brand` (the extern page's
+`editor … --extract` gives one). Do not
 use `--embed` (whole library inside the page) unless the user explicitly asks for it.
 
 ## Visio export (on request)
@@ -301,7 +317,8 @@ When the user wants to keep editing in Microsoft Visio: `node infra-diagrams.mjs
 with glued connectors, iso as polygons; default audience `extern`; device fronts as pictures only where a PNG
 renderer exists, otherwise plain shapes). `vsdx check <name>.vsdx` checks the package structurally. Tell the user it is a first version, checked
 structurally but not yet confirmed in Visio itself; it is less detailed than the SVG/PNG (no glows, the iso page is
-drawn shapes, not devices).
+drawn shapes, not devices). The whiteboard page builds the same document itself (**Export › Visio (.vsdx)**); a page
+built with `--audience extern` never carries library or stencil fronts into it.
 
 ## Interactive export (documentation with device details)
 
@@ -321,7 +338,8 @@ as PDF." Build it only when the environment exists as a model (`<name>.model.jso
    *suggested*. Never invent addresses to fill gaps; leave the field out.
 3. **Build:** `node infra-diagrams.mjs interactive <name>.model.json --out <name>.intern.html` (internal) and read the
    JSON line: `warnings` are the inventory check (unknown ids, addresses outside their network, duplicates); fix what
-   is yours, report the rest to the user. `--appendix csv,md` also writes the device / address list next to the page.
+   is yours, report the rest to the user. `--appendix csv,md` also writes the device / address list next to the page;
+   `--arrangements all` adds a dropdown in the iso view to switch the 3D arrangement (each style rendered into the page).
 4. **Hand over** the HTML file (and the appendix files). PDF: the user prints the page (Ctrl+P, A4 landscape): one
    vector page per view plus the device appendix, devices link to their rows.
 

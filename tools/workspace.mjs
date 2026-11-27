@@ -43,6 +43,11 @@ const die = msg => {
 const warnings = [];
 const warn = m => { warnings.push(m); if (!json) console.error(`Note: ${m}`); };
 
+// --help prints the usage; an unknown option is never taken as the folder ("init --help" used to create a folder "--help")
+if (argv.some(a => a === '--help' || a === '-h')) { console.log(USAGE); process.exit(0); }
+const unknownOpts = argv.filter(a => a.startsWith('-'));
+if (unknownOpts.length) die(`unknown option ${unknownOpts.join(', ')}
+${USAGE}`);
 const dir = path.resolve(wsOpt ?? extra ?? '');
 if (!wsOpt && !extra) die(USAGE);
 const today = new Date().toISOString().slice(0, 10);

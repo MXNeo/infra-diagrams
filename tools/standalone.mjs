@@ -245,7 +245,7 @@ ${engine}</script>`);
 //              as input is always rebuilt as a whiteboard page
 export async function editorCli(argv, { runtime, kit } = {}) {
   const opt = k => { const i = argv.indexOf(k); return i < 0 ? undefined : argv[i + 1]; };
-  const valued = ['--out', '--audience', '--library', '--embed', '--views', '--budget-mb', '--stencils', '--lib'];
+  const valued = ['--out', '--audience', '--library', '--embed', '--views', '--budget-mb', '--stencils', '--lib', '--workspace'];
   const model = argv.find((a, i) => !a.startsWith('--') && !valued.includes(argv[i - 1]));
   try {
     if (!model) throw new Error('usage: editor <model.json | file.editor.html | file.whiteboard.html> [--out <file>] [--audience intern|extern] [--extract] [--whiteboard]');

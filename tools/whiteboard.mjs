@@ -19,6 +19,9 @@
 //             one 380-master stencil) and a forwardable copy of licensed material: prefer opening the folder in the
 //             page. --views front,rear,other (default all) and --budget-mb N (default 64) limit it.
 //   --no-engine  the plain whiteboard (no engine fronts, no Iso / Racks); check list and model still work
+//   --lib <library> | --workspace <B>  the asset library of the fronts the model uses ("lib:<vendor>/<slug>"): that
+//             folder, or the workspace's library/; without them the model's "library" (relative to the model file), else
+//             INFRA_DIAGRAMS_ASSET_LIBRARY or <project>/asset-library
 // Output: <input stem>.whiteboard.html next to the input (an .html input is rebuilt in place) unless out;
 // one JSON line { ok, file, bytes, audience, images, palette, engine, stencils, warnings }.
 // Deterministic: the same input, project data, asset library and options give the same file.
@@ -112,7 +115,17 @@ function scrub(v, names, n) {
   return o;
 }
 
-export function whiteboardFile(src, { audience: audience0, library, embed, views: views0, budgetMb, out, runtime, kit, noEngine = false, keepLibrary = false } = {}) {
+// the asset library of the page: --lib, the workspace's library/, the model's "library" (relative to the model file);
+// set as INFRA_DIAGRAMS_ASSET_LIBRARY while the page is built, so every lookup (trial render, index, names) uses it
+export function whiteboardFile(src, opts = {}) {
+  let model = null;
+  if (!opts.lib && !/\.html?$/i.test(src)) { try { const o = JSON.parse(fs.readFileSync(src, 'utf8')); model = o.model ?? o; } catch { /* reported below */ } }
+  const dir = opts.lib ? path.resolve(opts.lib) : typeof model?.library === 'string' && model.library ? path.resolve(path.dirname(path.resolve(src)), model.library) : null;
+  const KEY = 'INFRA_DIAGRAMS_ASSET_LIBRARY', before = process.env[KEY];
+  if (dir) process.env[KEY] = dir;
+  try { return whiteboardPage(src, opts); } finally { if (dir) { if (before === undefined) delete process.env[KEY]; else process.env[KEY] = before; } }
+}
+function whiteboardPage(src, { audience: audience0, library, embed, views: views0, budgetMb, out, runtime, kit, noEngine = false, keepLibrary = false } = {}) {
   const text0 = fs.readFileSync(src, 'utf8'), isHtml = /\.html?$/i.test(src);
   let docData, model = null;
   if (isHtml) {
@@ -252,13 +265,14 @@ export function whiteboardFile(src, { audience: audience0, library, embed, views
 
 // CLI: <input> [--out <file>] [--audience intern|extern] [--library <vendors>] [--embed <vendors|folder>] [--views …]
 //      [--budget-mb N] [--keep-library] [--no-engine]; one JSON line; returns the exit code
-export const WB_VALUED = ['--out', '--audience', '--library', '--embed', '--views', '--budget-mb'];
+export const WB_VALUED = ['--out', '--audience', '--library', '--embed', '--views', '--budget-mb', '--lib', '--workspace'];
 export function whiteboardCli(argv, { runtime, kit } = {}) {
   const opt = k => { const i = argv.indexOf(k); return i < 0 ? undefined : argv[i + 1]; };
   const src = argv.find((a, i) => !a.startsWith('--') && !WB_VALUED.includes(argv[i - 1]));
   try {
-    if (!src) throw new Error('usage: <model.json | whiteboard.json | file.whiteboard.html> [--out <file>] [--audience intern|extern] [--library <vendor,...|all>] [--embed <vendor,...|all|folder>] [--views front,rear,other] [--budget-mb N] [--no-engine]');
-    console.log(JSON.stringify(whiteboardFile(src, { audience: opt('--audience'), library: opt('--library'), embed: opt('--embed'), views: opt('--views'), budgetMb: opt('--budget-mb'),
+    if (!src) throw new Error('usage: <model.json | whiteboard.json | file.whiteboard.html> [--out <file>] [--audience intern|extern] [--lib <library> | --workspace <B>] [--library <vendor,...|all>] [--embed <vendor,...|all|folder>] [--views front,rear,other] [--budget-mb N] [--no-engine]');
+    const lib = opt('--lib') ?? (opt('--workspace') ? path.join(opt('--workspace'), 'library') : undefined);
+    console.log(JSON.stringify(whiteboardFile(src, { lib, audience: opt('--audience'), library: opt('--library'), embed: opt('--embed'), views: opt('--views'), budgetMb: opt('--budget-mb'),
       out: opt('--out'), noEngine: argv.includes('--no-engine'), keepLibrary: argv.includes('--keep-library'), runtime, kit })));
     return 0;
   } catch (e) {

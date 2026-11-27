@@ -425,7 +425,7 @@ function testStencil() {
   return Buffer.concat([...parts, cd, end]);
 }
 
-function verifyBuild() {
+async function verifyBuild() {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'infra-diagrams-verify-'));
   const skill = path.join(tmp, 'skill');
   fs.cpSync(OUT, skill, { recursive: true });
@@ -724,6 +724,78 @@ console.log(JSON.stringify(r));
     }
   }
 
+  // 10b. design and company colours of an environment model (example 13 with "design": "classic" and "colors"): the
+  //      bundle's "model" writes the same scenes as tools/model.mjs, every scene starts with both keys, and the model
+  //      without them gives scenes without them
+  {
+    const src = path.join(ROOT, 'examples', '13-environment-model', 'two-site.model.json');
+    if (fs.existsSync(src)) {
+      const doc = JSON.parse(fs.readFileSync(src, 'utf8')), m = doc.model ?? doc;
+      m.design = 'classic'; m.colors = { accent: '#C8102E', accentStrong: '#8A0B1F', accentSoft: '#F9E3E6', textMuted: '#5B6B7F', edge: '#44546A' };
+      const mf = path.join(tmp, 'look', 'red.model.json'); fs.mkdirSync(path.dirname(mf), { recursive: true }); fs.writeFileSync(mf, JSON.stringify(doc));
+      const da = path.join(tmp, 'look-src'), db = path.join(tmp, 'look-bundle'), dc = path.join(tmp, 'look-plain');
+      const ra = run([path.join(ROOT, 'tools', 'model.mjs'), mf, '--out', da, '--json']), rb = run([B, 'model', mf, '--out', db]), rc = run([path.join(ROOT, 'tools', 'model.mjs'), src, '--out', dc, '--json']);
+      const names = ra.status === 0 ? fs.readdirSync(da).filter(f => f.endsWith('.json')) : [];
+      const same = names.length > 0 && rb.status === 0 && names.every(f => fs.existsSync(path.join(db, `red-${f}`)) && hash(path.join(da, f)) === hash(path.join(db, `red-${f}`)));
+      const keyed = names.every(f => { const s = JSON.parse(fs.readFileSync(path.join(da, f), 'utf8')); return Object.keys(s)[0] === 'design' && s.design === 'classic' && s.colors?.accent === '#C8102E'; });
+      const plain = rc.status === 0 && fs.readdirSync(dc).filter(f => f.endsWith('.json')).every(f => { const s = JSON.parse(fs.readFileSync(path.join(dc, f), 'utf8')); return !('design' in s) && !('colors' in s); });
+      report(same && keyed && plain, `model design/colors: ${same ? `${names.length} scenes identical` : `differ ${ra.err}${rb.out}${rb.err}`.trim()}, ${keyed ? 'every scene classic with the palette' : 'keys missing'}, ${plain ? 'without them unchanged' : 'model without them got keys'}`);
+    }
+  }
+
+  // 10b2. 3D arrangement (tools/iso-arrange.mjs): example 13 names none, so it gets the default (pods, straight links:
+  //       labelled pod platforms, the layout report says so); the same model with "arrangement": "flow" and
+  //       "routing": "classic" gets the tier rows of before (no pods). Both: the bundle's "model --layout" writes the
+  //       same iso scene and report as tools/model.mjs
+  {
+    const src = path.join(ROOT, 'examples', '13-environment-model', 'two-site.model.json');
+    if (fs.existsSync(src)) {
+      const doc = JSON.parse(fs.readFileSync(src, 'utf8')), m = doc.model ?? doc;
+      m.layout = { ...(m.layout ?? {}), isoStyle: { ...(m.layout?.isoStyle ?? {}), arrangement: 'flow', routing: 'classic' } };
+      const ff = path.join(tmp, 'arr', 'flow.model.json'); fs.mkdirSync(path.dirname(ff), { recursive: true }); fs.writeFileSync(ff, JSON.stringify(doc));
+      const res = [];
+      for (const [name, file, want] of [['default', src, { style: 'pods', automatic: true, routing: 'straight', pods: true }], ['flow', ff, { style: 'flow', automatic: false, routing: 'classic', pods: false }]]) {
+        const da = path.join(tmp, `arr-src-${name}`), db = path.join(tmp, `arr-bundle-${name}`);
+        const ra = run([path.join(ROOT, 'tools', 'model.mjs'), file, '--out', da, '--views', 'iso', '--layout', '--json']);
+        const rb = run([B, 'model', file, '--out', db, '--views', 'iso', '--layout']);
+        const jb = (() => { try { return JSON.parse(rb.out); } catch { return null; } })();
+        const stem = path.basename(file).replace(/(\.model)?\.json$/, '');
+        const same = ra.status === 0 && jb?.ok && hash(path.join(da, 'iso.json')) === hash(path.join(db, `${stem}-iso.json`)) && hash(path.join(da, 'iso-layout.json')) === hash(path.join(db, `${stem}-iso-layout.json`));
+        const rep = same ? JSON.parse(fs.readFileSync(path.join(da, 'iso-layout.json'), 'utf8')).arrangement : null;
+        const pods = same && JSON.parse(fs.readFileSync(path.join(da, 'iso.json'), 'utf8')).nodes.some(n => n.use === 'platform' && /-pod-/.test(n.id ?? ''));
+        const ok = same && rep && rep.style === want.style && rep.automatic === want.automatic && rep.routing === want.routing && pods === want.pods && jb.layoutSummary.includes(`(${want.style}`);
+        res.push(`${name} ${ok ? `${rep.style}${rep.automatic ? ' (automatic)' : ''}, ${rep.routing} links, ${pods ? 'pod platforms' : 'no pods'}` : `failed ${same ? JSON.stringify(rep) : `${ra.err}${rb.out}${rb.err}`.trim()}`}`);
+        if (!ok) fails++;
+      }
+      console.log(`${res.every(r => !r.includes('failed')) ? 'ok   ' : 'ERROR'}  3D arrangement: ${res.join('; ')}; bundle identical`);
+    }
+  }
+
+  // 10c. Visio export in the browser (whiteboard Export › Visio): vsdxInBrowser of the page engine (tools/browser-build.mjs)
+  //      run in Node with the page's data, without pictures (no canvas here): every part of the package equals the CLI's
+  //      for the same scenes (only the deflate differs: CompressionStream instead of node:zlib level 9)
+  {
+    const ex = ['2d.json', 'iso.json', 'racks.json'].map(f => path.join(ROOT, 'examples', '13-environment-model', f));
+    if (ex.every(f => fs.existsSync(f)) && typeof CompressionStream === 'function') {
+      try {
+        const vm = await import('node:vm'), { browserRuntime } = await import('./browser-build.mjs'), { editorData } = await import('./standalone.mjs'), { openZip } = await import('./zip.mjs');
+        const win = {}, ctx = vm.createContext({ window: win, TextEncoder, TextDecoder, atob, btoa, Blob, Response, CompressionStream, URL, console });
+        vm.runInContext(browserRuntime(), ctx);
+        const model = JSON.parse(fs.readFileSync(path.join(ROOT, 'examples', '13-environment-model', 'two-site.model.json'), 'utf8'));
+        const { text, base64 } = editorData(model, 'extern');
+        win.InfraEngine.load({ text, base64 });
+        const pages = ex.map(f => ({ name: path.basename(f, '.json'), scene: JSON.parse(fs.readFileSync(f, 'utf8')) }));
+        const r = await win.InfraEngine.vsdxInBrowser(pages, { audience: 'extern', images: 'off' });
+        const fb = path.join(tmp, 'vsdx-browser.vsdx'), fa = path.join(tmp, 'vsdx-src', 'views.vsdx');
+        fs.writeFileSync(fb, r.buffer);
+        const za = openZip(fs.readFileSync(fa)), zb = openZip(fs.readFileSync(fb));
+        const partsSame = JSON.stringify(za.names()) === JSON.stringify(zb.names()) && za.names().every(n => za.read(n).equals(zb.read(n)));
+        const vc = run([B, 'vsdx', 'check', fb, '--json']);
+        report(partsSame && vc.status === 0, `vsdx in the browser: ${partsSame ? `${za.names().length} parts identical to the CLI` : 'parts differ from the CLI'}, ${vc.status === 0 ? 'check ok' : `check failed ${vc.out}`}`);
+      } catch (e) { report(false, `vsdx in the browser: ${e.message}`); }
+    }
+  }
+
   // 11. interactive export: "interactive" of the bundle gives the same page and appendix files as tools/interactive.mjs
   //     for intern (details on), extern (off) and extern masked; no hostname or address of the details file in the extern
   //     and masked outputs; the leak check of the bundle catches a value planted into a page. Virtual layer (example 14):
@@ -801,4 +873,4 @@ console.log(JSON.stringify({ clean, planted, masked: masked.length, maskedRole: 
 }
 
 build();
-if (verify) verifyBuild();
+if (verify) await verifyBuild();

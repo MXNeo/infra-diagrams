@@ -15,6 +15,8 @@ button{font:inherit}
 #filebar{top:10px;left:10px}
 #toolbar{top:10px;left:50%}
 #viewbar{top:10px;right:330px;gap:6px}
+.lkdots{display:inline-flex;gap:2px}.lkdot{width:9px;height:9px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}
+.lkrow{gap:8px}.lkrow input[type=color]{width:28px;height:22px;padding:0;border:1px solid var(--line);border-radius:4px;background:none;flex:none}.lkrow .mut{color:var(--muted);font-size:11px}.lkown{margin-left:auto;font-size:10px;color:var(--accent);font-weight:600}
 #bottombar{bottom:calc(10px + var(--sheet));left:10px}
 .tb{position:relative;border:0;background:transparent;border-radius:7px;min-width:34px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;gap:1px;color:#374151;cursor:pointer;flex:none}
 .tb:hover{background:var(--soft)}.tb.on{background:var(--accent-soft);color:var(--accent)}
@@ -220,7 +222,7 @@ kbd{font:10.5px inherit;font-family:inherit;color:var(--muted);border:1px solid 
 .ctx hr{border:0;border-top:1px solid var(--line);margin:4px 0}
 .ctx .hd{padding:4px 10px 3px 26px;font-size:11px;color:var(--faint);text-transform:uppercase;letter-spacing:.05em}
 .intern-badge{background:#D92D20;color:#fff;font-size:10px;font-weight:700;padding:3px 7px;border-radius:5px;letter-spacing:.04em}
-#racksel{border:1px solid var(--line);border-radius:6px;padding:4px;font:inherit;max-width:150px}
+#racksel,#arrsel{border:1px solid var(--line);border-radius:6px;padding:4px;font:inherit;max-width:150px}
 .rk{display:grid;grid-template-columns:18px minmax(0,1fr) 50px 12px 22px 22px 22px;gap:3px;align-items:center;margin:4px 0}
 .rk input[type=text],.rk input[type=number]{min-width:0;border:1px solid var(--line);border-radius:6px;padding:3px 5px;font:inherit;background:#fff}
 .rk input[type=radio]{margin:0;accent-color:var(--accent)}
@@ -1053,7 +1055,7 @@ function rDevice(e, ex){
   return s;
 }
 function rGroup(g){
-  const c=g.color||(g.role==='site'?'#667085':'#3E63DD');
+  const c=groupColor(g);
   if(g.role==='site'){
     let s=`<rect x="${r1(g.x)}" y="${r1(g.y)}" width="${r1(g.w)}" height="${r1(g.h)}" rx="16" fill="${c}" fill-opacity="0.045" stroke="${c}" stroke-opacity="0.75" stroke-width="1.5"/>`;
     const ty = g.labelAt==='bottom' ? g.y+g.h-16 : g.y+26; const lw=tw(g.label||'',15,700);
@@ -1086,7 +1088,7 @@ function penPath(pts){ if(pts.length<2) return `M${pts[0][0]} ${pts[0][1]}h0.1`;
 function rPen(e){ const s=`<path transform="translate(${r1(e.x)} ${r1(e.y)})" d="${penPath(e.pts)}" fill="none" stroke="${e.stroke||'#1F2937'}" stroke-width="${e.sw||2.5}" stroke-linecap="round" stroke-linejoin="round"/>`;
   return e.rot ? `<g transform="rotate(${r1(e.rot*180/Math.PI)} ${r1(e.x+e.w/2)} ${r1(e.y+e.h/2)})">${s}</g>` : s; }
 function rLink(l, ex){
-  const g=linkGeom(l), lt=ltype(l.type), col=l.color||lt.color, w=lt.width||2, arrows=l.arrows||lt.arrows||'none';
+  const g=linkGeom(l), lt=ltype(l.type), col=l.color||ltColor(lt), w=lt.width||2, arrows=l.arrows||lt.arrows||'none';
   let s=`<path d="${g.d}" fill="none" stroke="${col}" stroke-width="${w}" ${dashArr(lt.dash,w)} stroke-linecap="round" stroke-linejoin="round"/>`;
   if(arrows==='end'||arrows==='both') s+=head(g.end,g.edir,col,w);
   if(arrows==='start'||arrows==='both') s+=head(g.start,g.sdir,col,w);
@@ -1094,7 +1096,7 @@ function rLink(l, ex){
   if(!ex && !lt.free){ for(const [end,p] of [[l.from,g.start],[l.to,g.end]]) if(!end.el) s+=`<circle cx="${r1(p.x)}" cy="${r1(p.y)}" r="4" fill="#fff" stroke="#D92D20" stroke-width="2"/>`; }
   return s;
 }
-function legendSample(x, y, t){ const w=t.width||2; let s=`<path d="M${x} ${y}H${x+40}" stroke="${t.color}" stroke-width="${w}" ${dashArr(t.dash,w)} stroke-linecap="round"/>`;
+function legendSample(x, y, t0){ const t=t0.builtin ? {...t0, color:ltColor(t0)} : t0, w=t.width||2; let s=`<path d="M${x} ${y}H${x+40}" stroke="${t.color}" stroke-width="${w}" ${dashArr(t.dash,w)} stroke-linecap="round"/>`;
   const sm=Math.min(w,2); if(t.arrows==='end'||t.arrows==='both') s+=head({x:x+40,y},{x:1,y:0},t.color,sm*0.6); if(t.arrows==='start'||t.arrows==='both') s+=head({x,y},{x:-1,y:0},t.color,sm*0.6); return s; }
 function rLegend(e, ex){
   const items=legendRows(e);
@@ -1539,9 +1541,9 @@ function nudge(dx, dy){ const roots=[...sel].map(id=>idx[id]).filter(e=>e && e.k
   render(); clearTimeout(nudge.t); nudge.t=setTimeout(commit,400); }
 
 /* ---------- history ---------- */
-function snapshot(){ return JSON.stringify({e:doc.elements, t:doc.linkTypes, title:doc.title, lo:!!doc.legendOff, mk:doc.marks||[], l3:lay3(), d3:deco3()}, (k,v)=>k[0]==='_'?undefined:v); }
+function snapshot(){ return JSON.stringify({e:doc.elements, t:doc.linkTypes, title:doc.title, lo:!!doc.legendOff, mk:doc.marks||[], l3:lay3(), d3:deco3(), lk:doc.look||null}, (k,v)=>k[0]==='_'?undefined:v); }
 function commit(){ autoLegendCheck(); const s=snapshot(); if(s===hist.stack[hist.i]) return; hist.stack.length=hist.i+1; hist.stack.push(s); if(hist.stack.length>300) hist.stack.shift(); hist.i=hist.stack.length-1; if(hist.i>0) setDirty(true); updateUndo(); scheduleDerive(); }
-function restore(s){ const o=JSON.parse(s); doc.elements=o.e; doc.linkTypes=o.t; doc.title=o.title; doc.legendOff=!!o.lo; doc.marks=o.mk||[]; doc.layout3d=o.l3||{}; doc.deco3d=o.d3||[]; if(D3.sel && !decoById(D3.sel)) D3.sel=null; if(MK.sel && !mkById(MK.sel)) MK.sel=null; reindex(); sel=new Set([...sel].filter(id=>idx[id])); setTitleField(); render(); refreshPanel(); updateUndo(); setDirty(true); scheduleDerive(); }
+function restore(s){ const o=JSON.parse(s); doc.elements=o.e; doc.linkTypes=o.t; doc.title=o.title; doc.legendOff=!!o.lo; doc.marks=o.mk||[]; doc.layout3d=o.l3||{}; doc.deco3d=o.d3||[]; if(JSON.stringify(doc.look||null)!==JSON.stringify(o.lk||null)){ if(o.lk) doc.look=o.lk; else delete doc.look; lookChanged(); } if(D3.sel && !decoById(D3.sel)) D3.sel=null; if(MK.sel && !mkById(MK.sel)) MK.sel=null; reindex(); sel=new Set([...sel].filter(id=>idx[id])); setTitleField(); render(); refreshPanel(); updateUndo(); setDirty(true); scheduleDerive(); }
 function undo(){ if(editing) endEdit(); if(hist.i>0){ hist.i--; restore(hist.stack[hist.i]); } }
 function redo(){ if(hist.i<hist.stack.length-1){ hist.i++; restore(hist.stack[hist.i]); } }
 function updateUndo(){ document.querySelectorAll('.b-undo').forEach(u=>{ u.style.opacity=hist.i>0?1:.35; u.disabled=!(hist.i>0); }); document.querySelectorAll('.b-redo').forEach(r=>{ r.style.opacity=hist.i<hist.stack.length-1?1:.35; r.disabled=!(hist.i<hist.stack.length-1); }); }
@@ -1631,12 +1633,18 @@ function buildViewbar(){
   const sites=(DV.last && DV.last.model.sites) || [], off=ENG?'':' disabled title="This file has no engine embedded (built with --no-engine)"';
   $('#viewbar').innerHTML = `<div class="seg" id="viewseg" role="tablist" aria-label="View"><button role="tab" aria-label="2D" aria-selected="${viewTab==='2d'}" data-v="2d" class="${viewTab==='2d'?'on':''}" title="The drawing (2D whiteboard)">2D</button><button role="tab" aria-label="3D" aria-selected="${viewTab==='iso'}" data-v="iso" class="${viewTab==='iso'?'on':''}"${off||' title="3D (isometric), generated live from the drawing; click a device to select it"'}>3D</button><button role="tab" aria-label="Racks" aria-selected="${viewTab==='racks'}" data-v="racks" class="${viewTab==='racks'?'on':''}"${off||' title="Rack elevations per site, generated live from the drawing; drag a device to another unit or rack"'}>Racks</button></div>`
     + (viewTab==='racks' ? `<select id="racksel" aria-label="Racks of" title="Racks of"><option value="all">All sites</option>${sites.map(s=>`<option value="${esc(s.id)}" ${rackSite===s.id?'selected':''}>${esc(s.name||s.id)}</option>`).join('')}</select><button class="btn" id="b-addrack" title="Add a rack to a site (its racks are listed in the site's properties)">+ Rack</button>` : '')
+    + (viewTab==='iso' && ENG ? arrSelect() : '')
+    + `<span class="seg" id="lookseg" role="group" aria-label="Design" title="Design of the whole diagram: 2D, 3D, Racks and every export (saved in the model)">${LOOK_DESIGNS.map(([v,l])=>`<button data-look="${v}" class="${lookDesign()===v?'on':''}" aria-pressed="${lookDesign()===v}">${l}</button>`).join('')}</span>`
+    + `<button class="btn" id="b-colors" aria-haspopup="true" title="Company colours (on top of the design)"><span class="lkdots">${lookDots()}</span><span class="lbl">Colours</span></button>`
     + `<button class="btn primary" id="b-export" aria-haspopup="true" title="Export the view you are looking at (PNG or SVG), or the model">${svgI('export')}<span class="lbl">Export</span></button>`
     + (ENG && ENG.audience==='intern' ? '<span class="intern-badge" title="This file contains licensed device images (asset library): internal use only">INTERNAL</span>' : '');
   $('#viewseg').onclick = ev => { const b=ev.target.closest('button'); if(b && !b.disabled) setView(b.dataset.v); };
   const rs=$('#racksel'); if(rs) rs.onchange = ev => { rackSite=ev.target.value; evView.racks=null; renderEngine(); };
   const ar=$('#b-addrack'); if(ar) ar.onclick = ev => { ev.stopPropagation(); addRackFromView(ar); };
+  const as=$('#arrsel'); if(as) as.onchange = ev => l3Arrange(ev.target.value);
   $('#b-export').onclick = ev => { ev.stopPropagation(); togglePop(ev.currentTarget, openExport); };
+  $('#lookseg').onclick = ev => { const b=ev.target.closest('[data-look]'); if(b && b.dataset.look!==lookDesign()){ setLook({design:b.dataset.look}); toast(`${b.dataset.look==='classic'?'Classic':'Modern'} design: 2D, 3D, Racks and exports`); } };
+  $('#b-colors').onclick = ev => { ev.stopPropagation(); togglePop(ev.currentTarget, openColors); };
   mkBar();   // the Annotate bar (3D)
   placeBars();
 }
@@ -1653,7 +1661,7 @@ function openMenu(){
   closePop();
   const m=document.createElement('div'); m.id='menu'; m.setAttribute('role','menu');
   const lg=doc.elements.some(e=>e.kind==='legend');
-  const items=[['Open…','open','Ctrl+O'],['Save','save','Ctrl+S'],['Save as…','saveas','Ctrl+Shift+S'],null,'Export',['Picture of this view…','picture',''],['Environment model (.model.json)','model',''],['Whiteboard JSON','json',''],null,['Merge a model into the drawing…','merge',''],[lg?'Show legend':'Insert legend','legend',''],['Insert image…','image',''],null,['Keyboard shortcuts','help','?'],['Load sample','sample',''],['New blank','new','']];
+  const items=[['Open…','open','Ctrl+O'],['Save','save','Ctrl+S'],['Save as…','saveas','Ctrl+Shift+S'],null,'Export',['Picture of this view…','picture',''],['Visio (.vsdx): 2D, 3D and racks','vsdx',''],['Environment model (.model.json)','model',''],['Whiteboard JSON','json',''],null,['Merge a model into the drawing…','merge',''],[lg?'Show legend':'Insert legend','legend',''],['Insert image…','image',''],null,['Keyboard shortcuts','help','?'],['Load sample','sample',''],['New blank','new','']];
   m.innerHTML=items.map(i=>!i?'<hr>':typeof i==='string'?`<div class="mh">${i}</div>`:`<button role="menuitem" data-m="${i[1]}"><span>${i[0]}</span><kbd>${K(i[2])}</kbd></button>`).join('');
   m.onclick=ev=>{ const b=ev.target.closest('button'); if(!b) return; closeMenu(); menuCmd(b.dataset.m); };
   m.onkeydown=ev=>{ const bs=[...m.querySelectorAll('button')], i=bs.indexOf(document.activeElement); if(ev.key==='ArrowDown'||ev.key==='ArrowUp'){ ev.preventDefault(); bs[(i+(ev.key==='ArrowDown'?1:-1)+bs.length)%bs.length].focus(); } };
@@ -1664,7 +1672,7 @@ function menuCmd(c){
   if(c==='open') openFile(); else if(c==='save') saveHTML(false); else if(c==='saveas') saveHTML(true);
   else if(c==='picture'){ const b=$('#b-export'); togglePop(b, openExport); }
   else if(c==='svg') exportView('svg'); else if(c==='png') exportView('png');
-  else if(c==='model') saveModel(); else if(c==='merge') openFile(true);
+  else if(c==='model') saveModel(); else if(c==='merge') openFile(true); else if(c==='vsdx') exportVisio();
   else if(c==='legend') insertOrShowLegend(null); else if(c==='image') pickImageFile(null);
   else if(c==='help') toggleHelp();
   else if(c==='json') download(JSON.stringify(serializeDoc(),null,1), slug()+'.whiteboard.json', 'application/json');
@@ -1741,7 +1749,7 @@ function openLayers(anchor){
   const m=openPop(anchor, `<div class="ph">Canvas</div>${c('snap',!!s.snap,'Snap to grid','G')}${c('guides',s.guides!==false,'Smart guides and spacing','Q')}${c('showGrid',s.showGrid!==false,'Grid dots')}
     <hr><div class="ph">Annotations</div>${c('showFree',s.showFree!==false,'Show annotations')}${c('lockAnnotations',!!s.lockAnnotations,'Lock annotations (not selectable)')}
     <div class="note" style="margin:2px 8px 6px;max-width:250px">Text, shapes, freehand and arrows are annotations: they never count in 3D or Racks.</div>
-    <hr><div class="ph">Look</div><div style="padding:2px 8px 4px"><span class="seg sm"><button data-look="light" class="${darkCanvas()?'':'on'}">Light whiteboard</button><button data-look="dark" class="${darkCanvas()?'on':''}">Dark</button></span></div>`);
+    <hr><div class="ph">Canvas</div>${lookDesign()==='classic' ? '<div class="note" style="margin:2px 8px 6px;max-width:250px">The Classic design draws on a light page. Switch the design at the top (Modern / Classic).</div>' : `<div style="padding:2px 8px 4px"><span class="seg sm"><button data-look="dark" class="${darkCanvas()?'on':''}">Dark (as 3D)</button><button data-look="light" class="${darkCanvas()?'':'on'}">Light</button></span></div>`}`);
   m.addEventListener('change', ev=>{ const t=ev.target, k=t.dataset.set; if(!k) return; s[k]=t.checked; if(k==='showFree' || k==='lockAnnotations'){ sel=new Set([...sel].filter(id=>idx[id] && selectable(idx[id]))); refreshPanel(); } render(); });
   m.addEventListener('click', ev=>{ const b=ev.target.closest('[data-look]'); if(!b) return; s.canvas=b.dataset.look; applyCanvasLook(); render(); m.querySelectorAll('[data-look]').forEach(x=>x.classList.toggle('on', x===b)); commit(); });
 }
@@ -2237,6 +2245,7 @@ function importModel(m){
   const ann=((m.annotations&&m.annotations['2d'])||[]).map(a=>a.type==='text'?{id:a.id||uid('tx'),kind:'text',x:(a.at||[0,0])[0]*GRID,y:(a.at||[0,0])[1]*GRID,w:20,h:20,text:a.text||'',fontSize:a.size||18,color:'#1F2937',rot:0}
      : a.type==='rect'?{id:a.id||uid('rect'),kind:'rect',x:(a.at||[0,0])[0]*GRID,y:(a.at||[0,0])[1]*GRID,w:(a.size||[6,4])[0]*GRID,h:(a.size||[6,4])[1]*GRID,stroke:'#1F2937',fill:'none',sw:2,rot:0} : null).filter(Boolean);
   const d={format:'wb-1', title:m.title||'Untitled', settings:{snap:false,guides:true,showFree:true,showGrid:true}, linkTypes:lts, elements:[...groups, ...links, ...devs, ...ann], source:{model:m}};
+  const lk=lookOfModel(m); if(lk) d.look=lk;   // the model's design and company colours: the page's look
   const marks=mkFromModel(m); if(marks.length) d.marks=marks;   // anchored annotations (bound to their elements after the first derive)
   return d;
 }
@@ -2248,6 +2257,8 @@ function loadAny(o, fit){
   if(o && o.format==='wb-1') doc=o; else if(o && o.model) doc=importModel(o.model); else if(o && o.sites && o.devices) doc=importModel(o);
   else if(o && o.nodes){ toast('2D scene import is only sketched in this prototype; use the environment model'); return; }
   else { toast('Unknown file content'); return; }
+  if(doc.look===undefined){ const lk=lookOfModel(doc.source && doc.source.model); if(lk) doc.look=lk; }   // older pages: the look of the source model
+  LKC=null; frontCache.clear();
   doc.settings=Object.assign({snap:false,guides:true,showFree:true,showGrid:true}, doc.settings||{}); doc.linkTypes=doc.linkTypes||clone(LT_DEFAULT); doc.elements=doc.elements||[]; doc.assets=doc.assets||{}; doc.marks=doc.marks||[]; MK.sel=null; MK.pick=null;
   reindex(); ensureOrder(); layout(); applyCanvasLook();
   rackMigration=migrateRacks();
@@ -2301,7 +2312,7 @@ function buildSVG(only){
   const b=union([...els.map(e=>{ const bb=bounds(e); return e.kind==='link'&&e.label? union([bb,{x:linkGeom(e).mid.x-tw(e.label,12)/2-8,y:linkGeom(e).mid.y-12,w:tw(e.label,12)+16,h:24}]) : bb; }), mk.bb])||{x:0,y:0,w:100,h:100};
   const pad=32, x=Math.floor(b.x-pad), y=Math.floor(b.y-pad), w=Math.ceil(b.w+2*pad), h=Math.ceil(b.h+2*pad);
   const sv=editing; editing=null; let body=els.map(e=>renderEl(e,true)).join('')+mk.svg; editing=sv; if(darkCanvas()) body=toDark(body);
-  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="${x} ${y} ${w} ${h}" width="${w}" height="${h}" font-family='${FONT}'><title>${esc(doc.title||'')}</title><defs>${SYMBOLS}</defs><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${darkCanvas()?'#0B1016':'#fff'}"/>${body}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="${x} ${y} ${w} ${h}" width="${w}" height="${h}" font-family='${FONT}'><title>${esc(doc.title||'')}</title><defs>${darkCanvas()?toDark(SYMBOLS):SYMBOLS}</defs><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${canvasBg()}"/>${body}</svg>`;
 }
 /* Export: the view you are looking at (2D drawing, 3D, or the Racks view of the site shown / all sites), as SVG or as
    PNG at 1× or 2× (fronts from stencils and library are inside the SVG as data URIs, so the PNG is drawn from the
@@ -2336,7 +2347,23 @@ async function exportBlob(fmt, opts){
   const name=slug()+(viewTab==='2d' ? (opts.selOnly&&sel.size?'-selection':'') : viewTab==='iso' ? '-3d' : all ? '-racks' : '-racks-'+sslug(rackSite));
   if(fmt==='svg') return {blob:new Blob([svg], {type:'image/svg+xml'}), name:name+'.svg'};
   const sc=opts.scale||2;
-  return {blob:await svgToPNGBlob(svg, sc, viewTab==='2d' && !darkCanvas() ? '#fff' : '#0B1016'), name:name+(sc===1?'':`@${sc}x`)+'.png'};
+  return {blob:await svgToPNGBlob(svg, sc, viewTab==='2d' ? canvasBg() : LOOK().c.bg), name:name+(sc===1?'':`@${sc}x`)+'.png'};
+}
+/* Visio: one document built here from the current model, as "vsdx export" does on the command line: a page for 2D and
+   for the racks of all sites as native shapes (glued connectors), the 3D view as drawn polygons, in the page's design
+   and colours. The page's audience decides the fronts: an extern page has no library or stencil fronts at all. */
+async function exportVisio(){
+  if(!ENG || !InfraEngine.vsdxInBrowser){ toast('This file has no engine embedded (built with --no-engine): no Visio export', 4000); return; }
+  derive(); if(!DV.scenes){ toast('Nothing to export (see Issues)', 4000); return; }
+  const inc=k=>{ const sc=mkExportScenes(k==='iso'?'iso':'racks'); return sc && sc[k] && !(sc[k] instanceof Error) ? sc[k] : DV.scenes[k]; };
+  const pages=['2d','iso','racks'].map(k=>({name:k, scene:inc(k)})).filter(p=>p.scene && !(p.scene instanceof Error));
+  if(!pages.length){ toast('Nothing to export (see Issues)', 4000); return; }
+  toast('Building the Visio file…', 8000);
+  try{ engLoad(ownImages());
+    const r=await InfraEngine.vsdxInBrowser(pages, {audience:ENG.audience, title:doc.title||'Whiteboard'});
+    download(new Blob([r.buffer], {type:'application/vnd.ms-visio.drawing'}), slug()+'.vsdx');
+    if(r.warnings.length) console.info('Visio export:', r.warnings.join(' | '));
+  }catch(err){ console.error(err); toast('Visio export failed: '+err.message, 5000); }
 }
 function exportView(fmt, selOnly, opts){
   exportBlob(fmt, {...(opts||{}), selOnly}).then(r=>download(r.blob, r.name)).catch(err=>toast('Export failed: '+err.message, 4000));
@@ -2347,13 +2374,14 @@ function openExport(anchor){
     + (site ? `<div class="pi" style="cursor:default"><span class="seg sm" role="group" aria-label="Racks to export"><button type="button" data-xs="site" class="on">${esc(site.name)}</button><button type="button" data-xs="all">All sites</button></span></div>` : '')
     + `<button class="pi" data-x="png" data-sc="2">${svgI('image','ic')}PNG image (2×)</button><button class="pi" data-x="png" data-sc="1">${svgI('image','ic')}PNG image (1×, smaller file)</button><button class="pi" data-x="svg">${svgI('export','ic')}SVG image</button>`
     + (viewTab==='2d' && sel.size ? `<label class="pi"><input type="checkbox" id="x-sel">Selection only (${sel.size})</label>` : '')
+    + `<hr><div class="ph">Visio</div><button class="pi" data-x="vsdx"${ENG?'':' disabled'}>${svgI('export','ic')}Visio (.vsdx): 2D, 3D and racks</button>`
     + `<hr>${mkScopeHTML(viewTab)}`
     + `<hr><div class="ph">Data</div><button class="pi" data-x="model">${svgI('doc','ic')}Environment model (.model.json)</button><button class="pi" data-x="json">${svgI('doc','ic')}Whiteboard JSON</button><div class="note" style="margin:4px 8px;max-width:260px">To keep working on it, save the page with ${K('Ctrl+S')}.</div>`);
   let scope='site'; MK.inc.clear();
   m.addEventListener('change', ev=>{ const r=ev.target.dataset && ev.target.dataset.mkinc; if(!r) return; if(ev.target.checked) MK.inc.add(r); else MK.inc.delete(r); });
   m.addEventListener('click', ev=>{ const s=ev.target.closest('[data-xs]'); if(s){ scope=s.dataset.xs; m.querySelectorAll('[data-xs]').forEach(x=>x.classList.toggle('on', x===s)); return; }
     const b=ev.target.closest('[data-x]'); if(!b) return; const so=!!(m.querySelector('#x-sel')||{}).checked; closePop();
-    const x=b.dataset.x; if(x==='png' || x==='svg') exportView(x, so, {scale:+(b.dataset.sc||2), scope}); else if(x==='model') saveModel(); else menuCmd('json'); });
+    const x=b.dataset.x; if(x==='png' || x==='svg') exportView(x, so, {scale:+(b.dataset.sc||2), scope}); else if(x==='vsdx') exportVisio(); else if(x==='model') saveModel(); else menuCmd('json'); });
 }
 
 /* ---------- toolbar pickers act on the selection ----------
@@ -2392,7 +2420,7 @@ function setDeviceType(devs, v){
    Clearing the drawing (Ctrl+A, Delete) does not switch it off. "Insert legend" always switches it on. */
 function legendRows(e){
   if(e.manual) return Array.isArray(e.rows)?e.rows:[];
-  const rows=usedTypes().map(t=>({kind:'line', label:t.name, color:t.color, dash:t.dash||'solid', width:t.width||2, arrows:t.arrows||'none'}));
+  const rows=usedTypes().map(t=>({kind:'line', label:t.name, color:ltColor(t), dash:t.dash||'solid', width:t.width||2, arrows:t.arrows||'none'}));
   if(e.devices){
     const by=new Map(); for(const d of doc.elements) if(d.kind==='device' && visible(d)){ if(!by.has(d.type)) by.set(d.type,[]); by.get(d.type).push(d); }
     for(const k of new Set([...Object.keys(DT), ...by.keys()])){ const ds=by.get(k); if(!ds) continue; const t=DT[k]||DT.generic;
@@ -2844,15 +2872,16 @@ function engLoad(extra){   // (re)load the virtual file system: embedded project
 const frontCache=new Map();
 function frontImg(look){   // a front drawn by the engine (2D device "look"), cropped to the front: {url, aspect}
   if(!ENG || !look) return null;
-  if(frontCache.has(look)) return frontCache.get(look);
+  const key=look+'|'+LOOK().sig;
+  if(frontCache.has(key)) return frontCache.get(key);
   let r=null;
   try{ engLoad(null);
-    const o=InfraEngine.build({view:'2d', unit:20, nodes:[{kind:'device', id:'d', look, at:[0,0], w:10, label:' '}]}, {audience:ENG.audience, geometry:true});
+    const o=InfraEngine.build({...lookScene(), view:'2d', unit:20, nodes:[{kind:'device', id:'d', look, at:[0,0], w:10, label:' '}]}, {audience:ENG.audience, geometry:true});
     const it=o.geometry.items.find(i=>i.kind==='device');
     const svg=o.svg.replace(/viewBox="[^"]*" width="[^"]*" height="[^"]*"/, `viewBox="${it.x} ${it.y} ${it.w} ${it.h}" width="${it.w}" height="${it.h}"`).replace(/<rect [^>]*\/>/, '');
     r={url:'data:image/svg+xml;base64,'+b64utf8(svg), aspect:it.w/it.h};
   }catch(err){ console.warn('front', look, err); }
-  frontCache.set(look, r); return r;
+  frontCache.set(key, r); return r;
 }
 const catalogue = () => (ENG && ENG.catalogue) || [];
 const libIndex = () => { try{ return JSON.parse((ENG && ENG.text['asset-library/index.json']) || '{}'); }catch(_){ return {}; } };
@@ -2873,11 +2902,18 @@ function engineCard(e, ex){
   if(!isEngineCard(e)) return null;
   const mt=MT[e.type], lk=libKeyOf(e.asset), own=e.img?assetHref(e.img, ex):'';
   const img = own ? {url:own, aspect:(e.nw&&e.nh)?e.nw/e.nh:3} : lk ? libImg(lk) : frontImg(e.look || (mt && mt.look));
-  const col=e.color || (mt && mt.color) || '#8A94A3';
-  let s=`<rect x="${r1(e.x)}" y="${r1(e.y)}" width="${r1(e.w)}" height="${r1(e.h)}" rx="6" fill="#121820" stroke="#2A333E" stroke-width="1"/>`;
-  s+=`<rect x="${r1(e.x+6)}" y="${r1(e.y)}" width="${r1(Math.max(1,e.w-12))}" height="3" fill="${col}"/>`;
-  if(!hideText(e,'label')) s+=textLines(e.label||'', e.x+10, e.y+19, 12.5, '#FFFFFF', 'start', 700);
-  if(e.sub) s+=textLines(e.sub, e.x+10, e.y+33, 10.5, '#9FB3CC', 'start');
+  const col=e.color || (mt && mt.color) || '#8A94A3', L=LOOK(), C=L.c;
+  let s;
+  if(L.classic){   // as the classic 2D renders: a light card, a tinted head with the type colour on top
+    s=`<rect x="${r1(e.x)}" y="${r1(e.y)}" width="${r1(e.w)}" height="${r1(e.h)}" rx="4" fill="${C.surface}" stroke="${C.edge}" stroke-opacity="0.4" stroke-width="1"/>`;
+    s+=`<path d="M${r1(e.x)} ${r1(e.y+38)}V${r1(e.y+4)}a4 4 0 0 1 4 -4H${r1(e.x+e.w-4)}a4 4 0 0 1 4 4V${r1(e.y+38)}z" fill="${genMix(col,'#FFFFFF',0.88)}"/>`;
+    s+=`<rect x="${r1(e.x)}" y="${r1(e.y)}" width="${r1(e.w)}" height="3" rx="1.5" fill="${col}"/>`;
+  } else {
+    s=`<rect x="${r1(e.x)}" y="${r1(e.y)}" width="${r1(e.w)}" height="${r1(e.h)}" rx="6" fill="${C.surface}" stroke="#2A333E" stroke-width="1"/>`;
+    s+=`<rect x="${r1(e.x+6)}" y="${r1(e.y)}" width="${r1(Math.max(1,e.w-12))}" height="3" fill="${col}"/>`;
+  }
+  if(!hideText(e,'label')) s+=textLines(e.label||'', e.x+10, e.y+19, 12.5, C.text, 'start', 700);
+  if(e.sub) s+=textLines(e.sub, e.x+10, e.y+33, 10.5, C.textMuted, 'start');
   if(img){ const aw=e.w-16, ah=Math.max(8,e.h-46); let w=aw, h=aw/img.aspect; if(h>ah){ h=ah; w=ah*img.aspect; }
     s+=`<image ${ex?'xlink:href':'href'}="${esc(img.url)}" x="${r1(e.x+(e.w-w)/2)}" y="${r1(e.y+40+(ah-h)/2)}" width="${r1(w)}" height="${r1(h)}" preserveAspectRatio="none"/>`; }
   else if(lk) s+=textLines('front '+lk+' not in this file', e.x+10, e.y+56, 10, '#FDA29B', 'start');
@@ -2886,9 +2922,68 @@ function engineCard(e, ex){
 
 /* ---------- canvas look: light whiteboard (default) or the engine's dark canvas ---------- */
 const DARK=[[/fill="#fff"/g,'fill="#121A23"'],[/#344054/g,'#C9D4E0'],[/#1D2939/g,'#E6EDF5'],[/#1F2937/g,'#E6EDF5'],[/#667085/g,'#9FB3CC'],[/#98A2B3/g,'#7D8B9C'],[/stroke="#D0D5DD"/g,'stroke="#2A333E"'],[/fill="#F2F4F7"/g,'fill="#1A2330"']];
-const darkCanvas = () => !!doc && doc.settings.canvas==='dark';
+const darkCanvas = () => !!doc && lookDesign()==='hypermodern' && doc.settings.canvas!=='light';   // Modern: dark unless Layers › Canvas says light
 function toDark(s){ for(const [a,b] of DARK) s=s.replace(a,b); return s; }
-function applyCanvasLook(){ document.body.classList.toggle('dark', darkCanvas()); const c=$('#gridpat circle'); if(c) c.setAttribute('fill', darkCanvas()?'#1E2A36':'#D0D5DD'); }
+// the canvas colour: the design's page colour (Modern dark, Classic light), white for Modern with a light canvas
+const canvasBg = () => darkCanvas() || lookDesign()==='classic' ? LOOK().c.bg : '#FFFFFF';
+function applyCanvasLook(){ document.body.classList.toggle('dark', darkCanvas()); const c=$('#gridpat circle'); if(c) c.setAttribute('fill', darkCanvas()?'#1E2A36':'#D0D5DD');
+  const sy=$('#wbsyms'); if(sy) sy.innerHTML=darkCanvas()?toDark(SYMBOLS):SYMBOLS;
+  const st=$('#stage'); if(st) st.style.background=canvasBg(); document.body.style.background=canvasBg(); const ev=$('#ev'); if(ev) ev.style.background=LOOK().c.bg; }
+
+/* ---------- the look: ONE design (Modern = hypermodern, Classic) and the company colours for the whole page ----------
+   Stored in the drawing (doc.look = { design?, colors? }) and written into the model ("design", "colors"), so the 2D
+   drawing, 3D, Racks and every export (PNG, SVG, Visio) use the same design. Modern: dark canvas and dark device cards
+   like the engine's hypermodern pictures (Layers › Canvas can keep the canvas light); Classic: light cards on a light
+   page like the classic renders. Built-in link types whose colour was not changed take the design's colour. */
+const LOOK_DESIGNS=[['hypermodern','Modern'],['classic','Classic']];
+const LOOK_ROLES=[['accent','Main colour','LAN, clusters, nodes, legend'],['accentStrong','Dark main colour','start of gradients'],['accentSoft','Light main colour','VM layer, label boxes'],['textMuted','Secondary text','second lines, subtitles'],['edge','Outlines','box edges, card borders']];
+const LOOK_FALLBACK={hypermodern:{bg:'#0B1016',surface:'#121A23',surfaceAlt:'#0F151C',edge:'#ffffff',text:'#ffffff',textSoft:'#E6EDF5',textMuted:'#9FB3CC',accent:'#49C3F0',accentStrong:'#1D6A93',accentSoft:'#7FD6F7'},
+  classic:{bg:'#F7F8FA',surface:'#FFFFFF',surfaceAlt:'#F3F5F8',edge:'#44505C',text:'#1B2430',textSoft:'#2C3540',textMuted:'#66717D',accent:'#1F4E79',accentStrong:'#0F2B46',accentSoft:'#E8EEF5'}};
+const isClassicName=d=>d==='classic'||d==='klassisch';
+const lookDesign=()=>doc && doc.look && isClassicName(doc.look.design) ? 'classic' : 'hypermodern';
+const lookColors=()=>{ const c=doc && doc.look && doc.look.colors; return c && Object.keys(c).length ? c : null; };
+// the model keys of the look (also the scene keys of engine pictures the page draws itself, e.g. the fronts)
+const lookScene=()=>{ const o={}; if(lookDesign()==='classic') o.design='classic'; const c=lookColors(); if(c) o.colors={...c}; return o; };
+function lookOfModel(m){ const o={}; if(m && isClassicName(m.design)) o.design='classic'; if(m && m.colors && typeof m.colors==='object' && Object.keys(m.colors).length) o.colors={...m.colors}; return Object.keys(o).length ? o : null; }
+let LKC=null;
+function LOOK(){   // { design, classic, c: colour roles (with the palette), links: design colour per link type }
+  const sig=lookDesign()+JSON.stringify(lookColors()||{}); if(LKC && LKC.sig===sig) return LKC;
+  let t=null; if(ENG){ try{ if(engSig==null) engLoad(null); t=InfraEngine.editorTheme(lookDesign(), lookColors()||undefined); }catch(err){ console.warn('look', err); } }
+  const c={...LOOK_FALLBACK[lookDesign()], ...(t ? t.color : lookColors()||{})}, links={};
+  if(t) for(const [k,v] of Object.entries(t.links||{})){ const col=typeof v.color==='string' && v.color.startsWith('$') ? c[v.color.slice(1)] : v.color; if(/^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(col||'')) links[k]=col; }
+  LKC={sig, design:lookDesign(), classic:lookDesign()==='classic', c, links}; return LKC;
+}
+// a built-in link type whose colour was not changed draws in the design's colour for that type (as 3D and Racks do)
+function ltColor(t){ if(!t) return '#667085'; if(t.builtin){ const d=LT_DEFAULT.find(x=>x.id===t.id), lc=LOOK().links[t.id]; if(d && t.color===d.color && lc) return lc; } return t.color; }
+// site and cluster frames: their stock colours (grey site, type-coloured cluster) follow the look
+function groupColor(g){
+  if(g.role==='site') return !g.color || g.color==='#667085' ? LOOK().c.textMuted : g.color;
+  const stock=!g.color || g.color==='#3E63DD' || g.mtype && DT[g.mtype] && g.color===DT[g.mtype].color;
+  return stock ? LOOK().c.accent : g.color;
+}
+// the look changed (undo / redo): caches, canvas, bars, every view
+function lookChanged(){ LKC=null; frontCache.clear(); applyCanvasLook(); buildViewbar(); }
+function setLook(patch, opts){
+  opts=opts||{}; const lk={...(doc.look||{}), ...patch};
+  if(!isClassicName(lk.design)) delete lk.design; else lk.design='classic';
+  if(lk.colors) lk.colors=Object.fromEntries(Object.entries(lk.colors).filter(([,v])=>/^#[0-9a-f]{6}$/i.test(v||'')));
+  if(!lk.colors || !Object.keys(lk.colors).length) delete lk.colors;
+  if(Object.keys(lk).length) doc.look=lk; else delete doc.look;
+  LKC=null; frontCache.clear(); applyCanvasLook();
+  if(opts.bar!==false) buildViewbar(); else syncLookBar();
+  render(); if(opts.commit===false) scheduleDerive(); else commit();
+}
+const lookDots=()=>{ const c=LOOK().c; return ['accent','accentStrong','accentSoft'].map(k=>`<span class="lkdot" style="background:${c[k]}"></span>`).join(''); };
+function syncLookBar(){ const b=$('#b-colors .lkdots'); if(b) b.innerHTML=lookDots(); }
+function openColors(anchor){
+  const c=LOOK().c, own=lookColors()||{};
+  const m=openPop(anchor, `<div class="ph">Company colours</div><div class="note" style="margin:0 8px 6px;max-width:270px">On top of the ${LOOK().classic?'Classic':'Modern'} design, for 2D, 3D, Racks and every export. Saved in the model ("colors").</div>`
+    + LOOK_ROLES.map(([k,l,hint])=>`<label class="pi lkrow" title="${esc(hint)}"><input type="color" data-lc="${k}" value="${/^#[0-9a-f]{6}$/i.test(c[k]||'')?c[k]:'#000000'}" aria-label="${esc(l)}"><span>${esc(l)}<span class="mut"> · ${esc(hint)}</span></span>${own[k]?'<span class="lkown">own</span>':''}</label>`).join('')
+    + `<hr><button class="pi" data-lcreset="1">${svgI('undo','ic')}Design colours (no company colours)</button>`);
+  m.addEventListener('input', ev=>{ const k=ev.target.dataset.lc; if(!k) return; setLook({colors:{...(lookColors()||{}), [k]:ev.target.value}}, {bar:false, commit:false}); });
+  m.addEventListener('change', ev=>{ const k=ev.target.dataset.lc; if(!k) return; setLook({colors:{...(lookColors()||{}), [k]:ev.target.value}}, {bar:false}); const r=ev.target.closest('.lkrow'); if(r && !r.querySelector('.lkown')) r.insertAdjacentHTML('beforeend','<span class="lkown">own</span>'); });
+  m.addEventListener('click', ev=>{ if(!ev.target.closest('[data-lcreset]')) return; closePop(); setLook({colors:null}); toast("Company colours removed: the design's own colours"); });
+}
 
 /* ---------- racks: a property of the site (site properties), not drawn ----------
    A site's racks are its tag "racks": [{ name, units?, title?, default? }] in order; without it the site has one
@@ -3206,7 +3301,7 @@ function genSize(type, shape){ const s=GEN_SHAPES[shape] || GEN_SHAPES[type==='v
 // the element on the canvas: the shape in a light tint of its colour, the icon, the name under it (chips: inside)
 function rGeneric(e, ex){
   if(e._dockHidden) return '';
-  const c=genColor(e), sh=genShape(e), fill=genMix(c,'#FFFFFF',0.86), ic=genIcon(e), docked=!!(e.dock && idx[e.dock]);
+  const c=e.color || (e.type==='vm' ? LOOK().c.accent : genColor(e)), sh=genShape(e), fill=darkCanvas() ? genMix(c, LOOK().c.surface, 0.72) : genMix(c,'#FFFFFF',0.86), ic=genIcon(e), docked=!!(e.dock && idx[e.dock]);
   if(e._dockBadge) return `<rect x="${r1(e.x)}" y="${r1(e.y)}" width="${r1(e.w)}" height="${r1(e.h)}" rx="${r1(e.h*0.3)}" fill="#F2F4F7" stroke="#98A2B3" stroke-dasharray="3 2.5"/>`+textLines(`+ ${e._dockBadge} more`, e.x+e.w/2, e.y+e.h/2+4, 11, '#475467', 'middle', 600);
   if(docked || sh==='chip'){
     const h=e.h, dash=e.type==='vm' ? ' stroke-dasharray="4 2.5"' : '';
@@ -3451,9 +3546,9 @@ function mkToModel(model, items, r){
   const out=[];
   for(const m of mkList()){
     const on=(m.el && mkRefOfEl(m.el, r)) || m.on; if(on) m.on=on;
-    const {el, off, show, ...rest}=m, views={};
-    for(const k of ['2d','iso','racks']){ const def=k!=='racks', on1=mkShown(m,k), o=off && off[k];
-      if(!on1){ if(def) views[k]=false; } else if(o) views[k]={offset:o}; else if(!def) views[k]=true; }
+    const {el, off, anc, show, ...rest}=m, views={};
+    for(const k of ['2d','iso','racks']){ const def=k!=='racks', on1=mkShown(m,k), o=off && off[k], a=anc && anc[k];
+      if(!on1){ if(def) views[k]=false; } else if(o || a) views[k]=clean({offset:o, anchor:a}); else if(!def) views[k]=true; }
     out.push(clean({...rest, on, views:Object.keys(views).length?views:undefined}));
     if(m.el && !idx[m.el]) items.push({level:'warn', text:`${mkLabel(m)} lost its anchor`, el:null, fixes:[], why:'The element it was anchored to is gone. Select the annotation (Issues › Left out, or 3D) and delete it, or add a new one.'});
   }
@@ -3465,9 +3560,9 @@ function mkToModel(model, items, r){
 // entries of the older 3D-only list (annotations.iso) are not shown in 2D
 function mkFromModel(m){
   const an=(m && m.annotations)||{}, A=(an.iso||[]).filter(x=>x && !MK_FREE.includes(x.type)), B=Array.isArray(an.shared)?an.shared:[];
-  const conv=x=>{ const {views, offset, ...o}=x, show={}, off={};
-    for(const k of ['2d','iso','racks']){ const w=views && views[k]; if(w===false) show[k]=false; else if(w && k==='racks') show[k]=true; if(w && typeof w==='object' && w.offset) off[k]=w.offset; else if(offset && k!=='racks' && w!==false) off[k]=offset; }
-    return clean({...o, id:x.id||uid('mk'), off:Object.keys(off).length?off:undefined, show:Object.keys(show).length?show:undefined}); };
+  const conv=x=>{ const {views, offset, ...o}=x, show={}, off={}, anc={};
+    for(const k of ['2d','iso','racks']){ const w=views && views[k]; if(w===false) show[k]=false; else if(w && k==='racks') show[k]=true; if(w && typeof w==='object' && w.offset) off[k]=w.offset; else if(offset && k!=='racks' && w!==false) off[k]=offset; if(w && typeof w==='object' && w.anchor) anc[k]=w.anchor; }
+    return clean({...o, id:x.id||uid('mk'), off:Object.keys(off).length?off:undefined, anc:Object.keys(anc).length?anc:undefined, show:Object.keys(show).length?show:undefined}); };
   const marks=[...B.map(conv), ...A.map(x=>conv({...x, views:{'2d':false, ...(x.offset?{iso:{offset:x.offset}}:{})}, offset:undefined}))];
   // markers without a number get the one the engine gives them (next free in list order), so they can be edited
   const used=new Set(marks.filter(x=>x.type==='marker' && x.n!=null).map(x=>String(x.n))); let k=1;
@@ -3525,7 +3620,7 @@ function mkPt2d(m){
   const e=m.el && idx[m.el];
   if(!e || !visible(e)) return Array.isArray(m.pos) && !m.el ? {x:m.pos[0]*GRID, y:m.pos[1]*GRID} : null;
   if(e.kind==='link'){ const g=linkGeom(e); return mkAlong(g.poly, m.t ?? (e.label?0.3:0.5)); }
-  const b=bounds(e), site=isSiteEl(e), a=m.anchor || (site ? (m.type==='plate'?'bottom':'top') : {marker:'top',icon:'top',tag:'front',plate:'edge'}[m.type]||'top');
+  const b=bounds(e), site=isSiteEl(e), a=(m.anc && m.anc['2d']) || m.anchor || (site ? (m.type==='plate'?'bottom':'top') : {marker:'top',icon:'top',tag:'front',plate:'edge'}[m.type]||'top');
   const P={top:[b.x+b.w,b.y], corner:[b.x,b.y], edge:[b.x,b.y], back:[b.x,b.y], front:[b.x+b.w/2,b.y+b.h], bottom:[b.x,b.y+b.h], right:[b.x+b.w,b.y+b.h/2], left:[b.x,b.y+b.h/2], center:[b.x+b.w/2,b.y+b.h/2]}[a] || [b.x+b.w,b.y];
   return {x:P[0], y:P[1]};
 }
@@ -3535,7 +3630,7 @@ function mkIcon2d(name, cx, cy, s, stroke){ const d=GEN_ICONS()[name]; if(!d) re
 // one mark: {svg, box (label rectangle, world px), bb (with the leader)}; boxes taken by earlier marks push a default place aside
 function mkOne(m, taken){
   const A=mkPt2d(m); if(!A) return null;
-  const o=mkOff(m,'2d'), c=m.color||'#4F6BED', ink='#1F2937';
+  const o=mkOff(m,'2d'), c=m.color||LOOK().c.accent, ink='#1F2937';
   const geo=L=>{ if(m.type==='marker' || m.type==='icon'){ const r=m.type==='marker'?13:12; return {x:L.x-r, y:L.y-r, w:2*r+(m.type==='icon'&&m.text?mkTw(m.text,12)+6:0), h:2*r, r, round:true}; }
     const big=m.type==='plate', px=big?15:11.5, sub=m.sub?10.5:0, bar=big?5:0, padX=big?10:8, w=padX*2+bar+Math.max(mkTw(m.text,px), mkTw(m.sub,sub)), h=(big?26:19)+(sub?13:0);
     return {x:m.type==='tag'?L.x-w/2:L.x, y:L.y-h/2, w, h, px, sub, bar, padX, big}; };
@@ -3895,7 +3990,7 @@ function inferModel(){
   }
   // 9. the model (racks: the site's named racks, left out for one plain "Rack 1"); carried over from the model the
   //    drawing came from: iso mode, iso notes
-  const model={title:doc.title||'Untitled', ...(src.isoMode?{isoMode:src.isoMode}:{}),
+  const model={title:doc.title||'Untitled', ...lookScene(), ...(src.isoMode?{isoMode:src.isoMode}:{}),
     sites:sites.map(s=>{ const rk=s.racks, plain=rk.length===1 && rk[0].name==='Rack 1' && rk[0].units===RACK_U && !rk[0].title;
       return clean({id:s.id, name:s.name, sub:s.sub||undefined,
         racks:plain ? undefined : rk.map((r,i)=>clean({name:r.name, units:r.units!==RACK_U?r.units:undefined, title:r.title, default:r.default && i>0 ? true : undefined}))}); }),
@@ -4011,6 +4106,7 @@ function derive(){
     catch(err){ r.items.push({level:'error', text:'Engine: '+err.message, el:null, fixes:[]}); } }
   buildTabs(); if(panelTab==='check' || panelTab==='props') refreshPanel(); else updatePill();
   const rs=$('#racksel'); if(viewTab==='racks' && rs && rs.options.length!==r.model.sites.length+1) buildViewbar();
+  const as=$('#arrsel'); if(as) as.value=(lay3().isoStyle||{}).arrangement||'';
   if(viewTab!=='2d') renderEngine(); else if(chipsOn()) render();
 }
 function checkCount(){ return DV.last ? DV.last.items.filter(i=>i.level==='warn' || i.level==='error').length : null; }
@@ -4251,6 +4347,15 @@ function l3SetSite(id, v){ const L=lay3(); L.sites=L.sites||{}; for(const k of O
   if(!Object.keys(L.sites).length) delete L.sites; }
 function l3SetLink(key, v){ const L=lay3(); L.isoLinks=L.isoLinks||{}; for(const k of Object.keys(v)) if(v[k]==null || v[k]==='') delete v[k];
   if(Object.keys(v).length) L.isoLinks[key]=v; else delete L.isoLinks[key]; if(!Object.keys(L.isoLinks).length) delete L.isoLinks; }
+// arrangement style of the 3D picture (tools/iso-arrange.mjs): only the 3D layout changes, saved into the model as
+// layout.isoStyle.arrangement; per-device 3D places still win. "" = automatic: no key in the model, the default style
+// (pods, InfraEngine.DEFAULT_ARRANGEMENT) with straight links
+const ARR_LIST=()=>(window.InfraEngine && InfraEngine.ARRANGEMENT_OFFER) || [];
+const ARR_AUTO=()=>{ const d=window.InfraEngine && InfraEngine.DEFAULT_ARRANGEMENT, a=ARR_LIST().find(x=>x.id===d); return a?`Automatic (${a.label})`:'Automatic'; };
+function arrSelect(){ const v=(lay3().isoStyle||{}).arrangement||'';
+  return `<select id="arrsel" aria-label="3D arrangement" title="Arrangement of the 3D picture (the model stays the same)"><option value="" title="No arrangement in the model: the default style">${esc(ARR_AUTO())}</option>${ARR_LIST().map(a=>`<option value="${esc(a.id)}" title="${esc(a.text)}" ${a.id===v?'selected':''}>${esc(a.label)}</option>`).join('')}</select>`; }
+function l3Arrange(v){ const st={...(lay3().isoStyle||{})}; st.arrangement=v||null; if(v!=='hub') st.hub=null; l3SetStyle(st); evView.iso=null;
+  const a=ARR_LIST().find(x=>x.id===v); l3Changed(a?`3D arrangement: ${a.label}`:`3D arrangement: ${ARR_AUTO().toLowerCase()}`); }
 function l3SetStyle(st){ const L=lay3(); for(const k of Object.keys(st)) if(st[k]==null || st[k]==='') delete st[k]; if(Object.keys(st).length) L.isoStyle=st; else delete L.isoStyle; }
 // the derived model gets the layer and the decorations (inferModel)
 function l3ToModel(model){
@@ -4378,7 +4483,11 @@ function l3Panel(){
   if(viewTab!=='iso' || !iso3d() || MK.sel) return '';
   const t=l3Sel(), s=(a,b,v,opts)=>`<select data-l3="${a}">${opts.map(([x,y])=>`<option value="${esc(x)}" ${String(x)===String(v??'')?'selected':''}>${esc(y)}</option>`).join('')}</select>`;
   if(!t){ if(sel.size) return ''; const st=lay3().isoStyle||{}, nd=deco3().length;
-    return sec('l3', '3D layout', 'whole picture', row('Device size', s('style-scale', null, st.scale??'', [['','Default (1)'],[0.5,'0.5'],[0.6,'0.6'],[0.75,'0.75'],[0.85,'0.85'],[1.2,'1.2']]))
+    const hubs=st.arrangement==='hub' ? iso3d().M.devices.filter(d=>d.site && d.views.includes('iso')) : [];
+    return sec('l3', '3D layout', 'whole picture', row('Arrangement', s('style-arr', null, st.arrangement||'', [['',ARR_AUTO()],...ARR_LIST().map(a=>[a.id, a.label])]))
+      + (hubs.length ? row('Hub device', s('style-hub', null, typeof st.hub==='string'?st.hub:'', [['','Most linked (per site)'],...hubs.map(d=>[d.id, `${d.label||d.id} (${d.site})`])])) : '')
+      + row('Links', s('style-routing', null, st.routing||'', [['','Straight (default)'],['straight','Straight'],['classic','Classic (as before)']]))
+      + row('Device size', s('style-scale', null, st.scale??'', [['','Default (1)'],[0.5,'0.5'],[0.6,'0.6'],[0.75,'0.75'],[0.85,'0.85'],[1.2,'1.2']]))
       + row('Legend', s('style-legend', null, st.legend===false?'off':typeof st.legend==='string'?st.legend:'', [['','Bottom left'],['top-left','Top left'],['top-right','Top right'],['bottom-right','Bottom right'],['auto','Freest corner'],['off','Off']]))
       + row('Name tags', s('style-tags', null, st.tags===false?'off':'', [['','On every device'],['off','Only where set (hero, own tag)']]))
       + (nd ? row('Decorations', `<span class="mut">${nd} (click one in 3D to edit it)</span>`) : '')
@@ -4435,7 +4544,9 @@ pbody.addEventListener('change', ev=>{
   if(!k) return;
   const v=tg.type==='checkbox' ? tg.checked : tg.value;
   if(k.startsWith('style-')){ const st={...(lay3().isoStyle||{})};
-    if(k==='style-scale') st.scale=v===''?null:+v; else if(k==='style-legend') st.legend=v===''?null:v==='off'?false:v; else st.tags=v==='off'?false:null;
+    if(k==='style-arr'){ l3Arrange(v); return; }
+    if(k==='style-hub') st.hub=v||null; else if(k==='style-routing') st.routing=v||null;
+    else if(k==='style-scale') st.scale=v===''?null:+v; else if(k==='style-legend') st.legend=v===''?null:v==='off'?false:v; else st.tags=v==='off'?false:null;
     l3SetStyle(st); l3Changed('3D layout changed'); return; }
   const t=l3Sel(); if(!t) return;
   if(t.kind==='device'){ const o=l3Dev(t.id);
@@ -4758,7 +4869,7 @@ window.addEventListener('load', ()=>{
 applyCanvasLook();
 
 /* ---------- init ---------- */
-$('#symdefs').insertAdjacentHTML('beforeend', SYMBOLS);
+$('#symdefs').insertAdjacentHTML('beforeend', `<g id="wbsyms">${SYMBOLS}</g>`);   // redrawn dark for a dark canvas (applyCanvasLook)
 // a resize places the bars again and, until the user zooms or pans, refits the drawing (a small pane at first load)
 let rzT=0; window.addEventListener('resize', ()=>{ placeBars(); render(); clearTimeout(rzT); rzT=setTimeout(()=>{ placeBars(); if(!userView && viewTab==='2d') fitView(); else if(viewTab!=='2d' && evView[viewTab] && !evDrag) { evView[viewTab]=null; renderEngine(); } }, 90); });
 document.addEventListener('pointerdown', ev=>{ if(!ev.target.closest('#menu') && !ev.target.closest('#b-menu')) closeMenu(); });

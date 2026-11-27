@@ -166,6 +166,7 @@
    "isoLinks": {
     "hv-a>bak-a#backup": {
      "style": "beam",
+     "end": "right",
      "step": {
       "n": 1,
       "text": "Backup to disk"

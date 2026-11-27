@@ -27,8 +27,9 @@ const luma = c => { const [r, g, b] = hex(c); return (0.2126 * r + 0.7152 * g + 
 // a light design (classic: white background) gets light bodies, the dark designs dark ones like the device fronts
 export const lightBg = iso => { try { return /^#/.test(iso.col('$bg')) && luma(iso.col('$bg')) > 0.6; } catch { return false; } };
 // the faces of a generic body, tinted with the component colour
-export const bodyColors = (c, light = false) => (light
-  ? { top: mix(c, '#FFFFFF', 0.72), front: mix(c, '#EEF1F5', 0.8), side: mix(c, '#D9DEE5', 0.78), rim: c, glyph: mix(c, '#000000', 0.15) }
+// a design can tone the light bodies: components.shape.light = { top, front, side } (how far each face is mixed towards its light grey)
+export const bodyColors = (c, light = false, L = {}) => (light
+  ? { top: mix(c, L.topTo ?? '#FFFFFF', L.top ?? 0.72), front: mix(c, L.frontTo ?? '#EEF1F5', L.front ?? 0.8), side: mix(c, L.sideTo ?? '#D9DEE5', L.side ?? 0.78), rim: c, glyph: mix(c, '#000000', 0.15) }
   : { top: mix(c, '#2E3742', 0.62), front: mix(c, '#1E252D', 0.74), side: mix(c, '#161B21', 0.8), rim: c, glyph: mix(c, '#ffffff', 0.35) });
 // a colour token or #rgb as #rrggbb (tokens resolved by the drawing's palette)
 const solid = (iso, c) => { const v = iso.col(c); return /^#([0-9a-f]{3}){1,2}$/i.test(v) ? v : GENERIC_COLOR; };
@@ -62,11 +63,11 @@ export const shapeSize = ({ shape = 'box', size, facing }) => { const s = size ?
 // { at, size?, shape, color, icon?, edges?, facing?, depth? }: the walls facing the viewer shaded between the front and
 // the side colour by their direction, the top, the rim in the component colour and the icon (upright on the front of a
 // tower, lying on the top otherwise). "facing": "x" (the mirrored site of a two-site picture) turns the footprint.
-export function isoShape(iso, { at = [0, 0, 0], size, shape = 'box', color = GENERIC_COLOR, icon, edges = true, facing, depth }) {
+export function isoShape(iso, { at = [0, 0, 0], size, shape = 'box', color = GENERIC_COLOR, icon, edges = true, facing, depth, light }) {
   const S = SHAPES[shape];
   if (!S) throw new Error(`shape: unknown "shape": "${shape}" (${SHAPE_NAMES.join(', ')})`);
   checkIcon(icon, 'shape');
-  const [x, y, z = 0] = at, [w, d, h] = size ?? shapeSize({ shape, facing }), u = iso.u, c = solid(iso, color), C = bodyColors(c, lightBg(iso));
+  const [x, y, z = 0] = at, [w, d, h] = size ?? shapeSize({ shape, facing }), u = iso.u, c = solid(iso, color), C = bodyColors(c, lightBg(iso), light ?? {});
   const fp = footprint(shape, [x, y, w, d]);
   let walls = '';
   const n = fp.length;

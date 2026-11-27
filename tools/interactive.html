@@ -31,6 +31,7 @@ main { flex: 1; display: flex; min-height: 0; }
 .view { position: absolute; inset: 0; display: none; }
 .view.active { display: block; }
 .view > svg { width: 100%; height: 100%; display: block; }
+#arr { height: 28px; padding: 0 6px; border: 1px solid var(--line); background: var(--chrome2); border-radius: 6px; cursor: pointer; max-width: 190px; }
 .view > h2 { display: none; }
 .hint { position: absolute; left: 12px; bottom: 10px; font-size: 12px; color: var(--mute); pointer-events: none; }
 /* highlight */
@@ -128,6 +129,7 @@ details.issues ul { margin: 4px 0 0; padding-left: 18px; color: var(--soft); }
 <header>
   <h1 id="title"></h1>
   <div class="tabs" id="tabs" role="tablist"></div>
+  <select id="arr" hidden aria-label="3D arrangement" title="Arrangement of the 3D picture (the model stays the same)"></select>
   <div class="zoom"><button id="zout" title="Zoom out" aria-label="Zoom out">−</button><button id="zfit" title="Fit" aria-label="Fit to window">⤢</button><button id="zin" title="Zoom in" aria-label="Zoom in">+</button></div>
   <span class="spacer"></span>
   <span class="chip" id="aud"></span>
@@ -176,11 +178,9 @@ aud.title = D.details === 'on' ? 'This file contains hostnames and IP addresses.
 
 // ---------- views ----------
 const stage = $('stage'), V = [];
-D.views.forEach((v, vi) => {
-  const div = document.createElement('div');
-  div.className = 'view'; div.dataset.view = v.id;
-  div.innerHTML = `<h2 id="view-${esc(v.id)}">${esc(v.label)}</h2>` + v.svg;   // the heading only in print (PDF bookmark)
-  stage.insertBefore(div, $('hint'));
+// a view's drawing: the SVG (v.svg, v.nodes: the view itself or one of its arrangement variants) and its targets
+function mount(v, div, src) {
+  div.innerHTML = `<h2 id="view-${esc(v.id)}">${esc(v.label)}</h2>` + src.svg;   // the heading only in print (PDF bookmark)
   const svg = div.querySelector('svg');
   svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
   const vb = svg.viewBox.baseVal, home = { x: vb.x, y: vb.y, w: vb.width, h: vb.height };
@@ -188,7 +188,7 @@ D.views.forEach((v, vi) => {
   for (const el of svg.querySelectorAll('[data-id],[data-n]')) {
     if (el.parentElement.closest('[data-id],[data-n]')) continue;
     let t = null;
-    const id = el.getAttribute('data-id'), n = el.getAttribute('data-n'), m = n != null && v.nodes[n];
+    const id = el.getAttribute('data-id'), n = el.getAttribute('data-n'), m = n != null && src.nodes[n];
     if (id != null && D.leaf[id]) t = { dev: D.leaf[id], leaf: dev[D.leaf[id]].members.length > 1 && id !== D.leaf[id] ? id : null };
     else if (m && m[0] === 'L') t = { link: m[1] };
     else if (m && m[0] === 'T') { const d = D.leaf[m[1]]; t = { dev: d, leaf: dev[d].members.length > 1 ? null : m[1] }; }
@@ -202,15 +202,35 @@ D.views.forEach((v, vi) => {
   }
   const boxes = document.createElementNS(SVGNS, 'g');
   svg.appendChild(boxes);
-  V.push({ id: v.id, label: v.label, div, svg, home, vb: { ...home }, ents, byDev, byLink, boxes });
+  return { svg, home, vb: { ...home }, ents, byDev, byLink, boxes };
+}
+D.views.forEach((v, vi) => {
+  const div = document.createElement('div');
+  div.className = 'view'; div.dataset.view = v.id;
+  stage.insertBefore(div, $('hint'));
+  V.push({ id: v.id, label: v.label, div, src: v, variant: 0, ...mount(v, div, v) });
   const b = document.createElement('button');
   b.textContent = v.label; b.setAttribute('role', 'tab'); b.onclick = () => show(vi);
   $('tabs').appendChild(b);
 });
+// arrangement styles of the iso view (interactive export --arrangements): a dropdown that swaps the drawing in place
+const arrSel = $('arr');
+function arrange(vi, k) {
+  const v = V[vi], src = v.src.variants[k];
+  if (!src) return;
+  v.variant = k;
+  Object.assign(v, mount(v.src, v.div, k ? src : v.src));
+  if (vi === cur) { hideTip(); paint(); }
+  if (booted) syncHash();
+}
+arrSel.onchange = () => arrange(cur, +arrSel.value);
 let cur = 0, booted = false;
 function show(i) {
   cur = i;
   V.forEach((v, k) => { v.div.classList.toggle('active', k === i); $('tabs').children[k].setAttribute('aria-selected', k === i); });
+  const vars = V[i].src.variants;
+  arrSel.hidden = !vars;
+  if (vars) { arrSel.innerHTML = vars.map((x, k) => `<option value="${k}" title="${esc(x.text || '')}">${esc(x.label)}</option>`).join(''); arrSel.value = String(V[i].variant); }
   paint();
   if (booted) syncHash();
 }
@@ -520,10 +540,11 @@ function go(id) {
   select({ dev: d, leaf: id !== d ? id : null });
 }
 function select(t) { sel = t; level = null; ptab = null; preview = null; renderPanel(); paint(); syncHash(); }
-// deep link: #view=<id>&dev=<device or member id>&level=<id>&q=<search>&net=<network>&site=<site>&role=<role>
+// deep link: #view=<id>&arr=<arrangement style>&dev=<device or member id>&level=<id>&q=<search>&net=<network>&site=<site>&role=<role>
 function syncHash() {
   const p = new URLSearchParams();
   p.set('view', V[cur].id);
+  if (V[cur].variant) p.set('arr', V[cur].src.variants[V[cur].variant].id);
   if (sel && sel.dev) p.set('dev', sel.leaf || sel.dev);
   if (sel && sel.dev && level) p.set('level', level);
   if (ptab) { p.set('level', ptab.lv.id); for (const [k, x] of Object.entries(ptab.lv.state ? ptab.lv.state() : {})) if (x != null && x !== '') p.set(k, x); }
@@ -563,6 +584,7 @@ if (P.get('q')) q.value = P.get('q');
 for (const [el, k] of [[fNet, 'net'], [fSite, 'site'], [fRole, 'role']]) if (P.get(k) && [...el.options].some(o => o.value === P.get(k))) el.value = P.get(k);
 renderList();
 show(Math.max(0, V.findIndex(v => v.id === P.get('view'))));
+{ const k = P.get('arr') && V[cur].src.variants ? V[cur].src.variants.findIndex(x => x.id === P.get('arr')) : -1; if (k > 0) { arrange(cur, k); arrSel.value = String(k); } }
 booted = true;
 if (P.get('dev') && D.leaf[P.get('dev')]) requestAnimationFrame(() => {
   go(P.get('dev'));

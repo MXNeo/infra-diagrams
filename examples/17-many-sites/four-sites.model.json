@@ -35,6 +35,7 @@
   "relations": [
    { "from": "sto-hq", "to": "sto-dr", "type": "replication", "label": "Replication" }
   ],
+  "layout": { "isoStyle": { "scale": 0.9 } },
   "annotations": {
    "shared": [
     { "id": "v1", "type": "icon", "on": "fw-b1", "icon": "lock", "legend": "Site-to-site VPN to the head office" },

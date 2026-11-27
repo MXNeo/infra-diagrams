@@ -32,7 +32,7 @@ Rules for model mode:
   "iso": {                                          // per device or cluster id (a member id means its cluster)
     "hv-a":  { "hero": true, "tag": { "status": "active" } },
     "sw-a":  { "size": "slim" },
-    "tape-a": { "near": "bak-a", "side": "left", "gap": 2, "size": "small" },
+    "tape-a": { "near": "bak-a", "side": "right", "gap": 2, "size": "small" },
     "sto-a": { "move": [0, 2] }
   },
   "sites": {
@@ -43,9 +43,9 @@ Rules for model mode:
   "isoLinks": {                                     // "<from>><to>#<type>" (or "<from>><to>"), either direction
     "hv-a>bak-a#backup": { "style": "beam", "step": { "n": 1, "text": "Backup to disk" } },
     "bak-a>bak-b#copy":  { "style": "beam", "step": { "n": 2, "text": "Nightly copy to site B" } },
-    "sw-a>fw-a#lan":     { "via": [[23, 13.7], [23, 2.1]] }
+    "sw-a>fw-a#lan":     { "start": "back:0.7" }   // a face (relative); "via": [[x, y], …] takes points from the report
   },
-  "isoStyle": { "legend": "top-right" }
+  "isoStyle": { "legend": "top-right" }             // + "arrangement" (default "pods"), "routing" (default "straight")
 },
 "decorations": { "iso": [
   { "id": "c1", "type": "caption", "on": "hv-a", "text": "Production cluster" },
@@ -77,18 +77,19 @@ One line per device, site and link (example 13, shortened):
 {
  "unit": 40,
  "axes": "x: right (to the lower right), y: front (to the lower left), z: up; grid units",
- "picture": {"box":[-3,-11.6,85,46.7],"legend":"bottom-left"},
+ "arrangement": {"style":"pods","automatic":true,"routing":"straight"},
+ "picture": {"box":[-4.5,-11.6,80,32.2],"legend":"bottom-left"},
  "devices": {
-  "fw-a": {"site":"a","at":[13.7,0,0],"size":[5.6,4.2,0.8],"block":[5.6,4.2,0.8],"box":[13.7,0,19.3,4.2],"top":0.8,"auto":true,"tag":"fw-a"},
-  "hv-a": {"site":"a","at":[12,23.2,0],"size":[9,7,1.6],"block":[9,7,4.8],"box":[12,23.2,21,30.2],"top":4.8,"members":["hv-a1","hv-a2","hv-a3"],"stacked":true,"auto":true,"tag":"hv-a3"},
-  "inet": {"site":null,"at":[41,-10],"size":[3.2],"box":[39.4,-11.6,42.6,-8.4],"cloud":true,"auto":true}
+  "fw-a": {"site":"a","at":[16.2,0,0],"size":[5.6,4.2,0.8],"block":[5.6,4.2,0.8],"box":[16.2,0,21.8,4.2],"top":1.2,"auto":true,"tag":"fw-a","on":"a-pod-net"},
+  "hv-a": {"site":"a","at":[0,7.7,0],"size":[9,7,1.6],"block":[9,7,4.8],"box":[0,7.7,9,14.7],"top":5.2,"members":["hv-a1","hv-a2","hv-a3"],"stacked":true,"auto":true,"tag":"hv-a3","on":"a-pod-compute"},
+  "inet": {"site":null,"at":[42.5,-10],"size":[3.2],"box":[40.9,-11.6,44.1,-8.4],"cloud":true,"auto":true}
  },
  "sites": {
-  "a": {"zone":[[-3,2.1],[36,2.1],[36,46.7],[-3,46.7]],"box":[-3,2.1,36,46.7],"label":{"edge":2,"at":0.5},"move":[0,0],"auto":true}
+  "a": {"zone":[[-4.5,-4.5],[37.5,-4.5],[37.5,32.2],[-4.5,32.2]],"box":[-4.5,-4.5,37.5,32.2],"label":{"edge":2,"at":0.5},"move":[0,0],"auto":true}
  },
  "links": {
-  "sw-a>fw-a#lan": {"kind":"link","style":"line","path":[[21,13.7],[22.2,13.7],[22.2,2.1],[19.3,2.1]]},
-  "sto-a>sto-b#replication": {"kind":"relation","style":"arc"}
+  "sw-a>fw-a#lan": {"kind":"link","style":"line","path":[[19,7.7],[19,4.2]]},
+  "sto-a>sto-b#replication": {"kind":"relation","style":"arc","height":12.1}
  },
  "overlaps": [],
  "warnings": []
@@ -97,11 +98,12 @@ One line per device, site and link (example 13, shortened):
 
 | Field | Meaning |
 |---|---|
+| `arrangement` | the arrangement style used (`automatic`: the model names none, so the default `pods`) and the link routing (`straight` \| `classic`); the skill's `layoutSummary` starts with the same, e.g. `3D layout (pods, automatic, straight links)` |
 | `devices.<id>.at` | `[x, y, z]` of the block's back corner (smallest x and y); a cloud: its centre `[x, y]` |
 | `size` | one box (one cluster member) `[w, d, h]`; `block`: the whole block (a stack is `h × members`, a row `w × members`) |
 | `box` | the floor footprint `[x0, y0, x1, y1]`; `top`: highest z of the block (platform included) |
 | `auto` | `true` = the automatic place; `false` = the layer moved it |
-| `on`, `level` | the platform or level it stands on |
+| `on`, `level` | the platform or level it stands on (`<site>-pod-net` / `-compute` / `-storage`: a pod of the `pods` arrangement) |
 | `tag` | the box id its name tag hangs on |
 | `sites.<id>.zone` | the zone outline (scene coordinates), `box` its bounds, `label.edge` the index of the labelled edge |
 | `links.<key>` | how a link or relation is drawn and its floor path (use these numbers for `via`) |
@@ -111,7 +113,8 @@ One line per device, site and link (example 13, shortened):
 
 **Order of the passes.** Sizes move things: `hero`, `size`, `scale`, `stack` and platforms change the automatic rows
 (of every site, since rows are shared so that mirrored sites line up) and the zones. Set sizes and emphasis first,
-run again, and only then write coordinates (`via`, `zone`, decoration points) from the new report. Prefer anchors
+run again, and only then write coordinates (`via`, `zone`, decoration points) from the new report. The same holds for
+the arrangement: absolute points were read from one arrangement and do not follow a switch to another. Prefer anchors
 (`"sw-a:front"`, `"site:a:front:0.3"`, `near`) to numbers wherever the vocabulary has them: they follow later changes.
 
 The report covers blocks, zones and links; tags, labels and decorations are not checked. Look at the picture.
@@ -182,6 +185,33 @@ Key `"<from>><to>#<type>"` or `"<from>><to>"`, in either direction (as in the re
 | `tags` | `false` | no name tags (except heroes and devices with their own `tag`) |
 | `pad` | px | margin around the picture |
 | `crop` | `[[x0, y0], [x1, y1]]` (+ optional height) | show only that floor rectangle: frames a large picture tightly |
+| `arrangement` | `"pods"` (default) \| `"flow"` \| `"hub"` \| `"pipeline"` \| `"compact"` (`"levels"`: experimental) | how the devices of each site are laid out (see below); the model stays the same. Without the key: `pods` ("Automatic" in the editors) |
+| `hub` | device id \| `{ "<siteId>": "<device id>" }` \| device type | centre device of `"hub"` (default: the most linked device of the site) |
+| `routing` | `"straight"` (default) \| `"classic"` | straight: links leave the face that points to the other device, straight where aligned, else one bend, two at most (a U around blocks in between), parallel links side by side and nested, a route in front of a row wins over one hidden behind the blocks; relations drawn as a beam or line are planned with them. `"classic"`: the face-scoring router of before |
+
+#### Arrangement styles
+
+Only the 3D picture changes; per-device entries (`at`, `near`, `row`, `move`, size, platforms, levels) still win.
+Every style keeps the perimeter towards the internet and the neighbouring site (+x is the inner side, the second site
+of a row is mirrored as before) and works with several sites, clusters and VM layers.
+
+**Default and "Automatic".** A model without `isoStyle.arrangement` gets `pods`, a model without `isoStyle.routing`
+straight links. The editors' **Automatic** entry is exactly that: it removes the key, so the model keeps following
+the default. `"arrangement": "flow"` with `"routing": "classic"` gives the picture of earlier versions byte for byte
+(models drawn before the change keep it that way).
+
+**When to pick which.** `pods` (default) for most environments; `pipeline` for a chain (internet → firewall →
+servers → storage, a backup path that should read left to right); `hub` when one device has three or more links (a
+core switch; `isoStyle.hub` names it); `compact` for a small site of a few devices; `flow` for the tier rows of before.
+
+| Style | Layout |
+|---|---|
+| `flow` | the tier rows of before (perimeter at the back, network, servers, storage), with straight routing |
+| `hub` | one device in the centre, its neighbours on its four sides (perimeter behind, servers on the outer side, storage in front), the ring closed around it, the rest further out |
+| `pods` | network, compute and storage each as a labelled pod (a platform), compute at the outer back, network beside it, storage in front, no further out than the pods behind it (a wide storage row runs on under the network pod); pods shifted so that linked devices stand in line. A device with a place of its own (`at`, `near`, a `row` follower) is in no pod; an own platform's members are not in one either |
+| `pipeline` | the tiers as columns from the outer side in (storage, servers, network, perimeter), rows by the linked devices, so a chain runs straight across |
+| `compact` | a near-square block, perimeter at the back on the inner side, storage in front, cells swapped until linked devices stand next to each other |
+| `levels` | experimental, not offered in the editors: servers and switches on floating floors stepping back behind the site |
 
 ### `decorations.iso`: free nodes
 
@@ -268,7 +298,12 @@ vocabulary and place everything yourself.
 3. Every beam or step has a legend row; no beam appears twice in the legend.
 4. Labels and tags do not overlap (raise `lift`, move captions).
 5. No glow the user did not ask for.
-6. One downscaled look at the PNG, one crop where it is dense.
+6. Floor marks near a tall block (air-gap bars and their label, the end of a beam, a caption) lie at least about the
+   block's height in front of it (larger x + y) or beside it: a block hides the floor just behind it, and a beam that
+   ends on its back or left face is hidden. Let a beam enter a visible face (`via` points in front of it, the last one
+   in line with the face), and place an air gap with `at` + `dir` on that last stretch when "in front of the target"
+   matters (`between` puts it on the longest segment of the link or relation beam).
+7. One downscaled look at the PNG, one crop where it is dense.
 
 Example: [examples/18-3d-only](../examples/18-3d-only/) (prompt, scene, picture).
 
@@ -296,3 +331,8 @@ its label edge, place and size and its platforms; select a link for its route po
 Annotate bar's **3D** group adds a text, a dimension arrow or an air gap. Inspect › 3D layout of a device has size
 (small, slim, large, scale), stack, glow, hero, tag status and platform. Everything is undoable and saved as the
 model's 3D layer and `decorations.iso`; Issues lists entries that no longer apply, each with **Drop it**.
+The **arrangement** dropdown in the 3D view's bar (Automatic (Pods), Flow, Hub, Pods, Pipeline, Compact) switches the
+style live (saved as `layout.isoStyle.arrangement`, undoable; Automatic removes the key); Inspect › 3D layout
+(nothing selected) also has the hub device and the link routing (Straight, the default, or Classic). The interactive
+export offers the same dropdown in its iso view with `--arrangements all` (or a list, e.g. `flow,hub`); the first
+entry is the model's own style, each style is rendered into the page, and `#view=iso&arr=<style>` opens one.

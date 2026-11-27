@@ -405,7 +405,8 @@ export function previewVsdx(buf) {
 // compared with ROOT, not the module URL, so the module also goes into the skill bundle (tools/bundler.mjs)
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const isMain = !!process.argv?.[1] && path.resolve(process.argv[1]).toLowerCase() === path.join(ROOT, 'tools', 'vsdx-check.mjs').toLowerCase();
-if (isMain) {
+// (an async block, no top-level await: the module also goes into the browser bundle of the whiteboard page)
+if (isMain) (async () => {
   const pi = process.argv.indexOf('--preview');
   if (pi > 0) {
     // node tools/vsdx-check.mjs --preview <dir> <file.vsdx> ...: SVG (and PNG if a renderer exists) per page
@@ -432,4 +433,4 @@ if (isMain) {
     bad += r.errors.length;
   }
   process.exit(bad ? 1 : 0);
-}
+})();

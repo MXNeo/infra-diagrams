@@ -1,0 +1,333 @@
+{
+ "model": {
+  "title": "Two data centres · nightly backup over the VPN",
+  "design": "classic",
+  "colors": {
+   "accent": "#C8102E",
+   "accentStrong": "#8A0B1F",
+   "accentSoft": "#F9E3E6",
+   "textMuted": "#5B6B7F",
+   "edge": "#44546A"
+  },
+  "sites": [
+   {
+    "id": "a",
+    "name": "Site A",
+    "sub": "Primary data centre"
+   },
+   {
+    "id": "b",
+    "name": "Site B",
+    "sub": "Secondary data centre"
+   }
+  ],
+  "devices": [
+   {
+    "id": "inet",
+    "type": "internet",
+    "label": "INTERNET"
+   },
+   {
+    "id": "fw-a",
+    "type": "firewall",
+    "site": "a",
+    "label": "FW-A",
+    "sub": "Perimeter firewall"
+   },
+   {
+    "id": "sw-a",
+    "type": "switch",
+    "site": "a",
+    "label": "SW-A",
+    "sub": "Core switch"
+   },
+   {
+    "id": "hv-a",
+    "type": "hypervisor",
+    "site": "a",
+    "count": 3,
+    "label": "HV-A",
+    "group": "Hypervisor cluster",
+    "sub": "Hypervisor host"
+   },
+   {
+    "id": "sto-a",
+    "type": "storage",
+    "site": "a",
+    "label": "STO-A",
+    "sub": "All-flash storage"
+   },
+   {
+    "id": "bak-a",
+    "type": "backup",
+    "site": "a",
+    "label": "BAK-A",
+    "sub": "Backup server"
+   },
+   {
+    "id": "vm-dc01",
+    "type": "vm",
+    "label": "DC-01",
+    "on": "hv-a"
+   },
+   {
+    "id": "vm-file01",
+    "type": "vm",
+    "label": "FILE-01",
+    "on": "hv-a"
+   },
+   {
+    "id": "vm-sql01",
+    "type": "vm",
+    "label": "SQL-01",
+    "on": "hv-a",
+    "accent": true
+   },
+   {
+    "id": "vm-app01",
+    "type": "vm",
+    "label": "APP-01",
+    "on": "hv-a"
+   },
+   {
+    "id": "fw-b",
+    "type": "firewall",
+    "site": "b",
+    "label": "FW-B",
+    "sub": "Perimeter firewall"
+   },
+   {
+    "id": "bak-b",
+    "type": "backup",
+    "site": "b",
+    "label": "BAK-B",
+    "sub": "Off-site target · immutable 30 d"
+   }
+  ],
+  "links": [
+   {
+    "from": "fw-a",
+    "to": "inet",
+    "type": "wan"
+   },
+   {
+    "from": "fw-b",
+    "to": "inet",
+    "type": "wan"
+   },
+   {
+    "from": "fw-a",
+    "to": "fw-b",
+    "type": "vpn",
+    "label": "Site-to-site VPN"
+   },
+   {
+    "from": "sw-a",
+    "to": "fw-a",
+    "type": "lan"
+   },
+   {
+    "from": "sw-a",
+    "to": "hv-a",
+    "type": "lan"
+   },
+   {
+    "from": "hv-a",
+    "to": "sto-a",
+    "type": "san"
+   },
+   {
+    "from": "hv-a",
+    "to": "bak-a",
+    "type": "backup"
+   },
+   {
+    "from": "fw-b",
+    "to": "bak-b",
+    "type": "lan"
+   }
+  ],
+  "relations": [
+   {
+    "from": "bak-a",
+    "to": "bak-b",
+    "type": "copy",
+    "label": "Nightly copy over the VPN"
+   }
+  ],
+  "annotations": {
+   "shared": [
+    {
+     "id": "p-a",
+     "type": "plate",
+     "on": "site:a",
+     "text": "Site A · Primary",
+     "views": {
+      "2d": {
+       "anchor": "corner",
+       "offset": [
+        0,
+        -1.4
+       ]
+      }
+     }
+    },
+    {
+     "id": "p-b",
+     "type": "plate",
+     "on": "site:b",
+     "text": "Site B · Secondary",
+     "views": {
+      "iso": {
+       "offset": [
+        -13,
+        3
+       ]
+      },
+      "2d": {
+       "anchor": "corner",
+       "offset": [
+        0,
+        -1.4
+       ]
+      }
+     }
+    },
+    {
+     "id": "m1",
+     "type": "marker",
+     "n": 1,
+     "on": "link:hv-a>bak-a",
+     "legend": "Backup to disk",
+     "views": {
+      "iso": false
+     }
+    },
+    {
+     "id": "m2",
+     "type": "marker",
+     "n": 2,
+     "on": "rel:bak-a>bak-b",
+     "legend": "Nightly copy over the VPN",
+     "views": {
+      "iso": false
+     }
+    },
+    {
+     "id": "m3",
+     "type": "marker",
+     "n": 3,
+     "on": "bak-b",
+     "legend": "Immutable retention, 30 days"
+    },
+    {
+     "id": "lock",
+     "type": "icon",
+     "icon": "lock",
+     "on": "link:fw-a>fw-b",
+     "legend": "Encrypted, IPsec"
+    },
+    {
+     "id": "act",
+     "type": "tag",
+     "on": "hv-a",
+     "text": "ACTIVE",
+     "views": {
+      "iso": false
+     }
+    }
+   ]
+  },
+  "layout": {
+   "iso": {
+    "hv-a": {
+     "hero": true,
+     "tag": {
+      "status": "active"
+     }
+    },
+    "sw-a": {
+     "size": "slim"
+    },
+    "bak-b": {
+     "near": "fw-b",
+     "side": "front",
+     "gap": 8
+    }
+   },
+   "sites": {
+    "b": {
+     "iso": {
+      "fit": true,
+      "grow": [
+       1,
+       0,
+       0,
+       5
+      ]
+     }
+    }
+   },
+   "isoLinks": {
+    "hv-a>bak-a#backup": {
+     "style": "beam",
+     "step": {
+      "n": 1,
+      "text": "Backup to disk"
+     }
+    },
+    "bak-a>bak-b#copy": {
+     "style": "beam",
+     "step": {
+      "n": 2,
+      "text": "Nightly copy over the VPN"
+     },
+     "via": [
+      [
+       28,
+       23
+      ],
+      [
+       28,
+       2.1
+      ],
+      [
+       47.3,
+       2.1
+      ]
+     ]
+    }
+   },
+   "isoStyle": {
+    "legend": "auto"
+   }
+  },
+  "decorations": {
+   "iso": [
+    {
+     "id": "gap",
+     "type": "airgap",
+     "at": [
+      47.3,
+      6.6
+     ],
+     "dir": "y",
+     "label": false,
+     "legend": "Air gap · opened for the nightly copy only"
+    },
+    {
+     "id": "gap-text",
+     "type": "text",
+     "text": "AIR GAP",
+     "at": [
+      45.5,
+      6.6
+     ],
+     "dir": "y",
+     "size": 0.7,
+     "color": "#F04A4A"
+    }
+   ]
+  }
+ }
+}

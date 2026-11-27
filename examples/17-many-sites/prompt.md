@@ -16,7 +16,7 @@ takes a height at which it crosses as few devices as possible.
 | File | View | Image |
 |---|---|---|
 | `four-sites.model.json` | environment model (source) | – |
-| `iso.json` | iso (four sites, rows of two) | `render-iso.png` |
+| `iso.json` | iso (four sites, rows of two; default pods arrangement, devices at `layout.isoStyle.scale` 0.9) | `render-iso.png` |
 
 Generated with `node scenes/gen/beispiel-model-scenes.mjs` (runs `tools/model.mjs` on the model; only the iso scene
 is kept here). Vendor-neutral, so the internal and external pictures are the same. View: iso

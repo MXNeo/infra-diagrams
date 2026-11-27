@@ -41,6 +41,7 @@
   "relations": [
    { "from": "sto-a", "to": "sto-b", "type": "replication", "both": true, "label": "Replication" }
   ],
+  "layout": { "iso": { "pc-b": { "near": "sw-b", "side": "front", "gap": 3.5 } } },
   "annotations": {
    "shared": [
     { "id": "m1", "type": "marker", "on": "link:fw-a>fw-b", "legend": "Encrypted site-to-site tunnel" },

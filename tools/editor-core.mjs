@@ -4,10 +4,11 @@
 //                                         hidden: .scope = what each view leaves out, .markWarnings)
 //   editorRender(doc, audience, ids)   -> { <view>: { svg, width, height, scene, unit, warnings } | { error } }
 //   editorMeta(doc)                    -> sites, devices (members, template), expanded links / relations with raw index
-//   editorTheme(design?)               -> colour tokens, font and link table of a design (editors draw in its look)
+//   editorTheme(design?, colors?)      -> colour tokens, font and link table of a design with a company palette on top
+//                                         (editors draw in its look)
 // doc: the model file's JSON ({ "model": {...} } or the model itself). ids: true tags drawn nodes (build "ids").
 import { build, theme } from '../engine/scene.mjs';
-import { normalise, to2d, toIso, toSiteRacks, annotate, MODEL_REFS } from './model.mjs';
+import { normalise, to2d, toIso, toSiteRacks, annotate, withLook, MODEL_REFS } from './model.mjs';
 import { applyMarks, renderScope } from './marks.mjs';
 
 const modelOf = doc => doc.model ?? doc;
@@ -40,13 +41,14 @@ export function editorScenes(doc) {
   // anchored annotations (tools/marks.mjs); the render scope and the annotation warnings as hidden properties (the
   // scenes stay the only enumerable keys)
   const marks = applyMarks(out, M, modelOf(doc), MODEL_REFS);
+  withLook(out, M.look);   // the model's design and company colours ("design", "colors") in every scene
   Object.defineProperty(out, 'scope', { value: renderScope(doc, M, marks), enumerable: false });
   Object.defineProperty(out, 'markWarnings', { value: [...new Set(Object.values(marks).flatMap(m => m.warnings))], enumerable: false });
   return out;
 }
 
-export function editorTheme(design) {
-  const th = theme(design ? { design } : {});
+export function editorTheme(design, colors) {
+  const th = theme({ ...(design ? { design } : {}), ...(colors ? { colors } : {}) });
   return { name: th.name, color: th.tokens.color, font: th.tokens.font, links: th.links };
 }
 

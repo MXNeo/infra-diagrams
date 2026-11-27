@@ -29,7 +29,7 @@ generates the scenes of every view from it.
 |---|---|---|
 | `two-site.model.json` | environment model (source) | – |
 | `2d.json` | 2d | `render-2d.png` |
-| `iso.json` | iso (mirrored sites) | `render-iso.png` |
+| `iso.json` | iso (mirrored sites, the default arrangement: labelled pods, straight links) | `render-iso.png` |
 | `racks.json` | rack (one per site) | `render-racks.png` |
 
 Generated with `node tools/model.mjs examples/13-environment-model/two-site.model.json --out examples/13-environment-model`

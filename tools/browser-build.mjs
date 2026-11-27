@@ -4,7 +4,8 @@
 //   node:fs     read-only virtual file system over the data embedded in the page (InfraEngine.load(data))
 //   node:path   POSIX path functions; the project root is "/infra"
 //   node:url    fileURLToPath / pathToFileURL on plain strings
-//   others      stubs that throw when used (child_process, os, crypto, zlib: not reached by the editor)
+//   others      stubs that throw when used (child_process, os, crypto, zlib: not reached by the editor; the Visio export
+//               of the whiteboard, tools/vsdx.mjs vsdxInBrowser, brings its own deflate and rasteriser)
 // The source modules stay as they are, so Node renders exactly as before. Used by tools/edit.mjs --standalone and by
 // tools/build-skill.mjs (stored as editor/runtime.js in the skill data, read by "infra-diagrams.mjs editor").
 import fs from 'node:fs';
@@ -107,7 +108,7 @@ const __stub = name => new Proxy({}, { get: (t, k) => (k === 'default' ? __stub(
 export function browserRuntime() {
   const read = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8').replace(/\r\n/g, '\n');
   const die = m => { throw new Error(`browser-build: ${m}`); };
-  const { mods, order } = collectModules(['tools/editor-core.mjs'], { read, die });
+  const { mods, order } = collectModules(['tools/editor-core.mjs', 'tools/vsdx.mjs'], { read, die });   // vsdx: Export › Visio in the whiteboard page
   const names = new Map();
   for (const r of order) for (const n of mods.get(r).exports) {
     if (names.has(n)) die(`export "${n}" in ${r} and ${names.get(n)}`);
@@ -134,6 +135,6 @@ ${dyn.map(t => `  ${JSON.stringify(t)}: { ${mods.get(t).exports.map(n => `get ${
     const m = mods.get(r), id = `__x_${r.replace(/\W/g, '_')}`;
     out += `\n// ======== ${r} ========\nfunction ${id}(o) { ({ ${m.exports.join(', ')} } = o); }\n{\n${prologue(m)}\n${m.src.trim()}\n${id}({ ${m.exports.join(', ')} });\n}\n`;
   }
-  out += `\nwindow.InfraEngine = { load: __load, editorRender, editorMeta, editorScenes, editorTheme, build, normalise, to2d, MODEL_TYPES, MODEL_TIERS, MODEL_UNITS,\n  MODEL_REFS, withIncluded, fromIsoEntry, NOTE_TYPES, ICONS, ICON_NAMES, MARK_OFFSETS, markAnchor, SHAPES, isoLayoutIssues, MODEL_SITES };\n})();\n`;
+  out += `\nwindow.InfraEngine = { load: __load, editorRender, editorMeta, editorScenes, editorTheme, build, normalise, to2d, MODEL_TYPES, MODEL_TIERS, MODEL_UNITS,\n  MODEL_REFS, withIncluded, fromIsoEntry, NOTE_TYPES, ICONS, ICON_NAMES, MARK_OFFSETS, markAnchor, SHAPES, isoLayoutIssues, MODEL_SITES, vsdxInBrowser, ARRANGEMENT_OFFER, DEFAULT_ARRANGEMENT };\n})();\n`;
   return out;
 }

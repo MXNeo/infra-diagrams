@@ -1,0 +1,451 @@
+{
+ "design": "classic",
+ "colors": {
+  "accent": "#C8102E",
+  "accentStrong": "#8A0B1F",
+  "accentSoft": "#F9E3E6",
+  "textMuted": "#5B6B7F",
+  "edge": "#44546A"
+ },
+ "view": "2d",
+ "unit": 20,
+ "links": {
+  "wan": {
+   "color": "#D9822B",
+   "legend": "WAN / internet"
+  },
+  "vpn": {
+   "color": "#8E24AA",
+   "dash": [
+    7,
+    4
+   ],
+   "legend": "Site-to-site VPN"
+  },
+  "lan": {
+   "color": "$accent",
+   "legend": "LAN"
+  },
+  "san": {
+   "color": "#2E8540",
+   "legend": "SAN / storage"
+  },
+  "backup": {
+   "color": "#6D4C9F",
+   "dash": [
+    9,
+    5
+   ],
+   "legend": "Backup"
+  }
+ },
+ "legend": {
+  "at": [
+   37.4,
+   62
+  ],
+  "title": "LEGEND",
+  "items": [
+   {
+    "swatch": "badge",
+    "n": "1",
+    "colors": [
+     "$accentDeep",
+     "$accentBright"
+    ],
+    "text": "Backup to disk"
+   },
+   {
+    "swatch": "badge",
+    "n": "2",
+    "colors": [
+     "$accentDeep",
+     "$accentBright"
+    ],
+    "text": "Nightly copy over the VPN"
+   },
+   {
+    "swatch": "badge",
+    "n": "3",
+    "colors": [
+     "$accentDeep",
+     "$accentBright"
+    ],
+    "text": "Immutable retention, 30 days"
+   },
+   {
+    "swatch": "icon",
+    "icon": "lock",
+    "color": "$accent",
+    "text": "Encrypted, IPsec"
+   }
+  ]
+ },
+ "nodes": [
+  {
+   "kind": "text",
+   "at": [
+    1,
+    1.2
+   ],
+   "text": "Two data centres · nightly backup over the VPN",
+   "size": 20
+  },
+  {
+   "kind": "zone",
+   "at": [
+    1,
+    16.51
+   ],
+   "size": [
+    37.4,
+    38.49
+   ],
+   "title": "Site A · Primary data centre"
+  },
+  {
+   "kind": "zone",
+   "at": [
+    52.4,
+    16.51
+   ],
+   "size": [
+    37.4,
+    38.49
+   ],
+   "title": "Site B · Secondary data centre",
+   "labelAt": "top-right"
+  },
+  {
+   "kind": "group",
+   "id": "fw-a",
+   "at": [
+    14.2,
+    14.5
+   ],
+   "size": [
+    11
+   ],
+   "title": "Firewall",
+   "sub": "Perimeter firewall",
+   "color": "#F04A4A",
+   "devices": [
+    {
+     "id": "fw-a-front",
+     "look": "firewall-1u",
+     "label": "FW-A"
+    }
+   ]
+  },
+  {
+   "kind": "device",
+   "id": "sw-a",
+   "look": "switch-1u",
+   "label": "SW-A",
+   "sub": "Core switch",
+   "at": [
+    14.2,
+    24.74
+   ],
+   "w": 11
+  },
+  {
+   "kind": "group",
+   "id": "hv-a",
+   "at": [
+    3,
+    31.21
+   ],
+   "size": [
+    33.4
+   ],
+   "title": "Hypervisor cluster",
+   "sub": "3 × Hypervisor host",
+   "color": "#3CC98A",
+   "vms": [
+    {
+     "label": "DC-01"
+    },
+    {
+     "label": "FILE-01"
+    },
+    {
+     "label": "SQL-01",
+     "accent": true
+    },
+    {
+     "label": "APP-01"
+    }
+   ],
+   "vmTitle": "Virtual machines · 4",
+   "layout": "row",
+   "gap": 1,
+   "devices": [
+    {
+     "id": "hv-a1",
+     "look": "server-2u",
+     "label": "HV-A1",
+     "sub": "Hypervisor host"
+    },
+    {
+     "id": "hv-a2",
+     "look": "server-2u",
+     "label": "HV-A2",
+     "sub": "Hypervisor host"
+    },
+    {
+     "id": "hv-a3",
+     "look": "server-2u",
+     "label": "HV-A3",
+     "sub": "Hypervisor host"
+    }
+   ]
+  },
+  {
+   "kind": "group",
+   "id": "bak-a",
+   "at": [
+    8.7,
+    45.46
+   ],
+   "size": [
+    10
+   ],
+   "title": "Backup server",
+   "sub": "Backup server",
+   "color": "#8E6CF0",
+   "devices": [
+    {
+     "id": "bak-a-front",
+     "look": "backup-server",
+     "label": "BAK-A"
+    }
+   ]
+  },
+  {
+   "kind": "group",
+   "id": "sto-a",
+   "at": [
+    20.7,
+    45.46
+   ],
+   "size": [
+    10
+   ],
+   "title": "Storage",
+   "sub": "All-flash storage",
+   "color": "#3CC98A",
+   "devices": [
+    {
+     "id": "sto-a-front",
+     "look": "storage-2u",
+     "label": "STO-A"
+    }
+   ]
+  },
+  {
+   "kind": "group",
+   "id": "fw-b",
+   "at": [
+    65.6,
+    14.5
+   ],
+   "size": [
+    11
+   ],
+   "title": "Firewall",
+   "sub": "Perimeter firewall",
+   "color": "#F04A4A",
+   "devices": [
+    {
+     "id": "fw-b-front",
+     "look": "firewall-1u",
+     "label": "FW-B"
+    }
+   ]
+  },
+  {
+   "kind": "group",
+   "id": "bak-b",
+   "at": [
+    66.1,
+    45.46
+   ],
+   "size": [
+    10
+   ],
+   "title": "Backup server",
+   "sub": "Off-site target · immutable 30 d",
+   "color": "#8E6CF0",
+   "devices": [
+    {
+     "id": "bak-b-front",
+     "look": "backup-server",
+     "label": "BAK-B"
+    }
+   ]
+  },
+  {
+   "kind": "cloud",
+   "id": "inet",
+   "at": [
+    45.4,
+    6
+   ],
+   "size": 8,
+   "title": "INTERNET"
+  },
+  {
+   "type": "wan",
+   "arrow": "none",
+   "from": "fw-a:top",
+   "to": "inet:left",
+   "via": [
+    [
+     19.7,
+     5.4
+    ]
+   ]
+  },
+  {
+   "type": "wan",
+   "arrow": "none",
+   "from": "fw-b:top",
+   "to": "inet:right",
+   "via": [
+    [
+     71.1,
+     5.4
+    ]
+   ]
+  },
+  {
+   "type": "vpn",
+   "arrow": "none",
+   "label": "Site-to-site VPN",
+   "from": "fw-a:right",
+   "to": "fw-b:left"
+  },
+  {
+   "type": "lan",
+   "arrow": "none",
+   "from": "sw-a",
+   "to": "fw-a"
+  },
+  {
+   "type": "lan",
+   "arrow": "none",
+   "from": "sw-a:bottom",
+   "to": "hv-a1:top"
+  },
+  {
+   "type": "lan",
+   "arrow": "none",
+   "from": "sw-a:bottom",
+   "to": "hv-a2:top"
+  },
+  {
+   "type": "lan",
+   "arrow": "none",
+   "from": "sw-a:bottom",
+   "to": "hv-a3:top"
+  },
+  {
+   "type": "san",
+   "arrow": "none",
+   "from": "hv-a",
+   "to": "sto-a"
+  },
+  {
+   "type": "backup",
+   "arrow": "none",
+   "from": "hv-a",
+   "to": "bak-a"
+  },
+  {
+   "type": "lan",
+   "arrow": "none",
+   "from": "fw-b",
+   "to": "bak-b"
+  },
+  {
+   "kind": "arc",
+   "label": "Nightly copy over the VPN",
+   "color": "#6D4C9F",
+   "heads": "end",
+   "from": "bak-a:bottom",
+   "to": "bak-b:bottom",
+   "bend": "down",
+   "height": 4.5
+  },
+  {
+   "kind": "mark",
+   "id": "note:p-a",
+   "style": "plate",
+   "at": [
+    1,
+    16.51
+   ],
+   "where": "around",
+   "text": "Site A · Primary",
+   "anchor": "corner",
+   "offset": [
+    0,
+    -1.4
+   ]
+  },
+  {
+   "kind": "mark",
+   "id": "note:p-b",
+   "style": "plate",
+   "at": [
+    52.4,
+    16.51
+   ],
+   "where": "around",
+   "text": "Site B · Secondary",
+   "anchor": "corner",
+   "offset": [
+    0,
+    -1.4
+   ]
+  },
+  {
+   "kind": "mark",
+   "id": "note:m1",
+   "style": "marker",
+   "link": 19,
+   "n": "1"
+  },
+  {
+   "kind": "mark",
+   "id": "note:m2",
+   "style": "marker",
+   "link": 21,
+   "t": 0.3,
+   "n": "2"
+  },
+  {
+   "kind": "mark",
+   "id": "note:m3",
+   "style": "marker",
+   "for": "bak-b",
+   "n": "3"
+  },
+  {
+   "kind": "mark",
+   "id": "note:lock",
+   "style": "icon",
+   "link": 13,
+   "t": 0.3,
+   "icon": "lock"
+  },
+  {
+   "kind": "mark",
+   "id": "note:act",
+   "style": "chip",
+   "for": "hv-a",
+   "text": "ACTIVE"
+  }
+ ]
+}

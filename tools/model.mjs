@@ -31,14 +31,20 @@
 //   layout.sites[id].iso: [dx, dy] | { move?: [dx, dy], zone?: [[x, y], …], label?: { edge?, at? }, platforms?: [{ id, title?, members, pad? }] }
 //   layout.isoLinks:  { "<from>><to>[#type]": { style?: "line" | "beam" | "hidden", via?: [[x, y], …], step?: n | { n, text }, label?, width?, height? } }
 //   layout.isoStyle:  { scale?, gap?: [x, y], margin?, pad?, legend?: "<corner>" | false }
+//                     + arrangement?, hub?, routing? (arrangement styles and straight routing: tools/iso-arrange.mjs)
+//   design:    "hypermodern" (default) | "classic" (alias "klassisch")   the design of every generated scene (2D, 3D, racks)
+//   colors:    { accent, accentStrong, accentSoft, textMuted, edge, … }   company palette (colour roles, docs/designs.md),
+//              carried into every generated scene as its "colors"; without both keys the scenes are exactly as before
 // Everything not overridden is computed from the device types (TYPES): tier (3-tier rule), look per view, rack units.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { SHAPES, SHAPE_NAMES, GENERIC_COLOR } from '../engine/generic.mjs';
+import { theme } from '../engine/scene.mjs';
 import { iconPath, ICON_NAMES } from '../engine/icons.mjs';
 import { applyMarks, renderScope, scopeLines, withIncluded } from './marks.mjs';
+import { arrangedLayer, arrangementOf, arrangementUsed, arrangeSite, straightRouting, straightRouter } from './iso-arrange.mjs';
 import { isObj, isoLayer, isoLayoutIssues, isoLinkKeys, glowSpec, beamColors, isoBoxSize, sideEdge, outsideOffset, decorationNodes, arcHeight, legendCorners, ISO_SIDES, ISO_SIZES } from './iso-layer.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -134,10 +140,52 @@ export function normalise(input) {
       if (!byId[l.from] || !byId[l.to]) throw new Error(`model: link ${l.from} -> ${l.to}: unknown device`);
       return true;
     }).map(G.relink));
-  const out = { title: m.title, isoMode: m.isoMode ?? 'mirror', sites, devices, byId, links: expand(m.links), relations: expand(m.relations), layout: m.layout ?? {}, linkTypes: { ...LINK_TYPES, ...(m.linkTypes ?? {}) } };
+  const look = modelLook(m);
+  const out = { title: m.title, look, isoMode: m.isoMode ?? 'mirror', sites, devices, byId, links: expand(m.links), relations: expand(m.relations), layout: m.layout ?? {}, linkTypes: { ...lookLinkTypes(look), ...(m.linkTypes ?? {}) } };
   if (m.decorations != null) out.decorations = m.decorations;   // decorations.iso: free 3D nodes of the layout layer (tools/iso-layer.mjs)
   if (G.docks.size) out.docks = G.docks;
   return out;
+}
+
+// design and company colours of the model ("design", "colors"): the keys every generated scene starts with. Hypermodern
+// is the default design and is left out, so a model without them (or with "design": "hypermodern") gives the same scenes.
+export function modelLook(m) {
+  const out = {};
+  if (m.design != null && m.design !== 'hypermodern') {
+    if (typeof m.design !== 'string' || !m.design) throw new Error('model: "design" must be a design name: "hypermodern" or "classic"');
+    out.design = m.design;
+  }
+  if (m.colors != null) {
+    if (!isObj(m.colors)) throw new Error('model: "colors" must be an object of colour roles, e.g. { "accent": "#C8102E", "accentStrong": "#8A0B1F", "accentSoft": "#F9E3E6" }');
+    const bad = Object.entries(m.colors).filter(([, v]) => typeof v !== 'string' || !/^(#[0-9a-f]{3}([0-9a-f]{3})?|\$\w+)$/i.test(v));
+    if (bad.length) throw new Error(`model: "colors": ${bad.map(([k, v]) => `${k}: ${JSON.stringify(v)}`).join(', ')} - a colour is "#rrggbb" or a colour role ("$accent")`);
+    if (Object.keys(m.colors).length) out.colors = { ...m.colors };
+  }
+  return out;
+}
+// the generator's link types in the model's design: colour and dash of the types the design knows (lan, wan, san, vpn,
+// backup, replication) come from its link table, a backup copy takes the design's backup colour; the English legends
+// stay. Without a look the fixed table (the hypermodern colours), so those models are unchanged.
+function lookLinkTypes(look) {
+  if (!Object.keys(look).length) return LINK_TYPES;
+  const L = theme(look).links, out = {};
+  for (const [k, v] of Object.entries(LINK_TYPES)) {
+    const d = L[k] ?? (k === 'copy' ? L.backup : null);
+    out[k] = d ? { ...v, ...(d.color ? { color: d.color } : {}), ...(d.dash ? { dash: d.dash } : {}) } : v;
+  }
+  return out;
+}
+// the scenes (name -> scene) with the model's look in front ({ design?, colors? }); in place, so the scene objects (and
+// the WeakMaps keyed by them and their nodes) stay the same; errors (editor views that failed) are skipped
+export function withLook(scenes, look) {
+  if (!look || !Object.keys(look).length) return scenes;
+  for (const s of Object.values(scenes)) {
+    if (!s || s instanceof Error) continue;
+    const own = { ...s };
+    for (const k of Object.keys(s)) delete s[k];
+    Object.assign(s, look, own);
+  }
+  return scenes;
 }
 
 // ---------- generic components and virtual machines (device types "generic", "vm") ----------
@@ -379,7 +427,7 @@ export const ISO_INFO = new WeakMap();
 const num = v => typeof v === 'number' && Number.isFinite(v);
 const pt2 = v => Array.isArray(v) && v.length >= 2 && num(v[0]) && num(v[1]);
 export function toIso(M) {
-  const L3 = isoLayer(M), { opt, style } = L3, warnings = [], warn = t => { if (!warnings.includes(t)) warnings.push(t); };
+  const L3 = arrangedLayer(isoLayer(M), M), { opt, style } = L3, ARR = arrangementUsed(style), warnings = [], warn = t => { if (!warnings.includes(t)) warnings.push(t); };
   const GAPX = num(style.gap?.[0]) ? style.gap[0] : 3, GAPY = num(style.gap?.[1]) ? style.gap[1] : 6, STACK = 4, GAPSITE = num(style.siteGap) ? style.siteGap : 10, ZM = num(style.margin) ? style.margin : 3;
   // the box of one device (member) in 3D: the component's size, changed by the layer (size, scale, hero, height)
   const sizeOf = d => isoBoxSize(isoSize(d), opt(d.id), style);
@@ -412,9 +460,14 @@ export function toIso(M) {
   const mirror = symmetric;
 
   // ---- local layout per site: blocks and zone ----
+  // an arrangement style (tools/iso-arrange.mjs) places the blocks of a site instead of the tier rows
+  const outIds = new Set(M.links.flatMap(l => (M.byId[l.from].site !== M.byId[l.to].site ? [l.from, l.to] : []))), siteLinks = M.links.map(l => [l.from, l.to]);
   const local = M.sites.map(site => {
     const rect = {}, boxes = [];
-    for (const r of rowsOf(site)) {
+    const arr = ARR && arrangeSite(ARR, { site, devs: M.devices.filter(d => d.site === site.id && d.t.tier !== 'outside' && d.views.includes('iso') && !placed(d) && levelOf[d.id] == null), fp, links: siteLinks, out: outIds, hub: style.hub });
+    const Ws = arr ? arr.W : W;
+    if (arr) { for (const d of M.devices) if (arr.rect[d.id]) { rect[d.id] = arr.rect[d.id]; boxes.push(d); } }
+    else for (const r of rowsOf(site)) {
       const w = rowW(r), { y: ry, depth } = rowY[r[0].t.tier];
       let x = r.length === 1 ? (W - w) / 2 : W - w;
       for (const d of r) {
@@ -430,14 +483,15 @@ export function toIso(M) {
     const rows0 = Object.values(rect), ay0 = rows0.length ? Math.min(...rows0.map(r => r.y)) : 0, ay1 = rows0.length ? Math.max(...rows0.map(r => r.y + r.d)) : 8;
     for (const d of M.devices.filter(x => x.site === site.id && x.views.includes('iso') && placed(x) && levelOf[x.id] == null)) {
       const f = fp(d), rx = Math.max(0, Math.min(1, flipX ? 1 - d.place[0] : d.place[0])), ry = Math.max(0, Math.min(1, d.place[1]));
-      const at = freePlace([rx * Math.max(0, W - f[0]), ay0 + ry * Math.max(0, ay1 - ay0 - f[1])], f[0], f[1], Object.values(rect));
+      const at = freePlace([rx * Math.max(0, Ws - f[0]), ay0 + ry * Math.max(0, ay1 - ay0 - f[1])], f[0], f[1], Object.values(rect));
       rect[d.id] = { x: at[0], y: at[1], w: f[0], d: f[1], h: f[2] };
       boxes.push(d);
     }
-    const rs = Object.values(rect), edge = M.devices.filter(d => d.site === site.id && d.t.tier === 'edge' && rect[d.id]).map(d => rect[d.id]);
-    const zone = { x0: Math.min(0, ...rs.map(r => r.x)) - ZM, x1: Math.max(W, ...rs.map(r => r.x + r.w)) + ZM, y1: Math.max(...rs.map(r => r.y + r.d)) + ZM,
-      y0: edge.length ? Math.min(...edge.map(r => r.y + r.d / 2)) : Math.min(...rs.map(r => r.y)) - ZM };
-    if (!rs.length) Object.assign(zone, { x0: -ZM, x1: W + ZM, y0: -ZM, y1: 8 + ZM });   // a site with nothing on its floor
+    const rs = Object.values(rect), edge = arr && !arr.perimeter ? [] : M.devices.filter(d => d.site === site.id && d.t.tier === 'edge' && rect[d.id]).map(d => rect[d.id]);
+    const zm = ZM + (arr?.pad ?? 0);
+    const zone = { x0: Math.min(0, ...rs.map(r => r.x)) - zm, x1: Math.max(Ws, ...rs.map(r => r.x + r.w)) + zm, y1: Math.max(...rs.map(r => r.y + r.d)) + zm,
+      y0: edge.length ? Math.min(...edge.map(r => r.y + r.d / 2)) : Math.min(...rs.map(r => r.y)) - zm };
+    if (!rs.length) Object.assign(zone, { x0: -ZM, x1: Ws + ZM, y0: -ZM, y1: 8 + ZM });   // a site with nothing on its floor
     return { site, rect, boxes, zone };
   });
   // ---- placement of each site: as it is, mirror image (site 2 of 2) or shifted copy ----
@@ -560,7 +614,7 @@ export function toIso(M) {
           ...(k !== 1 || e != null || num(sl.offset) ? { size, offset: r2(outsideOffset(poly, edge, dist)) } : {}) };
       });
     }
-    const zn = { use: 'zone', poly, fill: null, stroke: '$edge', width: 3, dash: [16, 10], label };
+    const zn = { use: 'zone', poly, fill: '$siteFloor', stroke: '$edge', width: 3, dash: [16, 10], label };
     MODEL_SITES.set(zn, L.site.id);
     nodes.unshift(zn);
     zones[L.site.id] = poly;
@@ -582,6 +636,7 @@ export function toIso(M) {
     }
     // levels of the layer: an upper floor above the back of the site with its devices in a row
     let floorTop = Math.max(0, ...L.boxes.map(d => (rect[d.id].z ?? 0) + rect[d.id].h)) + (Object.values(platH).length ? 0.6 : 0);
+    let stair = Y0;   // generated levels (arrangement "levels") step back one behind the other
     (Array.isArray(so.levels) ? so.levels : []).forEach((lv, li) => {
       if (!isObj(lv)) return;
       const ms = M.devices.filter(d => levelOf[d.id] === li && d.site === L.site.id && d.views.includes('iso'));
@@ -589,7 +644,8 @@ export function toIso(M) {
       const fs = ms.map(fp), tw = fs.reduce((a, f) => a + f[0], 0) + GAPX * Math.max(0, ms.length - 1), dmax = Math.max(4, ...fs.map(f => f[1]));
       const w = Math.max(10, tw + 2 * pad), dd = dmax + 2 * pad + 1;
       // default: above the strip behind the site's back edge, so it covers none of the floor's devices
-      const at = pt2(lv.at) ? lv.at : [r2(X0 + Math.max(0, (X1 - X0 - w) / 2)), r2(Y0 - dd - 1)];
+      const at = pt2(lv.at) ? lv.at : [r2(X0 + Math.max(0, (X1 - X0 - w) / 2)), r2((lv.arranged ? stair : Y0) - dd - 1)];
+      if (lv.arranged) stair = at[1];
       const zl = num(lv.z) ? lv.z : r2(floorTop + 3.5);
       levelNodes.push({ use: 'level', id: lid, at: [r2(at[0]), r2(at[1])], z: zl, size: [r2(pt2(lv.size) ? lv.size[0] : w), r2(pt2(lv.size) ? lv.size[1] : dd)], title: lv.title ?? `LEVEL ${li + 1}` });
       let x = at[0] + ((pt2(lv.size) ? lv.size[0] : w) - tw) / 2;
@@ -691,9 +747,12 @@ export function toIso(M) {
     });
   // a face given by the layer: "front" | "back" | "left" | "right", optionally with a share ("front:0.3")
   const faceOpt = v => { if (typeof v !== 'string') return null; const [f, t] = v.split(':'); return FACES[f] ? { f, t: t == null ? null : Math.max(0, Math.min(1, +t)) } : null; };
+  // straight routing (tools/iso-arrange.mjs): planned for all links at once (ports side by side), classic as fallback
+  const SR = straightRouting(style) ? straightRouter(rect, (p, s) => hits(p, s)) : null;
   const route = (ia, ib, ends = {}) => {
     const A = rect[ia], B = rect[ib];
-    let best;
+    let best = SR && !ends.start && !ends.end ? SR.route(ia, ib) : null;
+    if (best) { for (let i = 0; i < best.length - 1; i++) drawn.push([best[i], best[i + 1]]); return best; }
     if (B.point) {   // outside world: out at the back, then across
       const cxA = A.x + A.w / 2, cyB = B.y + 0.5, cxB = B.x + 0.5;
       best = [[cxA, A.y], [cxA, cyB], [cxB, cyB]].map(q => q.map(r2));
@@ -770,6 +829,10 @@ export function toIso(M) {
   };
   const lines = [], linkPaths = [], linkRep = {};
   const keyOf = l => `${l.from}>${l.to}#${l.type}`;
+  // (relations drawn as a beam or a line are planned with the links, so they get ports of their own and keep off them)
+  const planned = l => { const lo = L3.link(l); return rect[l.from] && rect[l.to] && !lo.via && !lo.start && !lo.end && (rect[l.from].point || rect[l.to].point || (floorOf[l.from] ?? null) === (floorOf[l.to] ?? null)); };
+  if (SR) SR.plan([...M.links.filter(l => L3.link(l).style !== 'hidden'), ...M.relations.filter(r => ['beam', 'line'].includes(L3.link(r).style))].filter(planned)
+    .map(l => (rect[l.from].point ? { a: l.to, b: l.from } : { a: l.from, b: l.to })));
   for (const l of M.links) {
     if (!rect[l.from] || !rect[l.to]) continue;
     const A = M.byId[l.from], B = M.byId[l.to], lo = L3.link(l);
@@ -803,7 +866,8 @@ export function toIso(M) {
         // line on screen across the middle
         const [Lr, Rr] = sa === 0 ? [rect[ia], rect[ib]] : [rect[ib], rect[ia]];
         p = [[r2(Lr.x + Lr.w), r2(Lr.y + Lr.d / 2)], [r2(Rr.x + Rr.w / 2), r2(Rr.y + Rr.d)]];
-      } else if (rect[ia] && rect[ib] && !rect[ib].point && Math.abs((rect[ia].y + rect[ia].d / 2) - (rect[ib].y + rect[ib].d / 2)) < 0.01) {
+      } else if (rect[ia] && rect[ib] && !rect[ib].point && Math.abs((rect[ia].y + rect[ia].d / 2) - (rect[ib].y + rect[ib].d / 2)) < 0.01
+        && !(SR && hits([[Math.min(rect[ia].x, rect[ib].x) + 0.5, rect[ia].y + rect[ia].d / 2], [Math.max(rect[ia].x, rect[ib].x) + 0.5, rect[ia].y + rect[ia].d / 2]], [ia, ib]) >= 100)) {
         // same row (firewalls of neighbouring sites on the back edge): straight between the facing sides
         const [Lr, Rr] = rect[ia].x < rect[ib].x ? [rect[ia], rect[ib]] : [rect[ib], rect[ia]], cy = r2(Lr.y + Lr.d / 2);
         p = [[r2(Lr.x + Lr.w), cy], [r2(Rr.x), cy]];
@@ -823,7 +887,7 @@ export function toIso(M) {
   // relations: relation arcs between the blocks (label at the apex), in the colour of the relation type; an arc that
   // would cross a device on screen gets a height that crosses fewer
   const top = id => { const d = M.byId[id]; return stackedOf(d) ? d.members.at(-1).id : d.members[0].id; };
-  const arcs = [], arcLabels = [];
+  const arcs = [], arcLabels = [], relPaths = [];   // relPaths: relations drawn as beam / line, for decorations (an air gap on the copy)
   for (const rel of M.relations.filter(r => rect[r.from] && rect[r.to])) {
     const lo = L3.link(rel), text = lo.label ?? rel.label ?? rel.type;
     if (lo.style === 'hidden') { linkRep[keyOf(rel)] = { kind: 'relation', style: 'hidden' }; continue; }
@@ -831,6 +895,7 @@ export function toIso(M) {
       const p = Array.isArray(lo.via) && lo.via.length && lo.via.every(pt2) ? viaPath(rel.from, rel.to, lo.via) : route(rel.from, rel.to, lo);
       if (lo.style === 'beam') lines.push(ref(beamOf(rel.type, platEnds(p, rel.from, rel.to, true), lo, text, [rel.from, rel.to]), rel, 'relation'));
       else lines.push(ref({ use: 'line', path: platEnds(p, rel.from, rel.to, false), stroke: M.linkTypes[rel.type]?.color ?? '#3CC98A', width: num(lo.width) ? lo.width : 3, ...(rel.dash ? { dash: rel.dash } : {}), ...onOf(rel.from, rel.to) }, rel, 'relation'));
+      relPaths.push({ from: rel.from, to: rel.to, path: p });
       stepOn(p, lo, text);
       linkRep[keyOf(rel)] = { kind: 'relation', style: lo.style, path: p };
       continue;
@@ -848,7 +913,7 @@ export function toIso(M) {
   // decorations: free nodes of the layer, anchored to the blocks and site zones placed above
   const rects = {};
   for (const [id, r] of Object.entries(rect)) rects[id] = { ...r, ...(rep.devices[id]?.on && !floorOf[id] ? { z: (r.z ?? 0) + (platH[rep.devices[id].on] ?? 0) } : {}) };
-  const deco = decorationNodes(L3.decorations, { rect: rects, zone: zones, memberOf: L3.memberOf, paths: linkPaths, warn });
+  const deco = decorationNodes(L3.decorations, { rect: rects, zone: zones, memberOf: L3.memberOf, paths: [...linkPaths, ...relPaths], warn });
   // a block standing outside its site's zone (an own "zone" that no longer fits, a moved site whose zone stayed)
   const inPoly = (poly, q) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > q[1]) !== (b[1] > q[1]) && q[0] < (b[0] - a[0]) * (q[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
   for (const [id, v] of Object.entries(rep.devices)) if (v.site && zones[v.site] && !v.level && !inPoly(zones[v.site], [(v.box[0] + v.box[2]) / 2, (v.box[1] + v.box[3]) / 2]))
@@ -873,6 +938,8 @@ export function toIso(M) {
   }
   const allBoxes = [...Object.values(rep.devices).map(v => v.box), ...Object.values(rep.sites).map(v => v.box)];
   const report = { unit: 40, axes: 'x: right (to the lower right), y: front (to the lower left), z: up; grid units',
+    // the arrangement style used (automatic: the model names none, so the default) and the link routing
+    arrangement: { style: ARR, automatic: !arrangementOf(style), routing: SR ? 'straight' : 'classic' },
     picture: { box: allBoxes.length ? [Math.min(...allBoxes.map(b => b[0])), Math.min(...allBoxes.map(b => b[1])), Math.max(...allBoxes.map(b => b[2])), Math.max(...allBoxes.map(b => b[3]))].map(r2) : null, legend: legend?.position ?? null, legendCorners: Object.fromEntries(corners.map(c => [c.corner, c.covered])) },
     devices: rep.devices, sites: rep.sites, links: linkRep, overlaps, warnings };
   ISO_INFO.set(scene, { report, warnings });
@@ -983,7 +1050,7 @@ export function annotate(scene, list = [], view = scene.view === '2d' ? '2d' : '
       else if (a.type === 'arrow') nodes.push({ kind: 'link', id: id(a), from: a.from, to: a.to, type: 'annotation', color: c, arrow: 'end' });
       else if (a.type === 'rect') nodes.push({ kind: 'zone', id: id(a), at: a.at, size: a.size, color: c, ...(a.text ? { title: a.text } : {}) });
     } else {
-      if (a.type === 'text') nodes.push({ kind: 'text', id: id(a), at: [a.at[0], a.at[1], 0], dir: [1, -1], mode: 'upright', value: a.text ?? '', size: a.size ?? 0.6, color: a.color ?? '#ffffff', weight: 600 });
+      if (a.type === 'text') nodes.push({ kind: 'text', id: id(a), at: [a.at[0], a.at[1], 0], dir: [1, -1], mode: 'upright', value: a.text ?? '', size: a.size ?? 0.6, color: a.color ?? '$text', weight: 600 });
       else if (a.type === 'arrow') {
         // shaft plus a V-shaped head at "to", one polyline on the floor
         const [x0, y0] = a.from, [x1, y1] = a.to, L = Math.hypot(x1 - x0, y1 - y0) || 1, d = [(x1 - x0) / L, (y1 - y0) / L], n = [-d[1], d[0]], k = Math.min(1.2, L / 3);
@@ -1017,6 +1084,7 @@ export function generate(input) {
   };
   // anchored annotations: nothing is added to a model without "annotations.shared" (or anchored "annotations.iso" entries)
   const marks = applyMarks(scenes, M, m, MODEL_REFS);
+  withLook(scenes, M.look);
   return { M, scenes, marks, scope: renderScope(input, M, marks), layoutIssues: isoLayoutIssues(M), iso: info ?? { report: null, warnings: [] } };
 }
 
@@ -1029,8 +1097,8 @@ export function layerWarnings(g) {
 // the layout report as a file: one line per device, site and link
 export const layoutJSON = r => `{\n${Object.entries(r).map(([k, v]) => (['devices', 'sites', 'links'].includes(k) && Object.keys(v).length
   ? ` "${k}": {\n${Object.entries(v).map(([id, x]) => `  ${JSON.stringify(id)}: ${JSON.stringify(x)}`).join(',\n')}\n }` : ` "${k}": ${JSON.stringify(v)}`)).join(',\n')}\n}\n`;
-// a short line about the layout report: devices, sites, overlapping blocks
-export const layoutSummary = r => `3D layout: ${Object.keys(r.devices).length} devices, ${Object.keys(r.sites).length} sites${r.overlaps.length ? `, overlapping: ${r.overlaps.map(p => p.join(' + ')).join(', ')}` : ', no overlaps'}`;
+// a short line about the layout report: arrangement and routing, devices, sites, overlapping blocks
+export const layoutSummary = r => `3D layout (${r.arrangement ? `${r.arrangement.style}${r.arrangement.automatic ? ', automatic' : ''}, ${r.arrangement.routing} links` : 'flow'}): ${Object.keys(r.devices).length} devices, ${Object.keys(r.sites).length} sites${r.overlaps.length ? `, overlapping: ${r.overlaps.map(p => p.join(' + ')).join(', ')}` : ', no overlaps'}`;
 
 // "library" in a model (a folder relative to the model file, e.g. the <stem>.assets/ that the extract step of a
 // whiteboard page writes for its own images): every scene gets it as its asset library (absolute path)

@@ -39,23 +39,23 @@
    "use": "zone",
    "poly": [
     [
-     -3,
-     2.1
+     -4.5,
+     -4.5
     ],
     [
-     36,
-     2.1
+     37.5,
+     -4.5
     ],
     [
-     36,
-     46.7
+     37.5,
+     32.2
     ],
     [
-     -3,
-     46.7
+     -4.5,
+     32.2
     ]
    ],
-   "fill": null,
+   "fill": "$siteFloor",
    "stroke": "$edge",
    "width": 3,
    "dash": [
@@ -88,15 +88,11 @@
    "type": "wan",
    "path": [
     [
-     16.5,
-     0
+     19,
+     -1
     ],
     [
-     16.5,
-     -10
-    ],
-    [
-     16.5,
+     19,
      -10
     ]
    ],
@@ -107,47 +103,28 @@
    "type": "lan",
    "path": [
     [
-     21,
-     13.7
+     19,
+     7.7
     ],
     [
-     22.2,
-     13.7
-    ],
-    [
-     22.2,
-     2.1
-    ],
-    [
-     19.3,
-     2.1
+     19,
+     4.2
     ]
    ],
-   "width": 3
+   "width": 3,
+   "on": "hq-pod-net"
   },
   {
    "use": "line",
    "type": "lan",
    "path": [
     [
-     16.5,
-     17.2
+     13.5,
+     10.45
     ],
     [
-     16.5,
-     18.4
-    ],
-    [
-     22.2,
-     18.4
-    ],
-    [
-     22.2,
-     26.7
-    ],
-    [
-     21,
-     26.7
+     10,
+     10.45
     ]
    ],
    "width": 3,
@@ -158,24 +135,12 @@
    "type": "san",
    "path": [
     [
-     16.5,
-     30.2
+     4.5,
+     15.7
     ],
     [
-     16.5,
-     31.4
-    ],
-    [
-     34.2,
-     31.4
-    ],
-    [
-     34.2,
-     39.95
-    ],
-    [
-     33,
-     39.95
+     4.5,
+     19.45
     ]
    ],
    "width": 3
@@ -185,20 +150,20 @@
    "type": "backup",
    "path": [
     [
-     21,
-     26.7
+     10,
+     11.95
     ],
     [
-     22.2,
-     26.7
+     10.5,
+     11.95
     ],
     [
-     22.2,
-     39.95
+     10.5,
+     23.95
     ],
     [
-     21,
-     39.95
+     11,
+     23.95
     ]
    ],
    "width": 3
@@ -209,67 +174,118 @@
    "path": [
     [
      16.5,
-     43.45
+     27.45
     ],
     [
      16.5,
-     44.65
+     28.9
     ],
     [
-     4.5,
-     44.65
+     28.5,
+     28.9
     ],
     [
-     4.5,
-     43.7
+     28.5,
+     27.7
     ]
    ],
-   "width": 3
+   "width": 3,
+   "on": "hq-pod-storage"
+  },
+  {
+   "use": "platform",
+   "id": "hq-pod-storage",
+   "at": [
+    -1,
+    19.2,
+    0
+   ],
+   "size": [
+    35,
+    9.5,
+    0.4
+   ],
+   "title": "STORAGE"
+  },
+  {
+   "use": "platform",
+   "id": "hq-pod-compute",
+   "at": [
+    -1,
+    6.7,
+    0
+   ],
+   "size": [
+    11,
+    9,
+    0.4
+   ],
+   "title": "COMPUTE"
+  },
+  {
+   "use": "platform",
+   "id": "hq-pod-net",
+   "at": [
+    13.5,
+    -1,
+    0
+   ],
+   "size": [
+    11,
+    16.7,
+    0.4
+   ],
+   "title": "NETWORK"
   },
   {
    "use": "firewall",
    "id": "fw",
    "at": [
-    13.7,
+    16.2,
     0,
     0
-   ]
+   ],
+   "on": "hq-pod-net"
   },
   {
    "use": "switch-1u",
    "id": "sw",
    "at": [
-    12,
-    10.2,
+    14.5,
+    7.7,
     0
-   ]
+   ],
+   "on": "hq-pod-net"
   },
   {
    "use": "server-2u",
    "id": "hv1",
    "at": [
-    12,
-    23.2,
+    0,
+    7.7,
     0
-   ]
+   ],
+   "on": "hq-pod-compute"
   },
   {
    "use": "server-2u",
    "id": "hv2",
    "at": [
-    12,
-    23.2,
+    0,
+    7.7,
     1.6
-   ]
+   ],
+   "on": "hq-pod-compute"
   },
   {
    "use": "server-2u",
    "id": "hv3",
    "at": [
-    12,
-    23.2,
+    0,
+    7.7,
     3.2
-   ]
+   ],
+   "on": "hq-pod-compute"
   },
   {
    "use": "vm-layer",
@@ -295,37 +311,40 @@
    "title": "VMs · 4"
   },
   {
-   "use": "tape-library",
-   "id": "tape",
+   "use": "storage-2u",
+   "id": "sto",
    "at": [
     0,
-    36.2,
+    20.45,
     0
-   ]
+   ],
+   "on": "hq-pod-storage"
   },
   {
    "use": "backup-server",
    "id": "bak",
    "at": [
     12,
-    36.45,
+    20.45,
     0
-   ]
+   ],
+   "on": "hq-pod-storage"
   },
   {
-   "use": "storage-2u",
-   "id": "sto",
+   "use": "tape-library",
+   "id": "tape",
    "at": [
     24,
-    36.45,
+    20.2,
     0
-   ]
+   ],
+   "on": "hq-pod-storage"
   },
   {
    "use": "cloud",
    "id": "inet",
    "at": [
-    16.5,
+    19,
     -10
    ],
    "title": "INTERNET",
@@ -355,9 +374,9 @@
   },
   {
    "use": "tag",
-   "for": "tape",
-   "title": "tape-01",
-   "sub": "LTO library",
+   "for": "sto",
+   "title": "san-01",
+   "sub": "All-flash array",
    "size": 0.58
   },
   {
@@ -369,9 +388,9 @@
   },
   {
    "use": "tag",
-   "for": "sto",
-   "title": "san-01",
-   "sub": "All-flash array",
+   "for": "tape",
+   "title": "tape-01",
+   "sub": "LTO library",
    "size": 0.58
   }
  ]

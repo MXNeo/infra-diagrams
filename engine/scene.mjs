@@ -571,6 +571,7 @@ export function build(scene0, { candidate, audience, ids, geometry } = {}) {
     if (kind === 'shape') params.size = shapeSize(params);   // the real footprint (turned by "facing"), for tags, VM layers, marks
     return { id, kind, params: brandify(params, ctx) };
   }
+  const built = nodes.slice();   // the nodes in scene order (levels() splices risers in), for the scene node index of marks
   anchors(nodes);       // path points like "srv:front:0.3" (a point on a box's footprint edge)
   levels(nodes, iso);   // stacked levels (opt-in): slabs, risers, per-level draw order
   const crossing = styleParams('crossing', th, candidate);
@@ -604,7 +605,7 @@ export function build(scene0, { candidate, audience, ids, geometry } = {}) {
       params.box = { at: t.params.at ?? [0, 0, 0], size: t.params.size ?? [1, 1, 1] };
     }
     // marks (engine/marks.mjs): "link" (a scene node index) and "around" (ids of boxes, a site) become "at"
-    if (kind === 'mark') isoMarkAnchor(params, { nodes, k0: req.glows.length, byId, footprint, similar });
+    if (kind === 'mark') isoMarkAnchor(params, { nodes: built, k0: req.glows.length, byId, footprint, similar });
     iso[kind](params);
     if (ids) tagSince(iso, k0, { n: node.n, id: node.id });
   }

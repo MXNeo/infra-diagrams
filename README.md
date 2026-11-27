@@ -19,8 +19,9 @@ a browser editor.
    an environment model or a scene and renders 2D, 3D and rack pictures in the design you ask for.
 3. **Fine-tune in the editor:** one offline HTML page (no server, no install): move devices and sites, edit labels,
    connect, add VMs, markers and notes; 3D and racks follow the drawing live.
-4. **Export or hand it back:** SVG/PNG straight from the page, or give the saved page back to the assistant, which
-   renders the final pictures, a Visio file or an interactive documentation page from it.
+4. **Export or hand it back:** SVG, PNG or a Visio file straight from the page (Modern or Classic, in your company
+   colours), or give the saved page back to the assistant, which renders the final pictures, a Visio file or an
+   interactive documentation page from it.
 
 <table>
 <tr>
@@ -32,9 +33,9 @@ a browser editor.
 ## Choose your design
 
 Two designs, one switch: the default **hypermodern** design (dark background, gradients, glows only where you ask)
-and the **classic** design (white background, flat surfaces, thin outlines, the way you know it from Visio). Say
-"use the classic style" or put `"design": "klassisch"` in a scene; nodes and coordinates stay the same. Your company
-colours go on top of either ([docs/designs.md](docs/designs.md)).
+and the **classic** design (a light page, cards with thin outlines, shaded grey device bodies in 3D, the way you know
+it from Visio). Say "use the classic style" or put `"design": "classic"` in a scene or in the environment model;
+nodes and coordinates stay the same. Your company colours go on top of either ([docs/designs.md](docs/designs.md)).
 
 <table>
 <tr>
@@ -69,7 +70,10 @@ The same head office from one environment model as a 2D block diagram, in 3D and
 
 ## 3D: composed on the model, or on its own
 
-The generated 3D picture is a safe, regular layout. A **3D layout layer** on the model makes it a composed picture
+The generated 3D picture is a regular layout: by default each site's devices stand in labelled pods (network,
+compute, storage) with linked devices in line and straight links; other arrangements (`flow`, the tier rows of earlier
+versions, `hub`, `pipeline`, `compact`) are one key away (`layout.isoStyle.arrangement`), and the editors switch them
+from a dropdown. A **3D layout layer** on the model makes it a composed picture
 without describing anything twice: sizes, emphasis, platforms, numbered data flows, captions, all keyed by the model's
 ids, so 2D and racks stay in step. The assistant writes the layer in two passes from a layout report; you can refine
 it in the editor's 3D view. When you only want one presentation picture, ask for "3D only": the assistant then writes
@@ -408,7 +412,8 @@ cluster, further sites are laid out mirrored in rows of two ([example 17](exampl
 An optional **3D layout layer** in the model changes only the 3D picture, keyed by model ids: places (`move`, `near`,
 `row`), sizes (`small`, `slim`, `large`), `hero` and `glow`, site zones, labels, platforms and levels, links as beams
 with numbered steps and own routes, and free 3D decorations (captions, dimension arrows, air gaps, extra zones, legend
-rows). `--layout` returns a layout report (every device's place and box, every zone and link path, overlaps) for a
+rows), and the arrangement of the 3D picture (`pods` by default; `flow`, `hub`, `pipeline`, `compact`).
+`--layout` returns a layout report (the arrangement used, every device's place and box, every zone and link path, overlaps) for a
 precise second pass. For a one-off picture, `model detach` turns the 3D scene into a free scene that `model diff` /
 `model apply` keep in step with later model changes ([docs/iso-layer.md](docs/iso-layer.md),
 [example 19](examples/19-3d-layer/)).
@@ -417,7 +422,7 @@ The **whiteboard** is the editor for it (screenshots under [How it works](#how-i
 file, no server and no network, so it also works from a synced SharePoint/OneDrive folder. Draw or move sites,
 devices and links like on a whiteboard; 3D and Racks are generated live from the drawing; Inspect, Add and Issues
 panels; generic components and VMs (drag a VM onto a host to dock it); numbered markers, tags, name plates, icons and
-callouts; in 3D, drag devices, shape site zones and link routes, set sizes, hero and platforms, add 3D texts,
+callouts; in 3D, pick the arrangement, drag devices, shape site zones and link routes, set sizes, hero and platforms, add 3D texts,
 dimension arrows and air gaps (the model's 3D layout layer). **Save** (Ctrl+S) writes the page again with the edited model inside; **Export** writes SVG or PNG of the
 view shown.
 
@@ -460,14 +465,15 @@ virtual layer (virtual switches, port groups, uplinks, VMs) traces and checks th
 gateway ([docs/details.md](docs/details.md#virtual-layer)).
 
 ```
-node tools/interactive.mjs two-site.model.json [--audience intern|extern] [--details on|off|masked] [--appendix csv|md]
+node tools/interactive.mjs two-site.model.json [--audience intern|extern] [--details on|off|masked] [--appendix csv|md] [--arrangements all]
 node infra-diagrams.mjs interactive …                         (skill bundle)
 ```
 
 `intern` pages show all details, `extern` pages none (forced), `masked` only role, OS family, interface names,
 networks and VLANs on explicit request. Every build checks the details (unknown ids, addresses outside their
 network, duplicates) and runs a leak check that fails the build if a value the level must not show ends up in the
-page or the CSV / Markdown appendix.
+page or the CSV / Markdown appendix. `--arrangements all` adds a dropdown to the iso view that switches the 3D
+arrangement in place (each style rendered into the page).
 
 ## Project structure
 

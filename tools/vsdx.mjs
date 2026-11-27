@@ -28,11 +28,13 @@
 // depends on the local browser's rasteriser.
 //
 // Editor: tools/edit.mjs exportAll() writes one document with a page per view (diagram-<audience>.vsdx).
+// Browser (whiteboard page, Export › Visio): the same module in the page's engine bundle (tools/browser-build.mjs);
+// vsdxInBrowser() rasterises the fronts with a canvas and deflates with CompressionStream, everything else is this
+// code, so the pages are the CLI's pages (only the PNG bytes of the fronts come from another rasteriser).
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { build, readJSON, theme, styleParams } from '../engine/scene.mjs';
 
@@ -64,27 +66,35 @@ const FIXED_TIME = '2000-01-01T00:00:00Z';
 // ---------- ZIP writer (deflate, UTF-8 names, DOS date 1980-01-01, entries in the given order) ----------
 const CRC = new Uint32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
 const crc32 = buf => { let c = 0xffffffff; for (const b of buf) c = CRC[(c ^ b) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
-export function writeZip(entries) {   // [{ name, data }]
+// bytes of a string (UTF-8) or of a Buffer / Uint8Array; a Buffer in Node, a Uint8Array in the browser
+export const utf8 = s => new TextEncoder().encode(s);
+const bytesOf = d => (d instanceof Uint8Array ? d : utf8(String(d)));
+const asBuffer = u8 => (typeof Buffer !== 'undefined' ? Buffer.from(u8.buffer, u8.byteOffset, u8.length) : u8);
+const concat = parts => { const out = new Uint8Array(parts.reduce((a, p) => a + p.length, 0)); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out; };
+const zlibDeflate = data => zlib.deflateRawSync(data, { level: 9 });
+// entries [{ name, data }]; deflate(data, name) -> raw deflate bytes (default node:zlib level 9; the browser passes
+// bytes it compressed before with CompressionStream)
+export function writeZip(entries, { deflate = zlibDeflate } = {}) {
   const local = [], central = [];
   let off = 0;
   for (const { name, data: d0 } of entries) {
-    const data = Buffer.isBuffer(d0) ? d0 : Buffer.from(d0, 'utf8'), n = Buffer.from(name, 'utf8'), crc = crc32(data);
-    const def = zlib.deflateRawSync(data, { level: 9 }), stored = def.length >= data.length, body = stored ? data : def, method = stored ? 0 : 8;
-    const h = Buffer.alloc(30);
-    h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(20, 4); h.writeUInt16LE(0x800, 6); h.writeUInt16LE(method, 8);
-    h.writeUInt16LE(0, 10); h.writeUInt16LE(0x21, 12);
-    h.writeUInt32LE(crc, 14); h.writeUInt32LE(body.length, 18); h.writeUInt32LE(data.length, 22); h.writeUInt16LE(n.length, 26);
+    const data = bytesOf(d0), n = utf8(name), crc = crc32(data);
+    const def = deflate(data, name), stored = def.length >= data.length, body = stored ? data : def, method = stored ? 0 : 8;
+    const h = new Uint8Array(30), hv = new DataView(h.buffer);
+    hv.setUint32(0, 0x04034b50, true); hv.setUint16(4, 20, true); hv.setUint16(6, 0x800, true); hv.setUint16(8, method, true);
+    hv.setUint16(10, 0, true); hv.setUint16(12, 0x21, true);
+    hv.setUint32(14, crc, true); hv.setUint32(18, body.length, true); hv.setUint32(22, data.length, true); hv.setUint16(26, n.length, true);
     local.push(h, n, body);
-    const c = Buffer.alloc(46);
-    c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(20, 4); c.writeUInt16LE(20, 6); c.writeUInt16LE(0x800, 8);
-    c.writeUInt16LE(method, 10); c.writeUInt16LE(0, 12); c.writeUInt16LE(0x21, 14);
-    c.writeUInt32LE(crc, 16); c.writeUInt32LE(body.length, 20); c.writeUInt32LE(data.length, 24); c.writeUInt16LE(n.length, 28); c.writeUInt32LE(off, 42);
+    const c = new Uint8Array(46), cv = new DataView(c.buffer);
+    cv.setUint32(0, 0x02014b50, true); cv.setUint16(4, 20, true); cv.setUint16(6, 20, true); cv.setUint16(8, 0x800, true);
+    cv.setUint16(10, method, true); cv.setUint16(12, 0, true); cv.setUint16(14, 0x21, true);
+    cv.setUint32(16, crc, true); cv.setUint32(20, body.length, true); cv.setUint32(24, data.length, true); cv.setUint16(28, n.length, true); cv.setUint32(42, off, true);
     central.push(c, n);
     off += 30 + n.length + body.length;
   }
-  const cd = Buffer.concat(central), e = Buffer.alloc(22);
-  e.writeUInt32LE(0x06054b50, 0); e.writeUInt16LE(entries.length, 8); e.writeUInt16LE(entries.length, 10); e.writeUInt32LE(cd.length, 12); e.writeUInt32LE(off, 16);
-  return Buffer.concat([...local, cd, e]);
+  const cd = concat(central), e = new Uint8Array(22), ev = new DataView(e.buffer);
+  ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, entries.length, true); ev.setUint16(10, entries.length, true); ev.setUint32(12, cd.length, true); ev.setUint32(16, off, true);
+  return asBuffer(concat([...local, cd, e]));
 }
 
 // ---------- XML and value helpers ----------
@@ -169,7 +179,8 @@ class Page {
   iy(y) { return (this.Y0 + this.H - y) / PX; }
   add(sh, parent) { (parent ? parent.children : this.shapes).push(sh); return sh; }
   image(png) {
-    const key = crypto.createHash('sha1').update(png).digest('hex');
+    let key = '';   // the bytes as a string: equal images share one part (no node:crypto, so it also runs in the browser)
+    for (let i = 0; i < png.length; i += 0x8000) key += String.fromCharCode.apply(null, png.subarray(i, i + 0x8000));
     if (!this.imageIds.has(key)) { this.images.push(png); this.imageIds.set(key, `rId${this.images.length}`); }
     return this.imageIds.get(key);
   }
@@ -836,7 +847,7 @@ export function svgPrims(svg, { minSize = 1.2, warn = () => {} } = {}) {
       const mm = href.match(/^data:image\/png;base64,(.*)$/);
       if (!mm || Math.abs(m[1]) > 1e-9 || Math.abs(m[2]) > 1e-9) { skipped.image = (skipped.image ?? 0) + 1; return; }
       const p0 = app(m, [n(a.x), n(a.y)]), p1 = app(m, [n(a.x) + n(a.width), n(a.y) + n(a.height)]);
-      emit(s.inNode, { image: Buffer.from(mm[1], 'base64'), x: Math.min(p0[0], p1[0]), y: Math.min(p0[1], p1[1]), w: Math.abs(p1[0] - p0[0]), h: Math.abs(p1[1] - p0[1]) });
+      emit(s.inNode, { image: typeof Buffer !== 'undefined' ? Buffer.from(mm[1], 'base64') : Uint8Array.from(atob(mm[1]), ch => ch.charCodeAt(0)), x: Math.min(p0[0], p1[0]), y: Math.min(p0[1], p1[1]), w: Math.abs(p1[0] - p0[0]), h: Math.abs(p1[1] - p0[1]) });
       return;
     } else { skipped[k.tag] = (skipped[k.tag] ?? 0) + 1; return; }
     if (ell) { if (2 * Math.max(ell.rx, ell.ry) >= minSize && (st.fill || st.line)) emit(s.inNode, { ell, st }); return; }
@@ -936,17 +947,21 @@ function pngCrop(img, x0, y0, w, h) {
   return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), pngChunk('IHDR', ihdr), pngChunk('IDAT', zlib.deflateSync(raw, { level: 9 })), pngChunk('IEND', Buffer.alloc(0))]);
 }
 // fronts: [{ item, svg, x, y, w, h }] in px of the diagram; one sheet with all fronts at their places, rendered once
-export function renderFronts(svgFull, fronts, { scale = 2 } = {}) {
+export function frontSheet(svgFull, fronts) {
   const vb = svgFull.match(/viewBox="([^"]+)"/)[1].split(/[\s,]+/).map(Number), defs = svgFull.match(/<defs>([\s\S]*?)<\/defs>/)?.[1] ?? '';
-  const sheet = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb.join(' ')}" width="${vb[2]}" height="${vb[3]}"><defs>${defs}</defs>${fronts.map(f => f.svg).join('')}</svg>`;
+  return { vb, sheet: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb.join(' ')}" width="${vb[2]}" height="${vb[3]}"><defs>${defs}</defs>${fronts.map(f => f.svg).join('')}</svg>` };
+}
+// the crop box of each front on the sheet in px of the PNG (x0, y0, w, h)
+export const frontBox = (vb, f, scale) => [Math.round((f.x - vb[0]) * scale), Math.round((f.y - vb[1]) * scale), Math.max(1, Math.round(f.w * scale)), Math.max(1, Math.round(f.h * scale))];
+export function renderFronts(svgFull, fronts, { scale = 2 } = {}) {
+  const { vb, sheet } = frontSheet(svgFull, fronts);
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'infra-diagrams-vsdx-'));
   try {
     const file = path.join(tmp, 'fronts.png');
     svgToPng(sheet, file, vb[2], vb[3], { scale, transparent: true });
     const img = pngDecode(fs.readFileSync(file)), out = new Map();
     for (const f of fronts) {
-      const x0 = Math.round((f.x - vb[0]) * scale), y0 = Math.round((f.y - vb[1]) * scale);
-      const png = pngCrop(img, x0, y0, Math.max(1, Math.round(f.w * scale)), Math.max(1, Math.round(f.h * scale)));
+      const png = pngCrop(img, ...frontBox(vb, f, scale));
       if (png) out.set(f.item, png);
     }
     return out;
@@ -988,7 +1003,7 @@ function documentXml(fonts) {
     '</VisioDocument>';
 }
 
-function packagePages(pages, { title = 'infra-diagrams export' } = {}) {
+export function packageEntries(pages, { title = 'infra-diagrams export' } = {}) {
   const files = [], over = [['/visio/document.xml', CT.main], ['/visio/pages/pages.xml', CT.pages], ['/docProps/core.xml', CT.core], ['/docProps/app.xml', CT.app]];
   const pageEntries = [], pageRels = [];
   let n = 0, img = 0, pid = 0;
@@ -1034,8 +1049,9 @@ function packagePages(pages, { title = 'infra-diagrams export' } = {}) {
     ['visio/pages/pages.xml', pagesXml], ['visio/pages/_rels/pages.xml.rels', relsXml(pageRels)],
     ...files.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)),
   ];
-  return writeZip(entries.map(([name, data]) => ({ name, data })));
+  return entries.map(([name, data]) => ({ name, data }));
 }
+const packagePages = (pages, meta, zip) => writeZip(packageEntries(pages, meta), zip);
 
 // ---------- API ----------
 const fontOf = (tokens, override) => {
@@ -1057,11 +1073,19 @@ export function rackLegend(scene, geo) {
 }
 
 // one page of a scene: { page, stats }
-export function scenePage(name, scene, { audience = 'extern', images = 'auto', background = true, font, warn = () => {} } = {}) {
+// the drawing of a scene as a page uses it: 2D and flat racks with geometry (native shapes), iso and iso racks drawn
+export function pageBuild(scene, audience) {
   const view = scene.view === '2d' ? '2d' : scene.view === 'rack' ? 'rack' : 'iso';
   let out = build(scene, view === 'iso' ? { audience, ids: true } : { audience, geometry: true });
   // racks in the iso style: no native geometry, converted from the drawing like the iso view
   if (view === 'rack' && out.geometry?.style === 'iso') out = build(scene, { audience, ids: true });
+  return { view, out };
+}
+// the device fronts of a native page that become pictures: [{ item, svg, x, y, w, h }] in px of the drawing
+export const pageFronts = geo => geo.items.filter(i => (i.kind === 'device' || (i.kind === 'item' && !i.blank)) && i.front).map(i => ({ item: i, svg: i.front, x: i.x, y: i.y, w: i.w, h: i.hpx ?? i.h }));
+// frontImages (the browser): (page name, fronts) -> Map(item -> PNG bytes), instead of the local PNG renderer
+export function scenePage(name, scene, { audience = 'extern', images = 'auto', background = true, font, warn = () => {}, frontImages } = {}) {
+  const { view, out } = pageBuild(scene, audience);
   const vb = out.svg.match(/viewBox="([^"]+)"/)[1].split(/[\s,]+/).map(Number);
   const geo = out.geometry, native2 = !!geo;
   const bgCol = out.svg.match(/^<svg[^>]*><rect x="[^"]*" y="[^"]*" width="[^"]*" height="[^"]*" fill="([^"]+)"/)?.[1];
@@ -1070,8 +1094,9 @@ export function scenePage(name, scene, { audience = 'extern', images = 'auto', b
   const stats = { view, mode: native2 ? 'native' : 'svg', images: 0 };
   let imgs = null;
   if (native2 && images !== 'off') {
-    const fronts = geo.items.filter(i => (i.kind === 'device' || (i.kind === 'item' && !i.blank)) && i.front).map(i => ({ item: i, svg: i.front, x: i.x, y: i.y, w: i.w, h: i.hpx ?? i.h }));
-    if (fronts.length) {
+    const fronts = pageFronts(geo);
+    if (fronts.length && frontImages) { imgs = frontImages(name, fronts); stats.images = imgs.size; }
+    else if (fronts.length) {
       const b = pngBackend();
       if (b.name) {
         try { imgs = renderFronts(out.svg, fronts); stats.images = imgs.size; }
@@ -1089,7 +1114,8 @@ export function scenePage(name, scene, { audience = 'extern', images = 'auto', b
   return { page, stats };
 }
 
-// scenes: [{ name, scene }] -> { buffer, pages: [stats], warnings }
+// scenes: [{ name, scene }] -> { buffer, pages: [stats], warnings }; opts: audience, images, background, font,
+// frontImages (see scenePage), deflate (see writeZip), title
 export function toVsdx(scenes, opts = {}) {
   const warnings = [], pages = [];
   const list = scenes.map(({ name, scene }, i) => {
@@ -1098,7 +1124,49 @@ export function toVsdx(scenes, opts = {}) {
     pages.push({ name, ...r.stats });
     return r.page;
   });
-  return { buffer: packagePages(list, { title: opts.title ?? scenes.map(s => s.name).join(', ') }), pages, warnings };
+  return { buffer: packagePages(list, { title: opts.title ?? scenes.map(s => s.name).join(', ') }, opts.deflate ? { deflate: opts.deflate } : {}), pages, warnings };
+}
+
+// ---------- browser ----------
+// the whole document built in the page (whiteboard Export › Visio): fronts rasterised by the browser (one canvas per
+// page, cropped like renderFronts), parts deflated with CompressionStream('deflate-raw'). Async; returns the bytes.
+//   scenes: [{ name, scene }], opts: { audience, images: 'auto' | 'off', title }
+export async function vsdxInBrowser(scenes, opts = {}) {
+  const scale = 2, pre = new Map(), warnings = [];
+  if (opts.images !== 'off') for (const { name, scene } of scenes) {
+    const { out } = pageBuild(scene, opts.audience ?? 'extern'), geo = out.geometry;
+    if (!geo) continue;
+    const fronts = pageFronts(geo);
+    if (!fronts.length) continue;
+    try {
+      const { vb, sheet } = frontSheet(out.svg, fronts), url = URL.createObjectURL(new Blob([sheet], { type: 'image/svg+xml' }));
+      const img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('the fronts could not be drawn')); im.src = url; });
+      const W = Math.round(vb[2] * scale), H = Math.round(vb[3] * scale), cv = document.createElement('canvas');
+      cv.width = W; cv.height = H; cv.getContext('2d').drawImage(img, 0, 0, W, H); URL.revokeObjectURL(url);
+      const list = [];
+      for (const f of fronts) {
+        let [x0, y0, w, h] = frontBox(vb, f, scale);
+        x0 = Math.max(0, x0); y0 = Math.max(0, y0); w = Math.min(w, W - x0); h = Math.min(h, H - y0);
+        if (w <= 0 || h <= 0) { list.push(null); continue; }
+        const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(cv, x0, y0, w, h, 0, 0, w, h);
+        const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+        list.push(blob ? new Uint8Array(await blob.arrayBuffer()) : null);
+      }
+      pre.set(name, list);
+    } catch (e) { warnings.push(`${name}: images left out: ${e.message}`); }
+  }
+  const frontImages = (name, fronts) => new Map(fronts.map((f, i) => [f.item, (pre.get(name) ?? [])[i]]).filter(([, p]) => p));
+  const pages = [], list = scenes.map(({ name, scene }, i) => {
+    const r = scenePage(name ?? `Page-${i + 1}`, scene, { audience: opts.audience ?? 'extern', images: opts.images ?? 'auto', frontImages, warn: m => warnings.push(`${name}: ${m}`) });
+    pages.push({ name, ...r.stats });
+    return r.page;
+  });
+  const entries = packageEntries(list, { title: opts.title ?? scenes.map(s => s.name).join(', ') }), packed = new Map();
+  for (const e of entries) {
+    const data = bytesOf(e.data), cs = new Blob([data]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+    packed.set(e.name, new Uint8Array(await new Response(cs).arrayBuffer()));
+  }
+  return { buffer: writeZip(entries, { deflate: (d, name) => packed.get(name) }), pages, warnings };
 }
 
 // ---------- CLI ----------
@@ -1152,4 +1220,4 @@ export async function vsdxCli(args) {
 // compared with ROOT, not the module URL, so the module also goes into the skill bundle (tools/bundler.mjs), where
 // this never runs
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-if (process.argv?.[1] && path.resolve(process.argv[1]).toLowerCase() === path.join(ROOT, 'tools', 'vsdx.mjs').toLowerCase()) process.exitCode = await vsdxCli(process.argv.slice(2));
+if (process.argv?.[1] && path.resolve(process.argv[1]).toLowerCase() === path.join(ROOT, 'tools', 'vsdx.mjs').toLowerCase()) vsdxCli(process.argv.slice(2)).then(code => { process.exitCode = code; });   // no top-level await: the module also runs in the browser bundle

@@ -12,7 +12,9 @@ layer in two passes from the layout report (`model … --views iso --layout`), w
   `"size": "slim"` on both switches, `"size": "small"` on the tape library;
 - `layout.sites.a.iso.platforms`: backup server and tape library on a `BACKUP` platform;
 - `layout.isoLinks`: the backup chain as beams with step markers 1–3 (backup to disk, tape-out, and the nightly
-  copy relation drawn as a beam);
+  copy relation drawn as a beam); the backup beam enters the backup server from its visible right side
+  (`"end": "right"`), since in the default pods arrangement the backup server stands right in front of the cluster
+  and a line into its back face would vanish behind it;
 - `decorations.iso`: a caption inside site B.
 
 | File | View | Image |
