@@ -12,6 +12,7 @@
   --mono: ui-monospace, "Cascadia Mono", Consolas, monospace; --sans: system-ui, "Segoe UI", Roboto, sans-serif;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }   /* the hidden attribute wins over display rules (.ptabs, selects) */
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 14px/1.45 var(--sans); }
 body { display: flex; flex-direction: column; overflow: hidden; }
 button, input, select { font: inherit; color: inherit; }

@@ -97,6 +97,8 @@ also a list of ids), `for` (tag on a device), `depth` (force the drawing order).
 `"glow": true` (default tone) or `"glow": { "tone": "gold", "opacity": 0.8, "spread": 1.6 }`. This gives the same
 glow as a separate node `{ "use": "glow", "under": "<id>", ... }`, in all three views (iso: devices, platforms,
 levels, zones, clouds; 2D: groups, devices, nodes, clouds, zones; rack: per rack and per entry).
+In 3D a glow under elements that stand on a platform (`"on"`) lies on the platform's top, in every design (under the
+plate only a rim would show past its edge); on the ground it lies under everything (light designs: on the floor layer).
 Numbers for `glow` (cloud, tunnel, bundle, span, tag, riser) are instead the strength of the element's own glowing rim.
 
 ## Rack devices (`"view": "rack"`)

@@ -217,7 +217,8 @@ Useful switches:
   down (classic sets this, plus its own glow tones for a light page in `"tokens": { "glow": … }`, deeper and more
   saturated: a light tone at low strength washes out on a light page): `strength` multiplies their opacity (1 = hypermodern; 2D and rack glows too),
   `scale` their size, `layer: "floor"` draws 3D glows on the surface their element stands on, above filled site floors
-  and platforms (a light design fills its floors, a glow under them would not show), `tone` is the tone of a plain
+  and platforms (a light design fills its floors, a glow under them would not show; in every design a glow whose
+  elements stand on a platform lies on its top), `tone` is the tone of a plain
   request (`true`, hero), `blend` (0..1) the width of the change in a two-colour glow (`"colors": ["green", "cyan"]`).
   A scene's own `"components": { "glow": { "strength": 0.65 } }` overrides the design's strength for that picture; in
   an environment model that is `layout.isoStyle.glow.strength` (0..1.5, the whiteboard's Glow strength slider). One

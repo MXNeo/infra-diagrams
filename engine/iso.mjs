@@ -38,6 +38,33 @@ export const color = {
   shade(a, f) {
     return f < 0 ? color.mix(a, '#000000', -f) : color.mix(a, '#ffffff', f);
   },
+  // hex <-> OKLCH ([L, C, h in degrees]); sRGB with the standard transfer curve
+  oklch(h) {
+    const [r, g, b] = color.parse(h).map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    const L = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+    return [L, Math.hypot(A, B), (Math.atan2(B, A) * 180 / Math.PI + 360) % 360];
+  },
+  // OKLCH -> linear sRGB (may lie outside 0..1)
+  oklchLinear([L, C, H]) {
+    const A = C * Math.cos(H * Math.PI / 180), B = C * Math.sin(H * Math.PI / 180);
+    const l = (L + 0.3963377774 * A + 0.2158037573 * B) ** 3, m = (L - 0.1055613458 * A - 0.0638541728 * B) ** 3, s = (L - 0.0894841775 * A - 1.291485548 * B) ** 3;
+    return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s];
+  },
+  // OKLCH -> hex; outside sRGB the chroma is lowered until it fits (hue and lightness stay)
+  fromOklch([L, C, H]) {
+    const ok = c => color.oklchLinear([L, c, H]).every(v => v >= -1e-4 && v <= 1 + 1e-4);
+    let c = C;
+    if (!ok(c)) { let lo = 0, hi = C; for (let i = 0; i < 24; i++) { const mid = (lo + hi) / 2; if (ok(mid)) lo = mid; else hi = mid; } c = lo; }
+    return color.fmt(color.oklchLinear([L, c, H]).map(v => { v = Math.max(0, Math.min(1, v)); return 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055); }));
+  },
+  // mix in OKLCH along the shorter way round the hue circle: the colours in between keep their saturation (an RGB mix of
+  // two opposite tones, gold and blue, is a grey); a grey end takes the other end's hue
+  hueMix(a, b, t) {
+    const [L1, C1, H1] = color.oklch(a), [L2, C2, H2] = color.oklch(b);
+    const h1 = C1 < 0.02 ? H2 : H1, h2 = C2 < 0.02 ? H1 : H2, d = ((h2 - h1 + 540) % 360) - 180;
+    return color.fromOklch([L1 + (L2 - L1) * t, C1 + (C2 - C1) * t, (h1 + d * t + 360) % 360]);
+  },
   // colour at t (0..1) along evenly spaced stops
   at(stops, t) {
     if (stops.length === 1) return stops[0];
@@ -620,7 +647,9 @@ export class Iso {
         let ux = S * dx + C * dy, uy = -S * dx + C * dy;
         const n = Math.hypot(ux, uy); ux /= n; uy /= n;
         const h = Math.hypot(RX * ux, RY * uy), [c1, c2] = two.map(v => this.col(v)), k = Math.max(0, Math.min(1, blend)), lg = this.id('lg'), mk = this.id('mk');
-        this.defs.push(`<linearGradient id="${lg}" gradientUnits="userSpaceOnUse" x1="${f2(-h * ux)}" y1="${f2(-h * uy)}" x2="${f2(h * ux)}" y2="${f2(h * uy)}"><stop offset="${f2((1 - k) / 2)}" stop-color="${c1}"/><stop offset="0.5" stop-color="${color.mix(c1, c2, 0.5)}"/><stop offset="${f2((1 + k) / 2)}" stop-color="${c2}"/></linearGradient>`);
+        // the change from c1 to c2 through saturated hues (OKLCH, shorter way round): 5 stops between the two ends
+        const N = 6, stops = Array.from({ length: N + 1 }, (_, j) => `<stop offset="${f2((1 - k) / 2 + k * j / N)}" stop-color="${j === 0 ? c1 : j === N ? c2 : color.hueMix(c1, c2, j / N)}"/>`).join('');
+        this.defs.push(`<linearGradient id="${lg}" gradientUnits="userSpaceOnUse" x1="${f2(-h * ux)}" y1="${f2(-h * uy)}" x2="${f2(h * ux)}" y2="${f2(h * uy)}">${stops}</linearGradient>`);
         this.defs.push(`<radialGradient id="${id}"><stop offset="0" stop-color="#ffffff" stop-opacity="${op}"/><stop offset="0.55" stop-color="#ffffff" stop-opacity="${op * 0.55}"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>`);
         this.defs.push(`<mask id="${mk}"><ellipse rx="${f2(RX)}" ry="${f2(RY)}" fill="url(#${id})"/></mask>`);
         out += `<g transform="${this.matrix(this.P(x, y, z), 'x', 'y')}"><ellipse rx="${f2(RX)}" ry="${f2(RY)}" fill="url(#${lg})" mask="url(#${mk})"/></g>`;

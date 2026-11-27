@@ -590,6 +590,10 @@ export function build(scene0, { candidate, audience, ids, geometry } = {}) {
       params.at = [x0 + w / 2, y0 + d / 2];
       params.footprint = [w, d];
       // a glow drawn on the floor layer (light designs) lies on the surface its element stands on (a platform's top)
+      // in every design when all its elements stand on a platform ("on" a floor slab): under the slab only a rim
+      // would show past its edge
+      const onSlab = t => t.params.on != null && byId[t.params.on]?.kind === 'box' && byId[t.params.on].params.layer === 'floor';
+      if (kind === 'glow' && params.layer !== 'floor' && params.z == null && ts.every(onSlab)) params.layer = 'floor';
       if (kind === 'glow' && params.layer === 'floor' && params.z == null) params.z = Math.min(...ts.map(t => t.params.at?.[2] ?? 0));
     }
     // a floor-layer glow at a free point lies on the platform (a floor slab) under that point, the highest one
