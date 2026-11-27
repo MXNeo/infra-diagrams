@@ -2,7 +2,7 @@
 // one rack elevation per site), hover highlight of a device and its links, a side panel (search, site / role /
 // network filters, device list, inventory check, detail view) and the device details kept next to the model.
 //   node tools/interactive.mjs <model.json> [--out <file>.html] [--audience intern|extern] [--details on|off|masked]
-//        [--appendix csv|md|csv,md] [--title "…"] [--arrangements all|flow,hub,…]
+//        [--appendix csv|md|csv,md] [--title "…"] [--arrangements all|flow,hub,…] [--visio on|off] [--visio-images auto|on|off]
 //   node infra-diagrams.mjs interactive …                                   (skill bundle, tools/interactive-cmd.mjs)
 // --details  on      everything in the details file (default for audience intern)
 //            off     no details at all, only what the drawing shows anyway (default and forced for audience extern)
@@ -25,19 +25,30 @@
 //            here as a variant of the iso view and switched in the page without a reload ("all": every offered
 //            style); the first entry is the model's own (its style, or "Automatic (Pods)" without one); without the
 //            option the page is as before (one iso view, as the model says)
+// --visio on  a "Visio (.vsdx)" button in the header that downloads the views as a Visio drawing: built here as
+//            "vsdx export" builds it (one page per view: 2D and racks as native shapes with glued connectors and the
+//            drawn fronts as pictures, iso as the drawing converted; same audience, design and colours) and embedded
+//            (base64, page part tools/interactive-visio.js; no engine in the page). With --arrangements the 3D page
+//            follows the arrangement on screen (only the parts that differ are stored again). Checked on every build:
+//            vsdx check, the leak check over its text, and for extern no vendor name or image the drawings do not show;
+//            a failure writes nothing. --visio-images as --images of "vsdx export" (auto: pictures when Chrome / Edge
+//            is found, else plain rectangles with a warning; off: none, smaller and independent of the browser).
+//            Default off: the page is as before.
 // Output: <model dir>/<stem>.<audience>[-masked].html unless --out. One JSON line on stdout:
-//   { ok, file, bytes, audience, details, views, devices, withDetails, appendix, leakCheck, warnings, virtual?, notes? }
+//   { ok, file, bytes, audience, details, views, devices, withDetails, appendix, leakCheck, visio?, warnings, virtual?, notes? }
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { editorRender, editorMeta } from './editor-core.mjs';
 import { MODEL_REFS, MODEL_TYPES, normalise, modelLook } from './model.mjs';
 import { ARRANGEMENT_OFFER, arrangementOf, arrangementUsed } from './iso-arrange.mjs';
-import { build, theme } from '../engine/scene.mjs';
+import { build, theme, brands, brandName } from '../engine/scene.mjs';
 import { readVirtual, virtualModel, virtualSummary, virtualPage, virtualSecrets } from './virtual.mjs';
+import { scenePage, packageEntries, writeZip, pageBuild, pageFronts } from './vsdx.mjs';
+import { checkVsdx } from './vsdx-check.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const MARK_DATA = '<!--interactive-data-->', MARK_APPENDIX = '<!--interactive-appendix-->', MARK_LEVELS = '<!--interactive-levels-->';
+const MARK_DATA = '<!--interactive-data-->', MARK_APPENDIX = '<!--interactive-appendix-->', MARK_LEVELS = '<!--interactive-levels-->', MARK_VISIO = '<!--interactive-visio-->';
 const jsonInHtml = v => JSON.stringify(v).replace(/</g, '\\u003c');
 const escHtml = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -343,10 +354,84 @@ const prefixIds = (svg, p) => svg
   .replace(/(href)="#([^"]+)"/g, `$1="#${p}$2"`)
   .replace(/^<svg([^>]*?) width="[\d.]+" height="[\d.]+"/, '<svg$1');   // size comes from the page (fit / zoom)
 
+// ---------- Visio (.vsdx) in the page (--visio on) ----------
+// The local records of a ZIP written by writeZip (tools/vsdx.mjs): header, name and body of each part, in order
+function zipRecords(buf) {
+  const out = [];
+  for (let p = 0; p + 30 <= buf.length && buf.readUInt32LE(p) === 0x04034b50;) {
+    const len = 30 + buf.readUInt16LE(p + 26) + buf.readUInt16LE(p + 28) + buf.readUInt32LE(p + 18);
+    out.push(buf.subarray(p, p + len)); p += len;
+  }
+  return out;
+}
+// The document "vsdx export" would write for the page's views (one page per view, its label as the page name; 2D and
+// racks native shapes with glued connectors and the drawn fronts as pictures, iso the drawing converted), in the same
+// audience, design and colours. Arrangement variants differ only in the iso page (and the page list), so every ZIP
+// part is stored once (its local record, base64) and each variant lists its parts in ZIP order; the page rebuilds the
+// central directory (tools/interactive-visio.js), byte for byte the file writeZip writes.
+//   pages: [{ id, name, scene }] (iso: id "iso"), isoScenes: [{ id, scene }] other arrangements
+//   -> { data (for the page), docs: [{ id, buffer, entries }], pages: [stats], warnings }
+export function visioBuild(pages, isoScenes, { audience, images = 'auto', title, file }) {
+  const warnings = [], stats = [];
+  const one = (name, scene) => {
+    const r = scenePage(name, scene, { audience, images, warn: m => warnings.push(`visio ${name}: ${m}`) });
+    stats.push({ name, ...r.stats });
+    return r.page;
+  };
+  const built = pages.map(p => one(p.name, p.scene)), iso = pages.findIndex(p => p.id === 'iso');
+  const variants = [{ id: '', pages: built }, ...(iso < 0 ? [] : isoScenes.map(v => ({ id: v.id, pages: built.map((b, i) => (i === iso ? one(pages[iso].name, v.scene) : b)) })))];
+  const parts = [], index = new Map(), docs = [];
+  const out = variants.map(v => {
+    const entries = packageEntries(v.pages, { title }), buffer = writeZip(entries);
+    docs.push({ id: v.id, buffer, entries });
+    return { id: v.id, parts: zipRecords(buffer).map(r => {
+      const k = r.toString('base64');
+      if (!index.has(k)) { index.set(k, parts.length); parts.push(k); }
+      return index.get(k);
+    }) };
+  });
+  return { data: { file, pages: pages.map(p => p.name), parts, variants: out }, docs, pages: stats, warnings };
+}
+// Extern pages: the .vsdx shows no vendor material the page's own drawings do not show. Vendor names (brands.json /
+// brands.local.json not cleared for extern, the scenes' own brands, library vendors of "lib:" references) in its text
+// parts, and images (<image> in the drawn fronts that became pictures) other than those of the drawings. Returns the
+// findings (strings); empty for intern.
+export function visioVendorCheck(docs, pages, drawings, audience) {
+  if (audience !== 'extern') return [];
+  const known = brands(), names = new Set();
+  for (const b of Object.values(known)) if (b && typeof b === 'object' && b.extern !== true && typeof b.name === 'string' && b.name.trim().length >= 3) names.add(b.name.trim());
+  for (const p of pages) {
+    const s = JSON.stringify(p.scene);
+    for (const m of s.matchAll(/"lib:([\w.-]+)\//g)) names.add(brandName(m[1]));
+    for (const b of Object.values(p.scene.brands ?? {})) if (b?.extern !== true && typeof b?.name === 'string' && b.name.trim().length >= 3) names.add(b.name.trim());
+  }
+  const word = n => new RegExp(`(^|[^\\p{L}\\p{N}])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\p{L}\\p{N}])`, 'iu');
+  const hits = [];
+  for (const d of docs) {
+    const text = d.entries.filter(e => typeof e.data === 'string').map(e => e.data).join('\n');
+    for (const n of names) if (word(n).test(text) && !word(n).test(drawings)) hits.push(`${d.id || 'model'}: vendor name "${n}" in the .vsdx, not in the extern drawings`);
+  }
+  // images of a front: its own <image> elements and those of the drawing it uses (<use href="#im…">)
+  const hrefs = s => [...s.matchAll(/<image\b[^>]*?\bhref="([^"#][^"]*)"/g)].map(m => m[1]);
+  const shown = new Set(hrefs(drawings));
+  for (const p of pages) {
+    const { out } = pageBuild(p.scene, audience);
+    if (!out.geometry) continue;
+    const defs = Object.fromEntries([...out.svg.matchAll(/<image\b[^>]*?\bid="([^"]+)"[^>]*?\bhref="([^"]+)"/g)].map(m => [m[1], m[2]]));
+    for (const f of pageFronts(out.geometry)) {
+      const used = [...hrefs(f.svg), ...[...f.svg.matchAll(/\bhref="#([^"]+)"/g)].map(m => defs[m[1]]).filter(Boolean)];
+      for (const h of used) if (!shown.has(h)) hits.push(`${p.name}: a front picture with an image the extern drawings do not show (${h.slice(0, 40)}…)`);
+    }
+  }
+  return [...new Set(hits)];
+}
+
 // ---------- build ----------
 // interactiveBuild(modelFile, opts) -> { html, files: { csv?, md? }, result } without writing anything
-export function interactiveBuild(modelFile, { out, audience = 'intern', details, appendix = [], title, arrangements = [] } = {}) {
+export function interactiveBuild(modelFile, { out, audience = 'intern', details, appendix = [], title, arrangements = [], visio = 'off', visioImages = 'auto' } = {}) {
   if (!['intern', 'extern'].includes(audience)) throw new Error('--audience must be intern or extern');
+  if (!['on', 'off'].includes(visio)) throw new Error('--visio must be on or off');
+  if (!['auto', 'on', 'off'].includes(visioImages)) throw new Error('--visio-images must be auto, on or off');
   let mode = details ?? (audience === 'intern' ? 'on' : 'off');
   if (!['on', 'off', 'masked'].includes(mode)) throw new Error('--details must be on, off or masked');
   const extra = (Array.isArray(appendix) ? appendix : String(appendix).split(',')).map(s => String(s).trim().toLowerCase()).filter(Boolean);
@@ -404,7 +489,7 @@ export function interactiveBuild(modelFile, { out, audience = 'intern', details,
     idx.set(key(e), links.length); links.push(e);
   }
   const order = ['2d', 'iso', ...meta.sites.map(s => `rack-${s.id}`)];
-  const outViews = [];
+  const outViews = [], isoScenes = [];   // isoScenes: the arrangement variants' iso scenes (--visio)
   // data-n (scene node index) -> link index or the device a label belongs to
   const nodesOf = v => {
     const nodes = {};
@@ -435,6 +520,7 @@ export function interactiveBuild(modelFile, { out, audience = 'intern', details,
         const w = editorRender({ model: m }, audience, true).iso;
         if (!w || w.error) { warnings.push(`view iso (${a}): ${w?.error ?? 'not rendered'}`); continue; }
         variants.push({ id: a, label: label(a), text: ARRANGEMENT_OFFER.find(x => x.id === a).text, width: w.width, height: w.height, svg: prefixIds(w.svg, `v${vi}${a}-`), nodes: nodesOf(w) });
+        isoScenes.push({ id: a, scene: w.scene });
       }
       outViews[vi].variants = variants;
     }
@@ -464,12 +550,33 @@ export function interactiveBuild(modelFile, { out, audience = 'intern', details,
     if (/<\/script|<!--/i.test(levelJs)) throw new Error('tools/interactive-virtual.js must not contain "</script" or "<!--"');
   }
 
+  const stem = path.basename(file).replace(/(\.model)?\.json$/i, '');
+  const target = path.resolve(out ?? path.join(path.dirname(file), `${stem}.${audience}${data.details === 'masked' ? '-masked' : ''}.html`));
+
+  // --visio on: the .vsdx of the page's views (and of every offered 3D arrangement), built here and embedded
+  let visioHtml = '', vx = null;
+  if (visio === 'on') {
+    const pages = outViews.map(v => ({ id: v.id, name: v.label, scene: views[v.id].scene }));
+    const r = visioBuild(pages, isoScenes, { audience, images: visioImages, title: pageTitle, file: path.basename(target).replace(/\.html?$/i, '') + '.vsdx' });
+    warnings.push(...r.warnings);
+    const checks = r.docs.map(d => ({ id: d.id, ...checkVsdx(d.buffer) }));
+    const drawings = outViews.flatMap(v => [v.svg, ...(v.variants ?? []).map(x => x.svg ?? '')]).join('\n');
+    const vendor = visioVendorCheck(r.docs, [...pages, ...isoScenes.map(v => ({ name: `Iso ${v.id}`, scene: v.scene }))], drawings, audience);
+    let js = fs.readFileSync(path.join(ROOT, 'tools', 'interactive-visio.js'), 'utf8').replace(/\r\n/g, '\n');
+    if (/<\/script|<!--/i.test(js)) throw new Error('tools/interactive-visio.js must not contain "</script" or "<!--"');
+    const json = jsonInHtml(r.data);
+    visioHtml = `<script type="application/json" id="ix-visio">${json}</script>\n<script>\n${js}</script>`;
+    vx = { r, checks, vendor, embedded: Buffer.byteLength(visioHtml),
+      text: r.docs.flatMap(d => d.entries.filter(e => typeof e.data === 'string').map(e => e.data)).join('\n') };
+  }
+
   const template = fs.readFileSync(path.join(ROOT, 'tools', 'interactive.html'), 'utf8').replace(/\r\n/g, '\n');
-  for (const m of [MARK_DATA, MARK_APPENDIX, MARK_LEVELS]) if (!template.includes(m)) throw new Error(`tools/interactive.html: marker ${m} missing`);
+  for (const m of [MARK_DATA, MARK_APPENDIX, MARK_LEVELS, MARK_VISIO]) if (!template.includes(m)) throw new Error(`tools/interactive.html: marker ${m} missing`);
   const rows = appendixRows(data);
   const html = template.replace(MARK_APPENDIX, () => appendixHtml(data, rows))
     .replace(MARK_DATA, () => `<script type="application/json" id="ix-data">${jsonInHtml(data)}</script>`)
     .replace(MARK_LEVELS, () => (levelJs ? `<script>\n${levelJs}</script>` : ''))
+    .replace(MARK_VISIO, () => visioHtml)
     .replace('<html lang="en">', `<html lang="en" data-audience="${audience}" data-details="${data.details}">`)
     .replace('</head>', () => `${lookStyle(modelLook(plain))}</head>`);
   const files = {};
@@ -479,16 +586,21 @@ export function interactiveBuild(modelFile, { out, audience = 'intern', details,
   // leak check: what the level must not show, against the public part (template, model without details, drawings)
   const secrets = [...detailsSecrets(det0, data.details), ...virtualSecrets(virt, data.details)];
   const baseline = [template, levelJs, JSON.stringify(plain), jsonInHtml(base), appendixHtml(base, appendixRows(base))].join('\n');
-  const leaks = [...new Set([html, ...Object.values(files)].flatMap(t => detailsLeaks(secrets, t, baseline)))];
+  // (the .vsdx is base64 in the page: its text parts are searched as such)
+  const leaks = [...new Set([html, ...Object.values(files), ...(vx ? [vx.text] : [])].flatMap(t => detailsLeaks(secrets, t, baseline)))];
 
-  const stem = path.basename(file).replace(/(\.model)?\.json$/i, '');
-  const target = path.resolve(out ?? path.join(path.dirname(file), `${stem}.${audience}${data.details === 'masked' ? '-masked' : ''}.html`));
   const side = Object.fromEntries(Object.keys(files).map(k => [k, target.replace(/\.html?$/i, '') + `.devices.${k}`]));
-  const result = { ok: !leaks.length, file: target, bytes: Buffer.byteLength(html), audience, details: data.details, views: outViews.map(v => v.id),
+  const vBad = vx ? vx.checks.filter(c => c.errors.length) : [];
+  const result = { ok: !leaks.length && !vBad.length && !vx?.vendor.length, file: target, bytes: Buffer.byteLength(html), audience, details: data.details, views: outViews.map(v => v.id),
     ...(arrs.length ? { arrangements: outViews.find(v => v.variants)?.variants.map(v => v.id || 'model') ?? [] } : {}),
     devices: Object.keys(leaf).length, withDetails, appendix: Object.values(side), leakCheck: { checked: secrets.length, leaks: leaks.length },
+    ...(vx ? { visio: { file: vx.r.data.file, embedded: vx.embedded, pages: vx.r.data.pages, images: vx.r.pages.slice(0, outViews.length).reduce((a, p) => a + p.images, 0),
+      variants: vx.r.docs.map((d, i) => ({ arrangement: d.id || 'model', bytes: d.buffer.length, check: vx.checks[i].errors.length ? vx.checks[i].errors : vx.checks[i].summary })),
+      parts: vx.r.data.parts.length, vendorCheck: audience === 'extern' ? (vx.vendor.length ? vx.vendor : 'ok') : 'intern' } } : {}),
     warnings, ...(virtual ? { virtual: { ...virtual, inPage: !!data.levels } } : {}), ...(notes.length ? { notes } : {}) };
   if (leaks.length) Object.assign(result, { error: `leak check failed: ${leaks.length} value(s) of the details or the virtual layer that the level "${data.details}" must not show (nothing written)`, leaks });
+  else if (vBad.length) result.error = `the embedded .vsdx failed its check (${vBad.map(c => `${c.id || 'model'}: ${c.errors[0]}`).join('; ')}; nothing written)`;
+  else if (vx?.vendor.length) result.error = `vendor check of the extern .vsdx failed: ${vx.vendor.length} finding(s) (nothing written)`;
   return { html, files, side, result };
 }
 
@@ -503,17 +615,18 @@ export function interactiveFile(modelFile, opts = {}) {
 }
 
 // ---------- CLI ----------
-const USAGE = 'usage: interactive <model.json> [--out <file>.html] [--audience intern|extern] [--details on|off|masked] [--appendix csv|md|csv,md] [--title "…"] [--arrangements all|flow,hub,…]';
+const USAGE = 'usage: interactive <model.json> [--out <file>.html] [--audience intern|extern] [--details on|off|masked] [--appendix csv|md|csv,md] [--title "…"] [--arrangements all|flow,hub,…] [--visio on|off] [--visio-images auto|on|off]';
 // interactiveCli(args) -> exit code; also the "interactive" command of the skill bundle (tools/interactive-cmd.mjs)
 export function interactiveCli(args) {
-  const valued = ['--out', '--audience', '--details', '--appendix', '--title', '--arrangements'];
+  const valued = ['--out', '--audience', '--details', '--appendix', '--title', '--arrangements', '--visio', '--visio-images'];
   const opt = k => { const i = args.indexOf(k); return i < 0 ? undefined : args[i + 1]; };
   const model = args.find((a, i) => !a.startsWith('--') && !valued.includes(args[i - 1]));
   try {
     if (!model) throw new Error(USAGE);
     const bad = args.filter(a => a.startsWith('--') && !valued.includes(a));
     if (bad.length) throw new Error(`unknown option ${bad.join(', ')}; ${USAGE}`);
-    const r = interactiveFile(model, { out: opt('--out'), audience: opt('--audience')?.toLowerCase(), details: opt('--details')?.toLowerCase(), appendix: opt('--appendix') ?? [], title: opt('--title'), arrangements: opt('--arrangements') ?? [] });
+    const r = interactiveFile(model, { out: opt('--out'), audience: opt('--audience')?.toLowerCase(), details: opt('--details')?.toLowerCase(), appendix: opt('--appendix') ?? [], title: opt('--title'), arrangements: opt('--arrangements') ?? [],
+      visio: opt('--visio')?.toLowerCase() ?? 'off', visioImages: opt('--visio-images')?.toLowerCase() ?? 'auto' });
     console.log(JSON.stringify(r));
     return r.ok ? 0 : 1;
   } catch (e) {

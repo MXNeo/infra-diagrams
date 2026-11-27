@@ -7,8 +7,8 @@
 //   infra-diagrams-data.json    components, designs, tokens.json, brands.json and the brand images (base64), plus the
 //                               standalone editor's page (tools/edit.html) and browser engine (editor/runtime.js),
 //                               the whiteboard page (tools/whiteboard.html) and its stencil reader (editor/stencil-kit.js),
-//                               the interactive export's page (tools/interactive.html) and its virtual-layer script
-//                               (tools/interactive-virtual.js)
+//                               the interactive export's page (tools/interactive.html), its virtual-layer script
+//                               (tools/interactive-virtual.js) and its Visio download (tools/interactive-visio.js)
 //   *.md                        reference: scene format, catalogue, designs, stencils, rules, examples, Cowork workflow
 //   LICENSE, NOTICE             from the project root when present (the public repository has them)
 // Relative links in the bundled documents point to the flat file names; links to files that are not in the
@@ -98,7 +98,7 @@ function bundle() {
 //   node infra-diagrams.mjs editor <model.json | file.editor.html | file.whiteboard.html> [--out <file>] [--audience intern|extern] [--whiteboard] [--extract]
 //   node infra-diagrams.mjs model <model.json | file.editor.html> [--out <dir>]
 //   node infra-diagrams.mjs vsdx export <scene.json> [<scene2.json> ...] [--out file.vsdx] [--audience intern|extern] [--images auto|on|off] [--json] | vsdx check <file.vsdx>
-//   node infra-diagrams.mjs interactive <model.json> [--out <file>.html] [--audience intern|extern] [--details on|off|masked] [--appendix csv|md|csv,md]
+//   node infra-diagrams.mjs interactive <model.json> [--out <file>.html] [--audience intern|extern] [--details on|off|masked] [--appendix csv|md|csv,md] [--visio on|off]
 //   node infra-diagrams.mjs check
 // Project files (components/, designs/, tokens.json, brands.json, assets/) come from infra-diagrams-data.json next to
 // this file; everything else (scenes, library, own images, output) is read and written on the real file system.
@@ -180,7 +180,7 @@ if (process.argv[1] && __same(__n_path.default.resolve(process.argv[1]), __self)
        node infra-diagrams.mjs model <model.json | file.editor.html> [--out <dir>]
        node infra-diagrams.mjs vsdx export <scene.json> [<scene2.json> ...] [--out file.vsdx] [--audience intern|extern] [--images auto|on|off] [--json]
        node infra-diagrams.mjs vsdx check <file.vsdx> [--json]
-       node infra-diagrams.mjs interactive <model.json> [--out <file>.html] [--audience intern|extern] [--details on|off|masked] [--appendix csv|md|csv,md] [--title "…"]
+       node infra-diagrams.mjs interactive <model.json> [--out <file>.html] [--audience intern|extern] [--details on|off|masked] [--appendix csv|md|csv,md] [--title "…"] [--arrangements all|flow,hub,…] [--visio on|off] [--visio-images auto|on|off]
        node infra-diagrams.mjs check [--json]\`;
   if (cmd === 'render') {
     // default output: ./out in the working directory (the skill folder itself may be read-only)
@@ -260,9 +260,10 @@ function dataBundle() {
   // whiteboard page ("editor --whiteboard", tools/whiteboard.mjs): its template and the stencil reader of internal pages
   text['tools/whiteboard.html'] = read('tools/whiteboard.html');
   text['editor/stencil-kit.js'] = stencilKitSource();
-  // interactive export ("interactive" command, tools/interactive.mjs): the page template
+  // interactive export ("interactive" command, tools/interactive.mjs): the page template, its virtual-layer and Visio parts
   text['tools/interactive.html'] = read('tools/interactive.html');
   text['tools/interactive-virtual.js'] = read('tools/interactive-virtual.js');
+  text['tools/interactive-visio.js'] = read('tools/interactive-visio.js');
   return { format: 'infra-diagrams/skill-data@1', note: 'Project files for infra-diagrams.mjs (tools/build-skill.mjs). Do not edit by hand.', text, base64 };
 }
 
@@ -862,6 +863,45 @@ console.log(JSON.stringify({ clean, planted, masked: masked.length, maskedRole: 
       const okL = jl && jl.planted === jl.clean + 1 && jl.masked > 0 && !jl.maskedRole && okV;
       if (!okL) fails++;
       console.log(`${out.every(o => !o.includes('failed')) && okL ? 'ok   ' : 'ERROR'}  interactive: ${out.join('; ')}; leak check ${okL ? `catches a planted value${virt ? ' (details and virtual layer)' : ''}` : `failed ${lr.out}${lr.err}`}`);
+    }
+  }
+
+  // 11b. interactive --visio on (extern, every arrangement, without pictures so no browser is needed): the bundle gives
+  //      the same page as tools/interactive.mjs; the page's download (tools/interactive-visio.js run in node:vm) of every
+  //      arrangement passes "vsdx check" of the bundle and has the 3D page of that arrangement; the vendor check is ok
+  {
+    const model = path.join(ROOT, 'examples', '14-interactive', 'two-site.model.json');
+    if (fs.existsSync(model)) {
+      const args = ['--audience', 'extern', '--arrangements', 'all', '--visio', 'on', '--visio-images', 'off'];
+      const fa = path.join(tmp, 'ixv-src', 'visio.html'), fb = path.join(tmp, 'ixv-bundle', 'visio.html');
+      const ia = run([path.join(ROOT, 'tools', 'interactive.mjs'), model, ...args, '--out', fa]), ib = run([B, 'interactive', model, ...args, '--out', fb]);
+      const jb = (() => { try { return JSON.parse(ib.out); } catch { return null; } })();
+      let msg;
+      try {
+        if (ia.status || ib.status || !jb?.ok || hash(fa) !== hash(fb)) throw new Error(`differs ${ia.out}${ia.err}${ib.out}${ib.err}`.trim());
+        const html = fs.readFileSync(fb, 'utf8'), tag = '<script type="application/json" id="ix-visio">';
+        const X = JSON.parse(html.slice(html.indexOf(tag) + tag.length, html.indexOf('</script>', html.indexOf(tag))));
+        const D = JSON.parse(html.slice(html.indexOf('id="ix-data">') + 13, html.indexOf('</script>', html.indexOf('id="ix-data">'))));
+        const vm = await import('node:vm'), V = D.views.map(v => ({ src: v, variant: 0 })), got = [];
+        let btn = null;
+        const ctx = vm.createContext({ window: { __ix: { V } }, atob, Uint8Array, DataView, setTimeout: () => {},
+          Blob: class { constructor(p) { this.p = p; } }, URL: { createObjectURL: b => b, revokeObjectURL() {} },
+          document: { getElementById: () => ({ textContent: JSON.stringify(X) }), head: { appendChild() {} }, body: { appendChild() {} },
+            createElement: t => { const e = { click() { if (t === 'a') got.push([e.download, e.href.p[0]]); }, remove() {} }; if (t === 'button') btn = e; return e; },
+            querySelector: () => ({ before() {} }) } });
+        vm.runInContext(read('tools/interactive-visio.js'), ctx);
+        const iso = V.find(v => v.src.variants), checked = [];
+        for (const [k, a] of iso.src.variants.entries()) {
+          iso.variant = k; got.length = 0; btn.onclick();
+          const f = path.join(tmp, 'ixv-dl', got[0][0]); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, got[0][1]);
+          const vc = run([B, 'vsdx', 'check', f, '--json']), jc = (() => { try { return JSON.parse(vc.out); } catch { return null; } })();
+          if (vc.status || !jc) throw new Error(`${got[0][0]}: check failed ${vc.out}`);
+          checked.push(a.id || 'model');
+        }
+        if (jb.visio.vendorCheck !== 'ok' || checked.length !== jb.visio.variants.length) throw new Error(`vendor check ${JSON.stringify(jb.visio.vendorCheck)}`);
+        msg = `${checked.length} arrangements (${checked.join(', ')}), ${(jb.visio.embedded / 1024).toFixed(0)} KB embedded, check ok, vendor check ok`;
+      } catch (e) { msg = `failed ${e.message}`; }
+      report(!msg.startsWith('failed'), `interactive --visio: ${msg}`);
     }
   }
 

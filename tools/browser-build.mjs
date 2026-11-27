@@ -64,7 +64,10 @@ class __Buf extends Uint8Array {
 }
 // ---- node:fs: read-only, over the embedded data { text: { key: string }, base64: { key: string } } ----
 const __files = new Map(), __dirs = new Set();
+// every load is a new generation: caches keyed by mtimeMs (engine/library.mjs readIndex) read the new data
+let __gen = 0;
 function __load(data) {
+  __gen++;
   __files.clear(); __dirs.clear();
   for (const [k, v] of Object.entries(data.text ?? {})) __files.set(k, { text: v });
   for (const [k, v] of Object.entries(data.base64 ?? {})) __files.set(k, { b64: v });
@@ -73,7 +76,7 @@ function __load(data) {
 const __key = p => { const r = __path.relative(__ROOT, __path.resolve(String(p).split('#')[0])); return r && !r.startsWith('..') ? r : r === '' ? '' : null; };
 const __enoent = p => Object.assign(new Error('ENOENT: no such file or directory (not embedded in this editor file): ' + p), { code: 'ENOENT' });
 const __bytes = f => f.bytes || (f.bytes = f.text != null ? __Buf.of8(new TextEncoder().encode(f.text)) : __Buf.of8(Uint8Array.from(atob(f.b64), c => c.charCodeAt(0))));
-const __stat = (size, dir) => ({ size, mtimeMs: 0, mtime: new Date(0), isFile: () => !dir, isDirectory: () => dir, isSymbolicLink: () => false });
+const __stat = (size, dir) => ({ size, mtimeMs: __gen, mtime: new Date(__gen), isFile: () => !dir, isDirectory: () => dir, isSymbolicLink: () => false });
 const __ro = name => () => { throw new Error('fs.' + name + ': no file system in the browser'); };
 const __vfs = {
   readFileSync(p, o) {
@@ -135,6 +138,6 @@ ${dyn.map(t => `  ${JSON.stringify(t)}: { ${mods.get(t).exports.map(n => `get ${
     const m = mods.get(r), id = `__x_${r.replace(/\W/g, '_')}`;
     out += `\n// ======== ${r} ========\nfunction ${id}(o) { ({ ${m.exports.join(', ')} } = o); }\n{\n${prologue(m)}\n${m.src.trim()}\n${id}({ ${m.exports.join(', ')} });\n}\n`;
   }
-  out += `\nwindow.InfraEngine = { load: __load, editorRender, editorMeta, editorScenes, editorTheme, build, normalise, to2d, MODEL_TYPES, MODEL_TIERS, MODEL_UNITS,\n  MODEL_REFS, withIncluded, fromIsoEntry, NOTE_TYPES, ICONS, ICON_NAMES, MARK_OFFSETS, markAnchor, SHAPES, isoLayoutIssues, MODEL_SITES, vsdxInBrowser, ARRANGEMENT_OFFER, DEFAULT_ARRANGEMENT };\n})();\n`;
+  out += `\nwindow.InfraEngine = { load: __load, editorRender, editorMeta, editorScenes, editorTheme, build, normalise, to2d, MODEL_TYPES, MODEL_TIERS, MODEL_UNITS,\n  MODEL_REFS, withIncluded, fromIsoEntry, NOTE_TYPES, ICONS, ICON_NAMES, MARK_OFFSETS, markAnchor, SHAPES, isoLayoutIssues, MODEL_SITES, vsdxInBrowser, ARRANGEMENT_OFFER, DEFAULT_ARRANGEMENT, podPlatforms, podKeyOf };\n})();\n`;
   return out;
 }

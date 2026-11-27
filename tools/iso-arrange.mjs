@@ -38,31 +38,79 @@ const RANK = { outside: 0, edge: 1, network: 2, compute: 3, storage: 4 };
 const POD = { edge: 'net', network: 'net', outside: 'net', compute: 'compute', storage: 'storage' };
 const POD_TITLE = { net: 'NETWORK', compute: 'COMPUTE', storage: 'STORAGE' };
 
+// the pods of the "pods" arrangement: generated at render time (never in the layer), one platform per pod and site,
+// id "<site>-pod-net" | "-compute" | "-storage"
+export const POD_KEYS = ['net', 'compute', 'storage'];
+export const podPlatforms = siteId => POD_KEYS.map(k => ({ id: `${siteId}-pod-${k}`, key: k, title: POD_TITLE[k] }));
+// the pod key ("net" | "compute" | "storage") of a platform id of that site, else null
+export const podKeyOf = (siteId, id) => (typeof id === 'string' && siteId != null ? POD_KEYS.find(k => id === `${siteId}-pod-${k}`) ?? null : null);
+
 // ---------- the layer as the arrangement sees it: generated levels ("levels") and pod platforms ("pods") ----------
 // L3: tools/iso-layer.mjs isoLayer(M). Returns L3 itself when the style adds nothing to the site entries.
+// layout.iso[id].platform (per device): the platform it stands on, whatever its place: a pod id (pods only; with another
+// style it is ignored, so a switch back to pods finds it again), the id of an own platform of its site
+// (layout.sites[site].iso.platforms) or false (on no platform). An entry of layout.sites[site].iso.platforms whose id is
+// a pod id is no platform of its own but the pod's settings (title, pad, height, glow); it draws nothing in other styles.
 export function arrangedLayer(L3, M) {
   const a = arrangementUsed(L3.style);
-  if (a !== 'levels' && a !== 'pods') return L3;
+  const keyed = {};
+  for (const d of M.devices) { const v = L3.opt(d.id).platform; if (d.site != null && (v === false || typeof v === 'string')) keyed[d.id] = v; }
+  if (a !== 'levels' && a !== 'pods' && !Object.keys(keyed).length) return L3;
   const site0 = L3.site;
   const devsOf = id => M.devices.filter(d => d.site === id && d.views.includes('iso') && d.t.tier !== 'outside' && !(d.t.generic && d.place));
+  // the site's own platforms with the "platform" keys applied (a keyed device is only on the platform it names), the pod
+  // settings apart; w: the key of each keyed device of the site that applies here (undefined: stale, or a pod id of
+  // another style, ignored)
+  const own = (so, sid) => {
+    const all = Array.isArray(so.platforms) ? so.platforms : [], over = {}, list = [];
+    for (const p of all) { const k = isObj(p) ? podKeyOf(sid, p.id) : null; if (k) over[k] = p; else list.push(p); }
+    const ids = new Set(list.filter(p => isObj(p) && typeof p.id === 'string').map(p => p.id)), w = {};
+    for (const d of M.devices) if (d.site === sid && d.id in keyed) {
+      const v = keyed[d.id];
+      w[d.id] = v === false ? false : podKeyOf(sid, v) ? (a === 'pods' ? v : undefined) : ids.has(v) ? v : undefined;
+    }
+    if (!Object.keys(w).length) return { list, over, w, changed: Object.keys(over).length > 0 };
+    const top = m => L3.memberOf[m] ?? m;
+    const out = list.map(p => {
+      if (!isObj(p)) return p;
+      const ms = (Array.isArray(p.members) ? p.members : []).filter(m => w[top(m)] === undefined || w[top(m)] === p.id);
+      for (const [dv, v] of Object.entries(w)) if (v === p.id && !ms.some(m => top(m) === dv)) ms.push(dv);
+      return { ...p, members: ms };
+    });
+    return { list: out, over, w, changed: true };
+  };
   const site = id => {
-    const so = site0(id), ds = devsOf(id);
+    const so = site0(id), ds = devsOf(id), { list, over, w, changed } = own(so, id);
+    const base = changed ? { ...so, platforms: list } : so;
     if (a === 'levels') {
-      if (Array.isArray(so.levels) && so.levels.length) return so;   // the site's own levels win
+      if (Array.isArray(so.levels) && so.levels.length) return base;   // the site's own levels win
       // the perimeter stays on the floor (uplink, VPN between the sites), the switches float on top
       const lv = [['compute', 'SERVERS', d => d.t.tier === 'compute'], ['network', 'NETWORK', d => d.t.tier === 'network']]
         .map(([k, title, f]) => ({ id: `${id}-${k}`, title, members: ds.filter(f).map(d => d.id), arranged: true })).filter(l => l.members.length);
       // a site whose devices would all float: the lowest group stays on the floor
       if (lv.length && lv.reduce((s, l) => s + l.members.length, 0) === ds.length) lv.shift();
-      return lv.length ? { ...so, levels: lv } : so;
+      return lv.length ? { ...base, levels: lv } : base;
     }
-    const own = Array.isArray(so.platforms) ? so.platforms : [], taken = new Set(own.flatMap(p => (isObj(p) && Array.isArray(p.members) ? p.members : [])));
-    // a device with a place of its own (layer "at", "near", or a follower in a "row") may stand anywhere: not in a pod
+    if (a !== 'pods') return base;
+    const taken = new Set(list.flatMap(p => (isObj(p) && Array.isArray(p.members) ? p.members : [])));
+    // a device with a place of its own (layer "at", "near", or a follower in a "row") may stand anywhere: not in a pod,
+    // unless its "platform" names the pod; a device keyed to an own platform or to false is in no pod either
     for (const d of ds) { const o = L3.opt(d.id); if (L3.pos(d.id) || typeof o.near === 'string') taken.add(d.id); if (Array.isArray(o.row)) for (const f of o.row) taken.add(L3.memberOf[f] ?? f); }
-    const pods = ['net', 'compute', 'storage'].map(k => ({ id: `${id}-pod-${k}`, title: POD_TITLE[k], pad: 1, height: 0.4, members: ds.filter(d => POD[d.t.tier] === k && !taken.has(d.id)).map(d => d.id) })).filter(p => p.members.length);
-    return { ...so, platforms: [...pods, ...own] };
+    const num = v => typeof v === 'number' && Number.isFinite(v);
+    const pods = POD_KEYS.map(k => {
+      const pid = `${id}-pod-${k}`, ov = isObj(over[k]) ? over[k] : {};
+      const members = ds.filter(d => (w[d.id] === undefined ? POD[d.t.tier] === k && !taken.has(d.id) : w[d.id] === pid)).map(d => d.id);
+      return { id: pid, title: typeof ov.title === 'string' ? ov.title : POD_TITLE[k], pad: num(ov.pad) ? ov.pad : 1, height: num(ov.height) ? ov.height : 0.4, ...(ov.glow ? { glow: ov.glow } : {}), members, generated: true };
+    }).filter(p => p.members.length);
+    return { ...so, platforms: [...pods, ...list] };
   };
-  return { ...L3, site };
+  // the pod a device is packed in when its "platform" names another pod than its tier's (pods only; a device with a
+  // place of its own keeps its automatic slot)
+  const podOf = id => {
+    const d = M.byId[id], k = a === 'pods' && d ? podKeyOf(d.site, keyed[id]) : null, o = k ? L3.opt(id) : {};
+    return k && !L3.pos(id) && typeof o.near !== 'string' ? k : null;
+  };
+  return { ...L3, site, podOf };
 }
 
 // ---------- grid packing: integer cells -> floor rectangles (columns as wide as their widest block) ----------
@@ -83,7 +131,8 @@ const shift = (rect, dx, dy) => { for (const r of Object.values(rect)) { r.x = r
 
 // ---------- one site: the blocks of the site in local coordinates (+x = towards the neighbouring site) ----------
 // ctx: { site, devs (normalised devices of the site in their model order), fp(d) -> [w, d, h], links: [[a, b]] (device
-// ids; links of other sites are ignored), out: Set of ids linked to another site or the outside world, hub }
+// ids; links of other sites are ignored), out: Set of ids linked to another site or the outside world, hub, pod(id) ->
+// the pod a device is packed in instead of its tier's (pods; arrangedLayer podOf) }
 // Returns { rect: { id: { x, y, w, d, h } }, W, perimeter, pad? } or null (the flow rows of toIso). perimeter: the
 // edge devices stand in the back row, so the zone's back edge runs through them as in "flow"; pad: extra zone margin
 // (room for the pod platforms).
@@ -221,7 +270,7 @@ function compact(ctx, size, nb, rank, idx) {
 // platform under every pod (arrangedLayer).
 function pods(ctx, size, nb, rank, idx) {
   const PG = 5.5, groups = {};
-  for (const d of ctx.devs) (groups[POD[d.t.tier] ?? 'compute'] ??= []).push(d.id);
+  for (const d of ctx.devs) (groups[ctx.pod?.(d.id) ?? POD[d.t.tier] ?? 'compute'] ??= []).push(d.id);   // ctx.pod: arrangedLayer podOf
   const block = {};
   for (const [k, ids] of Object.entries(groups)) {
     const rows = [...new Set(ids.map(rank))].sort((a, b) => a - b), cells = {};

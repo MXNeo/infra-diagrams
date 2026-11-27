@@ -1834,14 +1834,14 @@ function showInspect(){ if(panelTab!=='props'){ panelTab='props'; buildTabs(); }
 function openTypes(id){ $('#panel').classList.remove('collapsed'); panelTab='types'; typeFocus=id; buildTabs(); refreshPanel(); placeBars(); }
 let typeFocus=null, panelKey='';
 // a stable key for a panel field, to keep the focused field across a re-render
-function ctlKey(el){ const d=el.dataset||{}; let k=['prop','sem','k','lgk','lgi','rkop','f','mk','set','gen','mkf'].map(n=>d[n]!=null?n+'='+d[n]:'').join('|'); const c=el.closest('[data-lt],[data-rk],[data-lgrow]'); if(c) k+='|'+(c.dataset.lt||'')+'/'+(c.dataset.rk||'')+'/'+(c.dataset.lgrow||''); return k+'|'+el.tagName+(el.type||'')+(el.id&&!/^f\d+$/.test(el.id)?el.id:''); }
+function ctlKey(el){ const d=el.dataset||{}; let k=['prop','sem','k','lgk','lgi','rkop','f','mk','set','gen','mkf','l3','l3pf','d3f','pff'].map(n=>d[n]!=null?n+'='+d[n]:'').join('|'); const c=el.closest('[data-lt],[data-rk],[data-lgrow]'); if(c) k+='|'+(c.dataset.lt||'')+'/'+(c.dataset.rk||'')+'/'+(c.dataset.lgrow||''); return k+'|'+el.tagName+(el.type||'')+(el.id&&!/^f\d+$/.test(el.id)?el.id:''); }
 function refreshPanel(){
   syncLinkTypePicker(); updatePill(); if(isNarrow()) buildTabs();
   if(drag) return;
   const body=$('#pbody'), act=document.activeElement, keep=act && body.contains(act) && /^(INPUT|TEXTAREA|SELECT)$/.test(act.tagName) ? act : null;
   const key=keep && ctlKey(keep); let range=null; try{ if(keep && keep.selectionStart!=null) range=[keep.selectionStart, keep.selectionEnd]; }catch(_){}
   const pk=panelTab+':'+[...sel].join(','), st=pk===panelKey ? body.scrollTop : 0; panelKey=pk;
-  fid=0; body.innerHTML = panelTab==='types' ? typesView() : panelTab==='lib' ? libPanel() : panelTab==='check' ? checkPanel() : (D3.sel && viewTab==='iso' && decoPanel()) || l3Panel()+propsPanel();
+  fid=0; body.innerHTML = panelTab==='types' ? typesView() : panelTab==='lib' ? libPanel() : panelTab==='check' ? checkPanel() : (D3.sel && viewTab==='iso' && decoPanel()) || (PF3.sel && viewTab==='iso' && platPanel()) || l3Panel()+propsPanel();
   if(keep){ const n=[...body.querySelectorAll('input,textarea,select')].find(x=>ctlKey(x)===key); if(n){ if(n.id) keep.id=n.id; n.replaceWith(keep); keep.focus({preventScroll:true}); try{ if(range) keep.setSelectionRange(range[0], range[1]); }catch(_){} } }
   body.scrollTop=st;
   if(panelTab==='lib' && STL) STL.afterPanel();   // stencil thumbnails as their tiles scroll into view
@@ -3597,7 +3597,7 @@ function mkRenumber(){
   commit(); refreshPanel(); render(); toast(ch ? `Markers numbered 1…${sorted.length}` : `Markers are already numbered 1…${sorted.length}`);
 }
 function mkSelect(id){
-  MK.sel=id; sel=new Set(); MK.pick=null; D3.sel=null;
+  MK.sel=id; sel=new Set(); MK.pick=null; D3.sel=null; PF3.sel=null;
   $('#panel').classList.remove('collapsed'); if(panelTab!=='props') panelTab='props'; buildTabs(); refreshPanel(); placeBars(); render(); highlightEngine(); mkBar();
 }
 function mkSetOff(m, view, off){
@@ -4166,7 +4166,7 @@ const evView={iso:null, racks:null};
 let cabs=[], evDrag=null, placesKey='', places={};
 function setView(t){
   if(t!=='2d' && !ENG){ toast('This file has no engine embedded (built with --no-engine)'); return; }
-  viewTab=t; const two=t==='2d'; if(t!=='iso'){ D3.pick=null; D3.first=null; D3.sel=null; }   // 3D decorations: only in the 3D view
+  viewTab=t; const two=t==='2d'; if(t!=='iso'){ D3.pick=null; D3.first=null; D3.sel=null; PF3.sel=null; }   // 3D decorations: only in the 3D view
   evEl.hidden=two; document.body.classList.toggle('viewing', !two);
   if(!two && editing) endEdit();
   closePop(); buildViewbar();
@@ -4197,7 +4197,7 @@ function renderEngine(){
   try{ engLoad(ownImages()); out=InfraEngine.build(scene, {audience:ENG.audience, ids:true}); }catch(err){ showErr(err.message); return; }
   evwrap.innerHTML=out.svg;
   const svg=evwrap.querySelector('svg'); svg.setAttribute('width', out.width); svg.setAttribute('height', out.height);
-  evmsg.className=''; evmsg.textContent=viewTab==='iso' ? (D3.pick ? (D3.pick==='text'?'Click the floor in 3D to place the text':D3.pick==='span'?(D3.first?'Click the end point of the dimension arrow':'Click the start point of the dimension arrow on the floor'):'Click a link in 3D for the air gap')+' (Esc cancels)' : MK.pick ? `Click a device, link or site in 3D to add the ${mkTypeName(MK.pick).toLowerCase()} (Esc cancels)` : '3D: generated live from the drawing · drag a device to place it · select a site to shape its zone, a link to route it · drag an annotation or decoration to move it · wheel pans, Ctrl+wheel zooms, Shift+1 fits')
+  evmsg.className=''; evmsg.textContent=viewTab==='iso' ? (D3.pick ? (D3.pick==='text'?'Click the floor in 3D to place the text':D3.pick==='span'?(D3.first?'Click the end point of the dimension arrow':'Click the start point of the dimension arrow on the floor'):D3.pick==='glow'?'Click the floor for a free glow, or a device for a glow under it':'Click a link in 3D for the air gap')+' (Esc cancels)' : MK.pick ? `Click a device, link or site in 3D to add the ${mkTypeName(MK.pick).toLowerCase()} (Esc cancels)` : '3D: generated live from the drawing · drag a device to place it · select a site to shape its zone, a link to route it · drag an annotation or decoration to move it · wheel pans, Ctrl+wheel zooms, Shift+1 fits')
     : 'Racks: the racks of each site (site properties) · drag a device to another unit or rack (pins it there) · + Rack adds one · click to select';
   if(!evView[viewTab]) fitEngine(out.width, out.height); else applyEv();
   highlightEngine();
@@ -4271,11 +4271,12 @@ evEl.addEventListener('pointerup', e=>{
   if(d.mode==='pan' && !d.moved && viewTab==='iso' && !(d.id) && MK.sel){ MK.sel=null; refreshPanel(); highlightEngine(); }
   if(d.mode==='pan' && !d.moved && viewTab==='iso' && !d.id){ const el=mkElAtIso(d.tgt || e.target); /* the press target: pointer capture retargets the release */ if(el && idx[el] && (idx[el].kind==='link' || isSiteEl(idx[el]))){ MK.sel=null; sel=new Set([el]); showInspect(); $('#panel').classList.remove('collapsed'); buildTabs(); placeBars(); refreshPanel(); highlightEngine(); return; } }
   if(d.mode==='rack' && d.moved){ const t=rackTarget(e, d); if(t.warn){ toast(t.warn, 3000); renderEngine(); return; } writeRack(d.id, {site:t.info.site, rack:t.info.rack, name:t.info.name, u:t.u}, t.hits); return; }
+  if(d.mode==='pan' && !d.moved && viewTab==='iso' && d.id && !MK.pick && l3PlatSelect(d.id)) return;   // a platform in 3D
   if(!d.moved) selectFromView(d.id);
 });
 // a click in Iso / Racks selects the drawing element and opens its properties
 function selectFromView(mid){
-  D3.sel=null;
+  D3.sel=null; PF3.sel=null;
   if(mid && mid.startsWith('note:') && mkById(mid.slice(5))){ mkSelect(mid.slice(5)); return; }   // an annotation (Racks)
   MK.sel=null;
   const eid=mid && DV.last && DV.last.elOf[mid];
@@ -4312,12 +4313,47 @@ window.addEventListener('resize', ()=>{ if(viewTab!=='2d') applyEv(); });
    keys nudge the selected device (Alt+Up / Down: height); a selected site shows its zone corners (drag a corner, drag a
    small mid handle to add a corner, Alt+click a corner to remove it) and a centre handle that moves the whole site with
    everything pinned in it; a selected link shows its route points (drag one, drag a mid handle to add one, Alt+click
-   removes one). The Annotate bar adds 3D decorations (text, dimension arrow, air gap); drag one to move it. Inspect has a
-   "3D layout" section (size, stack, emphasis, glow, tag, platform; zone, label and platforms of a site; style, step and
-   route of a link; device size, legend and tags of the whole picture). Overrides whose device, site, link or anchor is
-   gone are listed in Issues with "Drop it". Everything is undoable. */
+   removes one). The Annotate bar adds 3D decorations (text, dimension arrow, air gap, glow); drag one to move it. Inspect
+   has a "3D layout" section (size, stack, emphasis, glow with gradient and strength, tag, platform; zone, label and
+   platforms of a site; style, step and route of a link; device size, legend, tags and glow strength of the whole
+   picture). Glows: layout.iso[id].glow (true | tone | { colors: [c1, c2], angle, strength }), a free glow is a
+   decoration { type: "glow", at | under, colors, rx, ry, angle, strength }, the picture's strength is
+   layout.isoStyle.glow.strength (empty = the design's: classic 0.45, modern 1); sliders commit on release. Overrides whose device, site, link or anchor is
+   gone are listed in Issues with "Drop it". Everything is undoable.
+   Platforms: the pods of the Pods arrangement are generated by the engine ("<site>-pod-net|compute|storage", listed
+   per site in the layout report, editorScenes().isoReport); own platforms are layout.sites[site].iso.platforms. A
+   device's Platform dropdown lists both and preselects the one it stands on in the scene; a pod is written as
+   layout.iso[id].platform (it keeps a pinned device in the pod), an own platform through its member list, None as
+   "platform": false. Dragging a device keeps it on the platform whose outline it is dropped in (its own first, else
+   another one: it joins that) and takes it off onto free floor (toast, undoable); arrow keys keep it on its pod;
+   Automatic place drops the key. A click on a platform in 3D selects it (PF3.sel, outlined): its title (a pod's title is
+   an entry { id: <pod id>, title } in the site's platforms), its devices (select, take off) and Remove (own) or
+   Dissolve (pod: every device gets "platform": false). */
 const ISO_C=Math.cos(Math.PI/6), ISO_S=0.5, L3_GLOWS=['gold','orange','red','blue','cyan','green','purple','white'];
 const L3_STATUS=[['','None'],['active','Active'],['passive','Standby'],['warn','Warning'],['error','Fault']];
+// glows: tone names (tokens.json "glow") with the palette's accent first; directions of a two-colour glow (degrees on screen)
+const L3_TONES=[['accent','Accent'],...L3_GLOWS.map(g=>[g, g[0].toUpperCase()+g.slice(1)])];
+const L3_ANGLES=[['','Left → right'],['90','Top → bottom'],['45','Diagonal ↘'],['-45','Diagonal ↗'],['180','Right → left']];
+const pct=v=>`${Math.round(v*100)} %`;
+// the design's glow strength (classic 0.45, modern 1): the picture's default
+function l3GlowDef(){ try{ const g=InfraEngine.editorTheme(lookDesign()).glow; return g && typeof g.strength==='number' ? g.strength : 1; }catch(_){ return 1; } }
+// a device's glow value <-> its parts: c1 ('' none, 'default' the design's tone, a tone), c2 (second colour), angle, strength
+function glowParts(g){
+  if(g==null || g===false) return {c1:g===false?'off':''};
+  if(g===true) return {c1:'default'};
+  if(typeof g==='string') return {c1:g};
+  const cs=Array.isArray(g.colors) ? g.colors : g.tone ? [g.tone] : [];
+  return {c1:cs[0]||'default', c2:cs[1]||'', angle:g.angle, strength:g.strength};
+}
+function glowBuild(q){
+  if(!q.c1) return null; if(q.c1==='off') return false;
+  const own={...(q.angle!=null && q.c2 ? {angle:q.angle} : {}), ...(q.strength!=null ? {strength:q.strength} : {})};
+  if(q.c2) return {colors:[q.c1==='default'?'accent':q.c1, q.c2], ...own};
+  if(!Object.keys(own).length) return q.c1==='default' ? true : q.c1;
+  return {...(q.c1==='default' ? {} : {tone:q.c1}), ...own};
+}
+// a strength slider with its value (commits on release: "change")
+const l3Range=(attr, key, v, def, label)=>`<span class="fx"><input ${attr}="${key}" type="range" min="0" max="1.5" step="0.05" value="${v ?? def}" aria-label="${esc(label)}"><span class="mut" data-rv>${v==null?`${pct(def)} (default)`:pct(v)}</span></span>`;
 const isoFwd=(x,y,z,u)=>[(x-y)*ISO_C*u, (x+y)*ISO_S*u-(z||0)*u];
 const isoInvD=(sx,sy,u)=>{ const a=sx/(ISO_C*u), b=sy/(ISO_S*u); return [(a+b)/2, (b-a)/2]; };
 const snap5=v=>Math.round(v*2)/2, r2=v=>Math.round(v*100)/100;
@@ -4338,7 +4374,7 @@ function deco3(){
   return doc.deco3d;
 }
 function l3Dev(id){ const v=(lay3().iso||{})[id]; return Array.isArray(v) ? {at:v} : isPlain(v) ? {...v} : {}; }
-function l3SetDev(id, v){ const L=lay3(); L.iso=L.iso||{}; for(const k of Object.keys(v)) if(v[k]==null || v[k]===false && k!=='tag' && k!=='glow') delete v[k];
+function l3SetDev(id, v){ const L=lay3(); L.iso=L.iso||{}; for(const k of Object.keys(v)) if(v[k]==null || v[k]===false && k!=='tag' && k!=='glow' && k!=='platform') delete v[k];
   const ks=Object.keys(v); if(!ks.length) delete L.iso[id]; else if(ks.length===1 && ks[0]==='at' && v.at.length===2) L.iso[id]=v.at; else L.iso[id]=v;
   if(!Object.keys(L.iso).length) delete L.iso; }
 function l3Site(id){ const v=(lay3().sites||{})[id]; return Array.isArray(v) ? {move:v} : isPlain(v) ? {...v} : {}; }
@@ -4379,9 +4415,12 @@ function iso3d(){
   const r=DV.last, sc=DV.scenes && DV.scenes.iso; if(!r || !sc || sc instanceof Error || !ENG) return null;
   if(I3.key===sc) return I3;
   let M; try{ M=InfraEngine.normalise({model:r.model}); }catch(_){ return null; }
-  I3={key:sc, M, devOf:{}, nodes:{}, zone:{}, link:{}, deco:{}, on:{}, levels:new Set(), unit:sc.unit||40};
+  // rep: the engine's 3D layout report (device boxes, each site's platforms with members, box, height, generated pods);
+  // plats: platform id -> { id, site, title, members, box, height, generated, i (scene node) }
+  I3={key:sc, M, devOf:{}, nodes:{}, zone:{}, link:{}, deco:{}, on:{}, levels:new Set(), unit:sc.unit||40, rep:DV.scenes.isoReport||null, plats:{}};
   for(const d of M.devices) for(const m of d.members) I3.devOf[m.id]=d.id;
   for(const n of sc.nodes) if(n.use==='level' && n.id && !n.riser) I3.levels.add(n.id);
+  for(const [site, s] of Object.entries((I3.rep && I3.rep.sites) || {})) for(const p of s.platforms||[]) I3.plats[p.id]={...p, site, i:sc.nodes.findIndex(n=>n.use==='platform' && n.id===p.id)};
   sc.nodes.forEach((n,i)=>{
     for(const id of [n.id, n.for, ...[].concat(n.under||[]), ...(Array.isArray(n.on)?n.on:[])].filter(Boolean)){ const dv=I3.devOf[id]; if(dv) (I3.nodes[dv]=I3.nodes[dv]||[]).push(i); }
     if(n.id && I3.devOf[n.id] && typeof n.on==='string') I3.on[I3.devOf[n.id]]={id:n.on, level:I3.levels.has(n.on)};
@@ -4415,20 +4454,58 @@ function l3Target(e){
 const l3Sel=()=>sel.size===1 ? l3Target(idx[[...sel][0]]) : null;
 function l3LinkOpt(key){ const L=lay3().isoLinks||{}; const [ab, type]=key.split('#'), [a,b]=ab.split('>');
   for(const k of [`${a}>${b}#${type}`, `${b}>${a}#${type}`, `${a}>${b}`, `${b}>${a}`]) if(L[k]) return {key:k, v:{...L[k]}}; return {key, v:{}}; }
-// the platforms of a site in the layer
+// the platforms of a site in the layer (own platforms, and entries whose id is a pod id: that pod's title)
 const l3Plats=site=>Array.isArray(l3Site(site).platforms) ? l3Site(site).platforms.map(p=>({...p, members:[...(p.members||[])]})) : [];
+// platforms: the pods of the pods arrangement are generated by the engine (ids "<site>-pod-net|compute|storage", never
+// in the layer unless a device names one in layout.iso[id].platform or a title is set); own platforms live in
+// layout.sites[site].iso.platforms. A device's platform: a pod through its "platform" key, an own platform through
+// the platform's member list, none through "platform": false.
+const l3IsPod=(site, id)=>!!(window.InfraEngine && InfraEngine.podKeyOf && InfraEngine.podKeyOf(site, id));
+const l3PodsOn=()=>{ const I=iso3d(); return !!(I && I.rep && I.rep.arrangement && I.rep.arrangement.style==='pods'); };
+const l3PodDefault=(site, id)=>{ const p=((window.InfraEngine && InfraEngine.podPlatforms) ? InfraEngine.podPlatforms(site) : []).find(x=>x.id===id); return p ? p.title : ''; };
+// an entry worth keeping: an own platform while it has members, a pod entry while it carries a setting (title …)
+const l3KeepPlat=(site, p)=>l3IsPod(site, p.id) ? Object.keys(p).some(k=>k!=='id' && k!=='members') : p.members.length>0;
+function l3SavePlats(site, P){ const so=l3Site(site); P=P.filter(p=>l3KeepPlat(site, p)).map(p=>{ if(l3IsPod(site, p.id) && !(p.members||[]).length){ const q={...p}; delete q.members; return q; } return p; }); if(P.length) so.platforms=P; else delete so.platforms; l3SetSite(site, so); }
+// put a device on a platform: pid = a pod or own platform id, false = on none, undefined = automatic; o: its layer
+// entry (changed here, the caller saves it with l3SetDev); own member lists are updated at once
+function l3PutOnPlatform(dev, pid, o){
+  const I=iso3d(), site=I.M.byId[dev].site, mine=m=>m===dev || I.devOf[m]===dev;
+  const P=l3Plats(site).map(p=>({...p, members:p.members.filter(m=>!mine(m))}));
+  if(pid && !l3IsPod(site, pid)){ const p=P.find(x=>(x.id??`${site}-platform`)===pid); if(p) p.members.push(dev); delete o.platform; }
+  else if(pid===undefined) delete o.platform; else o.platform=pid;
+  l3SavePlats(site, P); return o;
+}
+// the platform (scene) a device stands on, null on none or on a level
+const l3OnPlat=dev=>{ const I=iso3d(), on=I && I.on[dev]; return on && !on.level && I.plats[on.id] ? I.plats[on.id] : null; };
+const l3DevName=dev=>{ const d=iso3d() && iso3d().M.byId[dev]; return (d && d.label) || dev; };
+// the platforms a device can be put on in its site: the pods (pods arrangement) and the own platforms
+function l3PlatOptions(site){
+  const I=iso3d(), out=[];
+  if(l3PodsOn() && InfraEngine.podPlatforms) for(const p of InfraEngine.podPlatforms(site)){ const s=I.plats[p.id], ov=l3Plats(site).find(x=>x.id===p.id); out.push([p.id, `${(s && s.title) || (ov && ov.title) || p.title} (automatic)`]); }
+  l3Plats(site).forEach((p,i)=>{ if(!l3IsPod(site, p.id)) out.push([p.id!=null ? p.id : `#${i}`, p.title||p.id||`Platform ${i+1}`]); });
+  return out;
+}
+// a device dropped after a drag by [dx, dy]: the platform of its site whose outline holds the centre of its footprint
+// (its own platform first, else the smallest), and the one it stood on
+function l3DropPlat(dev, dx, dy){
+  const I=iso3d(), b=I && I.rep && I.rep.devices[dev] && I.rep.devices[dev].box; if(!b) return null;
+  const c=[(b[0]+b[2])/2+dx, (b[1]+b[3])/2+dy], site=I.M.byId[dev].site, was=l3OnPlat(dev), area=p=>(p.box[2]-p.box[0])*(p.box[3]-p.box[1]);
+  const hit=Object.values(I.plats).filter(p=>p.site===site && c[0]>=p.box[0] && c[0]<=p.box[2] && c[1]>=p.box[1] && c[1]<=p.box[3]).sort((p, q)=>area(p)-area(q));
+  return {was, now:(was && hit.find(p=>p.id===was.id)) || hit[0] || null};
+}
+const PF3={sel:null};   // the selected platform in 3D (its id)
 
 /* ---------- 3D decorations (decorations.iso) ---------- */
 const D3={sel:null, pick:null, first:null};
-const D3_TYPES=[['text','Text'],['span','Dimension'],['airgap','Air gap']];
-const D3_DEF={text:'#ffffff', caption:'#9FB3CC', airgap:'#F04A4A', span:'#49C3F0', line:'#49C3F0', arrow:'#49C3F0', zone:'#49C3F0'};   // swatch of the default colour per type
-const D3_NAMES={text:'Text', caption:'Caption', span:'Dimension arrow', airgap:'Air gap', line:'Line', arrow:'Arrow', zone:'Zone', legend:'Legend rows', badge:'Badge', node:'Engine node'};
+const D3_TYPES=[['text','Text'],['span','Dimension'],['airgap','Air gap'],['glow','Glow']];
+const D3_DEF={text:'#ffffff', caption:'#9FB3CC', airgap:'#F04A4A', span:'#49C3F0', line:'#49C3F0', arrow:'#49C3F0', zone:'#49C3F0', glow:'#49C3F0'};   // swatch of the default colour per type
+const D3_NAMES={text:'Text', caption:'Caption', span:'Dimension arrow', airgap:'Air gap', line:'Line', arrow:'Arrow', zone:'Zone', legend:'Legend rows', badge:'Badge', node:'Engine node', glow:'Glow'};
 const decoById=id=>deco3().find(d=>String(d.id)===String(id));
 const decoLabel=d=>`${D3_NAMES[d.type]||d.type}${d.text?` “${d.text}”`:d.label&&typeof d.label==='string'?` “${d.label}”`:''}`;
 function decoNewId(){ const used=new Set(deco3().map(d=>String(d.id))); let i=1; while(used.has('d'+i)) i++; return 'd'+i; }
 function decoAdd(d){ deco3().push(d); D3.sel=d.id; D3.pick=null; D3.first=null; sel=new Set(); MK.sel=null; mkBar(); showInspect(); buildTabs(); l3Changed(`${decoLabel(d)} added (3D)`); }
 function decoRemove(id){ const D=deco3(), i=D.findIndex(d=>String(d.id)===String(id)); if(i<0) return; const d=D[i]; D.splice(i,1); if(D3.sel===id) D3.sel=null; l3Changed(`${decoLabel(d)} removed`); }
-function decoSelect(id){ D3.sel=id; MK.sel=null; sel=new Set(); showInspect(); $('#panel').classList.remove('collapsed'); buildTabs(); placeBars(); refreshPanel(); highlightEngine(); }
+function decoSelect(id){ D3.sel=id; PF3.sel=null; MK.sel=null; sel=new Set(); showInspect(); $('#panel').classList.remove('collapsed'); buildTabs(); placeBars(); refreshPanel(); highlightEngine(); }
 // move a decoration on the floor by [dx, dy]: points it owns move, anchored ones get an offset
 function decoShift(d, dx, dy){
   const add=p=>[r2(p[0]+dx), r2(p[1]+dy), ...p.slice(2)], off=()=>{ const o=Array.isArray(d.offset)?d.offset:[0,0]; d.offset=[r2(o[0]+dx), r2(o[1]+dy)]; if(!d.offset[0] && !d.offset[1]) delete d.offset; };
@@ -4444,6 +4521,9 @@ function l3FloorPt(e){ const svg=evwrap.querySelector('svg'), I=iso3d(); if(!svg
 function decoClick(e, target){
   const t=D3.pick, p=l3FloorPt(e); if(!p) return;
   if(t==='text'){ decoAdd({id:decoNewId(), type:'text', at:p, text:'Text', size:0.75}); return; }
+  // a glow: on a device = anchored under it (sized to it), else at the floor point (on a platform there: on its top)
+  if(t==='glow'){ const gi=target && target.closest && target.closest('[data-id]'), sid=gi && gi.getAttribute('data-id'), I=iso3d(), dev=sid && I && I.devOf[sid];
+    decoAdd(dev ? {id:decoNewId(), type:'glow', under:dev, colors:['accent']} : {id:decoNewId(), type:'glow', at:p, rx:3, ry:2, colors:['accent']}); return; }
   if(t==='span'){
     if(!D3.first){ D3.first=p; evmsg.className=''; evmsg.textContent=`Dimension: from [${p.join(', ')}] · click the end point (Esc cancels)`; return; }
     if(Math.hypot(p[0]-D3.first[0], p[1]-D3.first[1])<2){ toast('Click a point at least 2 units away (or Esc)'); return; }
@@ -4452,19 +4532,19 @@ function decoClick(e, target){
     if(!l){ toast('Click a link (line or beam) in 3D'); return; }
     decoAdd({id:decoNewId(), type:'airgap', between:[l.from, l.to], label:'AIR GAP'}); }
 }
-function d3Bar(){ return `<span class="sep"></span><span class="mkl">3D</span>`+D3_TYPES.map(([t,l])=>`<button type="button" class="btn sm${D3.pick===t?' on':''}" data-d3add="${t}" title="${t==='text'?'Click the floor in 3D to place a text':t==='span'?'Click two floor points in 3D for a dimension arrow':'Click a link in 3D to mark an air gap on it'} (3D only)">${l}</button>`).join(''); }
+function d3Bar(){ return `<span class="sep"></span><span class="mkl">3D</span>`+D3_TYPES.map(([t,l])=>`<button type="button" class="btn sm${D3.pick===t?' on':''}" data-d3add="${t}" title="${t==='text'?'Click the floor in 3D to place a text':t==='span'?'Click two floor points in 3D for a dimension arrow':t==='glow'?'Click the floor in 3D for a free glow, or a device for a glow under it':'Click a link in 3D to mark an air gap on it'} (3D only)">${l}</button>`).join(''); }
 function d3OnBar(ev){
   const b=ev.target.closest('[data-d3add]'); if(!b) return false;
   const t=b.dataset.d3add;
   if(t==='airgap' && sel.size===1){ const e=idx[[...sel][0]], l=e && e.kind==='link' ? l3LinkOfEl(e) : null; if(l){ decoAdd({id:decoNewId(), type:'airgap', between:[l.from, l.to], label:'AIR GAP'}); return true; } }
   D3.pick=D3.pick===t?null:t; D3.first=null; MK.pick=null; mkBar();
-  evmsg.className=''; evmsg.textContent=D3.pick ? (t==='text'?'Click the floor in 3D to place the text':t==='span'?'Click the start point of the dimension arrow on the floor':'Click a link in 3D for the air gap')+' (Esc cancels)' : '';
+  evmsg.className=''; evmsg.textContent=D3.pick ? (t==='text'?'Click the floor in 3D to place the text':t==='span'?'Click the start point of the dimension arrow on the floor':t==='glow'?'Click the floor for a free glow, or a device for a glow under it':'Click a link in 3D for the air gap')+' (Esc cancels)' : '';
   return true;
 }
 function decoPanel(){
   const d=decoById(D3.sel); if(!d) return null;
   const f=(k, ph, type, extra, v)=>`<input data-d3f="${k}" type="${type||'text'}" value="${esc(v ?? d[k] ?? '')}" placeholder="${esc(ph||'')}" ${extra||''}>`;
-  const where=d.on ? `on ${esc(d.on)}` : d.between ? `between ${esc(d.between.join(' and '))}` : d.at ? `at [${d.at.slice(0,2).join(', ')}]` : d.from ? `from [${[].concat(d.from).join(', ')}]` : 'free';
+  const where=d.on ? `on ${esc(d.on)}` : d.under ? `under ${esc(d.under)}` : d.between ? `between ${esc(d.between.join(' and '))}` : d.at ? `at [${d.at.slice(0,2).join(', ')}]` : d.from ? `from [${[].concat(d.from).join(', ')}]` : 'free';
   let h=headHTML('info', 'var(--accent)', esc(decoLabel(d)), `3D decoration · ${where}`, false), b='';
   if(d.type==='text' || d.type==='caption') b+=row('Text', f('text','Text'));
   if(d.type==='span' || d.type==='airgap') b+=row('Label', f('label', d.type==='airgap'?'AIR GAP':'e.g. 40 m', 'text', '', typeof d.label==='string'?d.label:''));
@@ -4472,10 +4552,67 @@ function decoPanel(){
   if(d.type==='airgap') b+=row('Length', f('length','3','number','min="1" max="12" step="0.5"'));
   if(d.type==='airgap') b+=row('Legend', f('legend','e.g. Air gap · replication only'));
   if(['text','caption','airgap','line','arrow','zone','span'].includes(d.type)) b+=row('Colour', `<span class="mksw">${[['','Default',D3_DEF[d.type]||'#49C3F0'],...MK_COLORS.slice(1)].map(([val,name,sw])=>`<button type="button" data-d3col="${val}" title="${name}" aria-label="${name}" class="${(d.color||'')===val?'on':''}" style="background:${sw}"></button>`).join('')}</span>`);
+  if(d.type==='glow'){
+    // the drawn node (its size when the decoration has none: anchored ones are sized to their device)
+    const I=iso3d(), n=I && (I.deco[d.id]||[]).map(i=>I.key.nodes[i]).find(x=>x && x.use==='glow'), r=(n && n.r) || [3, 2];
+    const cs=Array.isArray(d.colors) ? d.colors : [d.colors ?? d.color ?? d.tone].filter(Boolean), sl=(k, v, opts)=>`<select data-d3f="${k}">${opts.map(([x,y])=>`<option value="${esc(x)}" ${String(x)===String(v??'')?'selected':''}>${esc(y)}</option>`).join('')}</select>`;
+    const devs=I ? I.M.devices.filter(x=>x.site && x.views.includes('iso')) : [];
+    b+=row('Colour', sl('c1', cs[0]||'accent', L3_TONES)) + row('Gradient to', sl('c2', cs[1]||'', [['','None (one colour)'],...L3_TONES]));
+    if(cs[1]) b+=row('Direction', sl('angle', d.angle ?? '', L3_ANGLES));
+    b+=row('Width', `<span class="fx"><input data-d3f="rx" type="range" min="0.5" max="16" step="0.5" value="${d.rx ?? r[0]}" aria-label="Glow width"><span class="mut" data-rv>${d.rx ?? r[0]}</span></span>`)
+      + row('Depth', `<span class="fx"><input data-d3f="ry" type="range" min="0.5" max="16" step="0.5" value="${d.ry ?? r[1]}" aria-label="Glow depth"><span class="mut" data-rv>${d.ry ?? r[1]}</span></span>`)
+      + row('Strength', l3Range('data-d3f', 'strength', d.strength, 1, 'Strength of this glow'))
+      + row('Under device', sl('under', d.under||'', [['','None (free on the floor)'],...devs.map(x=>[x.id, `${x.label||x.id}`])]));
+  }
   if(d.type==='text' || d.type==='caption') b+=row('Direction', `<select data-d3f="dir">${[['','Along x (lower right)'],['y','Along y (lower left)']].map(([v,l])=>`<option value="${v}" ${String(d.dir||'')===v?'selected':''}>${l}</option>`).join('')}</select>`);
   b+=`<div class="fx"><button class="btn sm" data-d3b="delete">Delete</button>${d.offset?'<button class="btn sm" data-d3b="nooff">Back to its anchor</button>':''}</div>`;
-  b+=`<div class="note">Drag it in 3D to move it (half grid units); arrow keys nudge it, Delete removes it. Decorations are 3D only and part of the model (decorations.iso).</div>`;
+  b+=`<div class="note">Drag it in 3D to move it (half grid units); arrow keys nudge it, Delete removes it.${d.type==='glow'?' A glow lies on the floor or the platform under it, below the devices; strength 100 % = as the other glows.':''} Decorations are 3D only and part of the model (decorations.iso).</div>`;
   return h+`<div class="pad">${b}</div>`;
+}
+
+/* ---------- platforms in 3D: click one to select it (its devices, title, remove / dissolve) ---------- */
+// remove a platform: an own one leaves the layer (devices naming it in "platform" lose the key: automatic again); a pod
+// is dissolved: its devices get "platform": false (they keep their places), its title entry goes
+function l3RemovePlat(site, pid){
+  const I=iso3d(), L=lay3();
+  if(l3IsPod(site, pid)){ for(const dev of (I.plats[pid] && I.plats[pid].members) || []){ const o=l3Dev(dev); l3PutOnPlatform(dev, false, o); l3SetDev(dev, o); }
+    l3SavePlats(site, l3Plats(site).filter(p=>p.id!==pid)); }
+  else { l3SavePlats(site, l3Plats(site).filter(p=>(p.id ?? `${site}-platform`)!==pid));
+    for(const dev of Object.keys(L.iso||{})){ const o=l3Dev(dev); if(o.platform===pid){ delete o.platform; l3SetDev(dev, o); } } }
+  if(PF3.sel===pid) PF3.sel=null;
+}
+// rename a platform: an own one in its entry, a pod through an entry with the pod's id ("" or the default: automatic)
+function l3RenamePlat(site, pid, title){
+  const P=l3Plats(site);
+  if(l3IsPod(site, pid)){ let e=P.find(p=>p.id===pid); if(!e){ e={id:pid, members:[]}; P.push(e); } if(!title || title===l3PodDefault(site, pid)) delete e.title; else e.title=title; }
+  else { const e=P.find(p=>(p.id ?? `${site}-platform`)===pid); if(!e) return; e.title=title; }
+  l3SavePlats(site, P);
+}
+function l3PlatSelect(pid){
+  const I=iso3d(); if(viewTab!=='iso' || !I || !I.plats[pid]) return false;
+  PF3.sel=pid; D3.sel=null; MK.sel=null; sel=new Set();
+  showInspect(); $('#panel').classList.remove('collapsed'); buildTabs(); placeBars(); refreshPanel(); highlightEngine(); return true;
+}
+function platPanel(){
+  if(sel.size || D3.sel || MK.sel) return null;
+  const I=iso3d(), p=I && I.plats[PF3.sel]; if(!p) return null;
+  const pod=!!p.generated, site=(I.M.sites.find(s=>s.id===p.site)||{}).name||p.site, def=pod ? l3PodDefault(p.site, p.id) : '';
+  let b=row('Title', `<input data-pff="title" type="text" value="${esc(p.title??'')}" placeholder="${esc(def||'Title')}" aria-label="Platform title">`);
+  b+=`<div class="ish">Devices on it</div>`+(p.members.length ? p.members.map(id=>`<div class="row"><button class="btn ghost sm" data-pfb="sel:${esc(id)}" title="Select ${esc(l3DevName(id))}">${esc(l3DevName(id))}</button><button class="btn ghost sm" data-pfb="off:${esc(id)}" title="Take it off the platform (it keeps its place)">Take off</button></div>`).join('') : `<div class="note">None.</div>`);
+  b+=`<div class="fx"><button class="btn sm" data-pfb="del" title="${pod?'Every device of the pod stands on the floor (each gets platform: none)':'The platform goes; its devices are placed as without it'}">${pod?'Dissolve pod':'Remove platform'}</button>${pod && p.title!==def?'<button class="btn sm" data-pfb="autotitle">Automatic title</button>':''}</div>`;
+  b+=`<div class="note">${pod?'An automatic pod of the Pods arrangement: its devices come from their tier. ':''}A device joins or leaves a platform in its own 3D layout section (Platform), or by dragging it onto a platform's outline or off it onto free floor.</div>`;
+  return headHTML('info', 'var(--accent)', esc(p.title||p.id), `3D platform · ${pod?'automatic pod':'own platform'} · ${esc(site)} · ${p.members.length} device${p.members.length===1?'':'s'}`, false)+`<div class="pad">${b}</div>`;
+}
+function platChange(tg){
+  const I=iso3d(), p=I && I.plats[PF3.sel]; if(!p || tg.dataset.pff!=='title') return;
+  l3RenamePlat(p.site, p.id, tg.value.trim()); l3Changed(`Platform renamed to “${tg.value.trim() || l3PodDefault(p.site, p.id)}”`);
+}
+function platClick(b){
+  const I=iso3d(), p=I && I.plats[PF3.sel]; if(!p) return; const op=b.dataset.pfb, title=p.title||p.id;
+  if(op.startsWith('sel:')){ PF3.sel=null; const dev=op.slice(4), el=DV.last && DV.last.elOf[dev]; if(el && idx[el]){ sel=new Set([el]); showInspect(); buildTabs(); placeBars(); } refreshPanel(); highlightEngine(); return; }
+  if(op.startsWith('off:')){ const dev=op.slice(4), o=l3Dev(dev); l3PutOnPlatform(dev, false, o); l3SetDev(dev, o); l3Changed(`${l3DevName(dev)} left platform ${title} · ${MODK}+Z undoes`); return; }
+  if(op==='autotitle'){ l3RenamePlat(p.site, p.id, ''); l3Changed(`Platform ${l3PodDefault(p.site, p.id)}: automatic title`); return; }
+  if(op==='del'){ const n=p.members.length; l3RemovePlat(p.site, p.id); l3Changed(p.generated ? `Pod ${title} dissolved: ${n} device${n===1?'':'s'} on the floor · ${MODK}+Z undoes` : `Platform ${title} removed · ${MODK}+Z undoes`); }
 }
 
 /* the panel section */
@@ -4490,38 +4627,51 @@ function l3Panel(){
       + row('Device size', s('style-scale', null, st.scale??'', [['','Default (1)'],[0.5,'0.5'],[0.6,'0.6'],[0.75,'0.75'],[0.85,'0.85'],[1.2,'1.2']]))
       + row('Legend', s('style-legend', null, st.legend===false?'off':typeof st.legend==='string'?st.legend:'', [['','Bottom left'],['top-left','Top left'],['top-right','Top right'],['bottom-right','Bottom right'],['auto','Freest corner'],['off','Off']]))
       + row('Name tags', s('style-tags', null, st.tags===false?'off':'', [['','On every device'],['off','Only where set (hero, own tag)']]))
+      + row('Glow strength', l3Range('data-l3', 'style-glow', isPlain(st.glow) && typeof st.glow.strength==='number' ? st.glow.strength : typeof st.glow==='number' ? st.glow : null, l3GlowDef(), 'Glow strength of the whole 3D picture')
+        + (st.glow!=null ? `<button class="btn ghost sm" data-l3b="style-glow-reset" title="Back to the design's strength">Default</button>` : ''))
       + (nd ? row('Decorations', `<span class="mut">${nd} (click one in 3D to edit it)</span>`) : '')
       + `<div class="note">3D is generated from the drawing. Drag devices in 3D to place them, select a site to shape its zone, select a link to route it. Your 3D changes are kept as a layer on top of the model.</div>`); }
   if(t.kind==='device'){
     const o=l3Dev(t.id), I=iso3d(), d=I.M.byId[t.id], cl=d.members.length>1, on=I.on[t.id], site=d.site;
     const size=Array.isArray(o.size)?'custom':typeof o.size==='string'?o.size:o.scale??'';
     const place=on && on.level ? `on level ${esc(on.id)}${o.move?` · moved by [${o.move.slice(0,2).join(', ')}]`:''}` : o.at?`[${o.at.slice(0,2).join(', ')}]${o.at[2]?` · height ${o.at[2]}`:''} (pinned)`:o.near?`next to ${esc(o.near)}${o.side?` (${esc(o.side)})`:''}`:o.move?`moved by [${o.move.slice(0,2).join(', ')}]`:'automatic';
-    const plats=site ? l3Plats(site) : [], pf=plats.findIndex(p=>p.members.includes(t.id));
+    // platform: the one it stands on in the scene (a pod, an own platform), the pods and own platforms to choose from
+    const popts=site ? l3PlatOptions(site) : [], op=l3OnPlat(t.id), ownI=site ? l3Plats(site).findIndex(p=>p.members.some(m=>m===t.id || I.devOf[m]===t.id)) : -1;
+    const pcur=op && popts.some(x=>x[0]===op.id) ? op.id : op && ownI>=0 ? (popts.some(x=>x[0]===`#${ownI}`) ? `#${ownI}` : String(l3Plats(site)[ownI].id)) : '';
+    const pf=op || ownI>=0 || 'platform' in o ? 0 : -1;
     const tg=isPlain(o.tag)?o.tag:{};
+    // glow: an own value, or the hero's default one; gradient and strength need a glow
+    const gp=glowParts(o.glow), glowOn=(gp.c1 && gp.c1!=='off') || (o.hero && o.glow==null);
     const body=row('Place', `<span class="mut">${place}</span>`)
       + row('Size', s('size', null, size, [['','Automatic'],['small','Small'],['slim','Slim'],['large','Large'],[0.5,'0.5 ×'],[0.6,'0.6 ×'],[0.8,'0.8 ×'],[1.25,'1.25 ×'],[1.5,'1.5 ×'],...(Array.isArray(o.size)?[['custom',`Custom ${o.size.join(' × ')}`]]:[])]))
       + (cl ? row('Cluster', s('stack', null, o.stack||'', [['','Automatic'],['up','Stacked'],['row','Side by side']])) : '')
-      + row('Glow', s('glow', null, o.glow===false?'off':o.glow===true?'default':typeof o.glow==='string'?o.glow:'', [['','None'],['default','Accent'],...L3_GLOWS.map(g=>[g, g[0].toUpperCase()+g.slice(1)]),...(o.hero?[['off','Off (hero without glow)']]:[])]))
+      + row('Glow', s('glow', null, gp.c1, [['','None'],['default','Default tone'],...L3_TONES,...(o.hero?[['off','Off (hero without glow)']]:[])]))
+      + (glowOn ? row('Gradient to', s('glow2', null, gp.c2||'', [['','None (one colour)'],...L3_TONES]))
+        + (gp.c2 ? row('Direction', s('glowangle', null, gp.angle ?? '', L3_ANGLES)) : '')
+        + row('Glow strength', l3Range('data-l3', 'glowstr', gp.strength, 1, 'Strength of this glow')) : '')
       + `<label class="chk"><input type="checkbox" data-l3="hero" ${o.hero?'checked':''}>Hero (larger, glowing, bigger tag)</label>`
       + `<label class="chk"><input type="checkbox" data-l3="tag" ${o.tag===false?'':'checked'}>Name tag</label>`
       + (o.tag!==false ? row('Tag status', s('tagstatus', null, tg.status||'', L3_STATUS)) : '')
-      + (site && !(on && on.level) ? row('Platform', s('platform', null, pf<0?'':String(pf), [['','None'],...plats.map((p,i)=>[String(i), p.title||p.id||`Platform ${i+1}`]),['new','New platform…']])) : '')
-      + `<div class="fx"><button class="btn sm" data-l3b="reset-place" ${o.at||o.move||o.near||o.lift?'':'disabled'}>Automatic place</button><button class="btn sm" data-l3b="reset-dev" ${Object.keys(o).length?'':'disabled'}>Reset 3D</button></div>`
+      + (site && !(on && on.level) ? row('Platform', s('platform', null, pcur, [['','None'],...popts,['new','New platform…']])) : '')
+      + `<div class="fx"><button class="btn sm" data-l3b="reset-place" ${o.at||o.move||o.near||o.lift||'platform' in o?'':'disabled'}>Automatic place</button><button class="btn sm" data-l3b="reset-dev" ${Object.keys(o).length?'':'disabled'}>Reset 3D</button></div>`
       + `<div class="note">Drag it in 3D to move it (snaps to half a grid unit), Shift+drag to lift it. Arrow keys nudge it, Alt+Up / Down change its height.</div>`;
     return sec('l3', '3D layout', Object.keys(o).length||pf>=0?'customised':'automatic', body);
   }
   if(t.kind==='site'){
     const o=l3Site(t.id), lab=isPlain(o.label)?o.label:{}, plats=l3Plats(t.id), lv=Array.isArray(o.levels)?o.levels:[];
+    const ownP=plats.map((p,i)=>({p,i})).filter(x=>!l3IsPod(t.id, x.p.id)), pods=Object.values(iso3d().plats).filter(q=>q.site===t.id && q.generated);
     const body=row('Zone', `<span class="mut">${o.zone?`custom · ${o.zone.length} corners`:'automatic rectangle'}</span>`)
       + row('Moved', `<span class="mut">${o.move?`by [${o.move.join(', ')}]`:'no'}</span>`)
       + (o.zone ? '' : `<label class="chk"><input type="checkbox" data-l3="site-fit" ${o.fit?'checked':''}>Zone fits this site's devices</label>`)
       + row('Label edge', s('lab-edge', null, typeof lab.edge==='number'?'':lab.edge||'', [['','Automatic (front)'],['front','Front'],['back','Back'],['left','Left'],['right','Right']]))
       + row('Along the edge', `<input data-l3="lab-at" type="range" min="0" max="1" step="0.05" value="${lab.at??0.5}" aria-label="Label place along the edge">`)
       + row('Label size', s('lab-size', null, lab.size??'', [['','Default (1.2)'],[0.8,'0.8'],[1,'1'],[1.6,'1.6'],[2,'2']]))
-      + (plats.length ? `<div class="ish">Platforms</div>`+plats.map((p,i)=>`<div class="row"><input data-l3pf="${i}" type="text" value="${esc(p.title??'')}" placeholder="Title" aria-label="Platform title"><span class="mut">${p.members.length} device${p.members.length===1?'':'s'}</span><button class="btn ghost sm" data-l3b="pf-del:${i}" title="Remove the platform">Remove</button></div>`).join('') : '')
+      + (ownP.length ? `<div class="ish">Platforms</div>`+ownP.map(({p,i})=>{ const sp=iso3d().plats[p.id ?? `${t.id}-platform`], n=sp ? sp.members.length : p.members.length;
+          return `<div class="row"><input data-l3pf="${i}" type="text" value="${esc(p.title??'')}" placeholder="Title" aria-label="Platform title">${sp?`<button class="btn ghost sm" data-pfgo="${esc(sp.id)}" title="Select the platform: its devices">${n} device${n===1?'':'s'}</button>`:`<span class="mut">${n} device${n===1?'':'s'}</span>`}<button class="btn ghost sm" data-l3b="pf-del:${i}" title="Remove the platform">Remove</button></div>`; }).join('') : '')
+      + (pods.length ? row('Automatic pods', `<span class="fx">${pods.map(q=>`<button class="btn ghost sm" data-pfgo="${esc(q.id)}" title="Select the pod: its devices and title">${esc(q.title||q.id)} · ${q.members.length}</button>`).join('')}</span>`) : '')
       + (lv.length ? row('Levels', `<span class="mut">${lv.map(x=>esc(x.title||x.id||'')).join(', ')} (JSON)</span>`) : '')
       + `<div class="fx"><button class="btn sm" data-l3b="reset-zone" ${o.zone?'':'disabled'}>Automatic zone</button><button class="btn sm" data-l3b="reset-move" ${o.move?'':'disabled'}>Back to its place</button><button class="btn sm" data-l3b="reset-label" ${o.label?'':'disabled'}>Automatic label</button></div>`
-      + `<div class="note">Drag a zone corner in 3D, drag a small mid handle to add a corner, Alt+click a corner to remove it. The centre handle moves the site with its pinned devices. A device joins a platform in its own 3D layout section.</div>`;
+      + `<div class="note">Drag a zone corner in 3D, drag a small mid handle to add a corner, Alt+click a corner to remove it. The centre handle moves the site with its pinned devices. A device joins a platform in its own 3D layout section; click a platform in 3D for its devices.</div>`;
     return sec('l3', '3D layout', o.zone||o.move||o.label||o.fit||plats.length?'customised':'automatic', body);
   }
   const {v}=l3LinkOpt(t.id), st=isPlain(v.step)?v.step:v.step!=null?{n:v.step}:{};
@@ -4535,9 +4685,20 @@ function l3Panel(){
   return sec('l3', '3D layout', Object.keys(v).length?'customised':'automatic', body);
 }
 function l3Changed(msg){ commit(); derive(); refreshPanel(); if(msg) toast(msg, 1600); }
+pbody.addEventListener('input', ev=>{ const tg=ev.target; if(tg.type!=='range' || !tg.dataset || !(tg.dataset.l3 || tg.dataset.d3f)) return;
+  const o=tg.parentElement && tg.parentElement.querySelector('[data-rv]'); if(o) o.textContent=['rx','ry'].includes(tg.dataset.d3f) ? tg.value : pct(+tg.value); });
 pbody.addEventListener('change', ev=>{
   const tg=ev.target, k=tg.dataset && tg.dataset.l3, df=tg.dataset && tg.dataset.d3f, pi=tg.dataset && tg.dataset.l3pf;
+  if(tg.dataset && tg.dataset.pff){ platChange(tg); return; }
   if(df!=null){ const d=decoById(D3.sel); if(!d) return; const v=tg.value;
+    if(d.type==='glow' && ['c1','c2','angle','rx','ry','strength','under'].includes(df)){
+      const cs=Array.isArray(d.colors) ? [...d.colors] : [d.colors ?? d.color ?? d.tone ?? 'accent']; delete d.color; delete d.tone;
+      if(df==='c1'){ cs[0]=v; d.colors=cs; } else if(df==='c2'){ if(v) cs[1]=v; else { cs.length=1; delete d.angle; } d.colors=cs; }
+      else if(df==='angle'){ if(v==='') delete d.angle; else d.angle=+v; }
+      else if(df==='rx' || df==='ry' || df==='strength') d[df]=+v;
+      else if(df==='under'){ const I=iso3d(), n=I && (I.deco[d.id]||[]).map(i=>I.key.nodes[i]).find(x=>x && x.use==='glow');
+        if(v){ d.under=v; delete d.at; delete d.offset; delete d.on; } else { if(n) d.at=[r2(n.at[0]), r2(n.at[1])]; delete d.under; delete d.on; delete d.offset; } }
+      l3Changed(`${decoLabel(d)} changed`); return; }
     if(df==='size' || df==='length'){ if(v==='') delete d[df]; else d[df]=+v; } else if(v==='') delete d[df]; else d[df]=v;
     l3Changed(`${decoLabel(d)} changed`); return; }
   if(pi!=null){ const t=l3Sel(); if(!t || t.kind!=='site') return; const o=l3Site(t.id), P=l3Plats(t.id); if(!P[+pi]) return; P[+pi].title=tg.value; o.platforms=P; l3SetSite(t.id, o); l3Changed(`Platform renamed to “${tg.value}”`); return; }
@@ -4546,20 +4707,28 @@ pbody.addEventListener('change', ev=>{
   if(k.startsWith('style-')){ const st={...(lay3().isoStyle||{})};
     if(k==='style-arr'){ l3Arrange(v); return; }
     if(k==='style-hub') st.hub=v||null; else if(k==='style-routing') st.routing=v||null;
-    else if(k==='style-scale') st.scale=v===''?null:+v; else if(k==='style-legend') st.legend=v===''?null:v==='off'?false:v; else st.tags=v==='off'?false:null;
+    else if(k==='style-scale') st.scale=v===''?null:+v; else if(k==='style-legend') st.legend=v===''?null:v==='off'?false:v;
+    else if(k==='style-glow'){ const g=isPlain(st.glow)?{...st.glow}:{}; g.strength=+v; st.glow=g; l3SetStyle(st); l3Changed(`3D glow strength ${pct(+v)}`); return; }
+    else st.tags=v==='off'?false:null;
     l3SetStyle(st); l3Changed('3D layout changed'); return; }
   const t=l3Sel(); if(!t) return;
   if(t.kind==='device'){ const o=l3Dev(t.id);
     if(k==='size'){ if(v==='custom') return; delete o.size; delete o.scale; if(['small','slim','large'].includes(v)) o.size=v; else if(v!=='') o.scale=+v; }
     else if(k==='stack') o.stack=v||null;
-    else if(k==='glow') o.glow=v===''?null:v==='off'?false:v==='default'?true:v;
+    else if(k==='glow' || k==='glow2' || k==='glowangle' || k==='glowstr'){ const q=glowParts(o.glow);
+      if(!q.c1 && o.hero && k!=='glow') q.c1='default';   // a hero's default glow gets a gradient or strength
+      if(k==='glow') q.c1=v; else if(k==='glow2') q.c2=v; else if(k==='glowangle') q.angle=v===''?undefined:+v; else q.strength=+v;
+      o.glow=glowBuild(q); }
     else if(k==='hero') o.hero=v||null;
     else if(k==='tag') o.tag=v?null:false;
     else if(k==='tagstatus'){ const tg2=isPlain(o.tag)?{...o.tag}:{}; if(v) tg2.status=v; else delete tg2.status; o.tag=Object.keys(tg2).length?tg2:null; }
-    else if(k==='platform'){ const site=iso3d().M.byId[t.id].site, so=l3Site(site); let P=l3Plats(site).map(p=>({...p, members:p.members.filter(m=>m!==t.id)}));
-      if(v==='new'){ const used=new Set(P.map(p=>p.id)); let n=1; while(used.has(`${site}-platform-${n}`)) n++; P.push({id:`${site}-platform-${n}`, title:'PLATFORM', members:[t.id]}); }
-      else if(v!=='' && P[+v]) P[+v].members.push(t.id);
-      P=P.filter(p=>p.members.length); if(P.length) so.platforms=P; else delete so.platforms; l3SetSite(site, so); l3Changed(`${t.id}: ${v===''?'off its platform':'on a platform'} (3D)`); return; }
+    else if(k==='platform'){ const site=iso3d().M.byId[t.id].site, P=l3Plats(site); let pid=v, title='';
+      // a new own platform, or an own one without an id (it gets one, so the device can name it)
+      if(v==='new'){ const used=new Set(P.map(p=>p.id)); let n=1; while(used.has(`${site}-platform-${n}`)) n++; pid=`${site}-platform-${n}`; title='PLATFORM'; P.push({id:pid, title, members:[]}); l3SetSite(site, {...l3Site(site), platforms:P}); }
+      else if(v.startsWith('#') && P[+v.slice(1)]){ const used=new Set(P.map(p=>p.id)); let n=1; while(used.has(`${site}-platform-${n}`)) n++; pid=`${site}-platform-${n}`; P[+v.slice(1)].id=pid; title=P[+v.slice(1)].title||pid; l3SetSite(site, {...l3Site(site), platforms:P}); }
+      else if(v){ const op=(l3PlatOptions(site).find(x=>x[0]===v)||[])[1]; title=op||v; }
+      l3PutOnPlatform(t.id, v==='' ? false : pid, o); l3SetDev(t.id, o);
+      l3Changed(v==='' ? `${l3DevName(t.id)}: on no platform (3D)` : `${l3DevName(t.id)}: on platform ${title}`); return; }
     l3SetDev(t.id, o); l3Changed(`${t.id}: 3D ${k==='tagstatus'?'tag status':k} changed`); return; }
   if(t.kind==='site'){ const o=l3Site(t.id), lab=isPlain(o.label)?{...o.label}:{};
     if(k==='site-fit'){ o.fit=v?true:null; l3SetSite(t.id, o); l3Changed(`Site ${t.id}: zone ${v?'fits its devices':'automatic'}`); return; }
@@ -4575,17 +4744,21 @@ pbody.addEventListener('change', ev=>{
     l3SetLink(key, o); l3Changed(`Link ${t.id.split('#')[0]}: 3D ${k==='lstyle'?'style':k==='llabel'?'label':'step'} changed`); }
 });
 pbody.addEventListener('click', ev=>{
+  const pb=ev.target.closest('button[data-pfb]'); if(pb){ platClick(pb); return; }
+  const pg=ev.target.closest('button[data-pfgo]'); if(pg){ l3PlatSelect(pg.dataset.pfgo); return; }
   const c=ev.target.closest('button[data-d3col]');
   if(c){ const d=decoById(D3.sel); if(!d) return; if(c.dataset.d3col) d.color=c.dataset.d3col; else delete d.color; l3Changed(`${decoLabel(d)}: colour changed`); return; }
   const db=ev.target.closest('button[data-d3b]');
   if(db){ const d=decoById(D3.sel); if(!d) return; if(db.dataset.d3b==='delete') decoRemove(d.id); else { delete d.offset; l3Changed(`${decoLabel(d)}: back to its anchor`); } return; }
-  const b=ev.target.closest('button[data-l3b]'); if(!b || b.disabled) return; const t=l3Sel(), op=b.dataset.l3b; if(!t) return;
-  if(op==='reset-place'){ const o=l3Dev(t.id); for(const k of ['at','move','near','side','gap','align','lift','rightOf','leftOf','frontOf','behind']) delete o[k]; l3SetDev(t.id, o); l3Changed(`${t.id}: automatic 3D place`); }
+  const b=ev.target.closest('button[data-l3b]'); if(!b || b.disabled) return; const t=l3Sel(), op=b.dataset.l3b;
+  if(op==='style-glow-reset'){ const st={...(lay3().isoStyle||{})}; st.glow=null; l3SetStyle(st); l3Changed('3D glow strength: design default'); return; }
+  if(!t) return;
+  if(op==='reset-place'){ const o=l3Dev(t.id); for(const k of ['at','move','near','side','gap','align','lift','rightOf','leftOf','frontOf','behind','platform']) delete o[k]; l3SetDev(t.id, o); l3Changed(`${t.id}: automatic 3D place`); }   // the platform follows the place: automatic (its pod), own member lists stay
   else if(op==='reset-dev'){ l3SetDev(t.id, {}); l3Changed(`${t.id}: 3D reset`); }
   else if(op==='reset-zone'){ const o=l3Site(t.id); delete o.zone; l3SetSite(t.id, o); l3Changed(`Site ${t.id}: automatic zone`); }
   else if(op==='reset-move'){ const o=l3Site(t.id); delete o.move; l3SetSite(t.id, o); l3Changed(`Site ${t.id}: back to its automatic place`); }
   else if(op==='reset-label'){ const o=l3Site(t.id); delete o.label; l3SetSite(t.id, o); l3Changed(`Site ${t.id}: automatic label`); }
-  else if(op.startsWith('pf-del:')){ const o=l3Site(t.id), P=l3Plats(t.id); P.splice(+op.slice(7), 1); if(P.length) o.platforms=P; else delete o.platforms; l3SetSite(t.id, o); l3Changed(`Site ${t.id}: platform removed`); }
+  else if(op.startsWith('pf-del:')){ const P=l3Plats(t.id), gone=P[+op.slice(7)]; if(gone) l3RemovePlat(t.id, gone.id ?? `${t.id}-platform`); l3Changed(`Site ${t.id}: platform removed`); }
   else if(op==='reset-route'){ const {key, v}=l3LinkOpt(t.id); delete v.via; l3SetLink(key, v); l3Changed('Link: automatic 3D route'); }
   else if(op==='reset-link'){ const {key}=l3LinkOpt(t.id); l3SetLink(key, {}); l3Changed('Link: 3D reset'); }
 });
@@ -4597,6 +4770,10 @@ function l3Handles(svg){
   const I=iso3d(); if(viewTab!=='iso' || !I) return;
   const u=I.unit, z=(evView.iso||{z:1}).z;
   if(D3.sel){ for(const i of I.deco[D3.sel]||[]) for(const g of svg.querySelectorAll(`[data-n="${i}"]`)){ try{ const b=g.getBBox(); g.insertAdjacentHTML('beforeend', `<rect class="wb-l3" x="${b.x-4}" y="${b.y-4}" width="${b.width+8}" height="${b.height+8}" rx="4" fill="none" stroke="#F2C230" stroke-width="${2/z}" stroke-dasharray="${6/z} ${4/z}" pointer-events="none"/>`); }catch(_){} } }
+  // the selected platform: its top outline
+  const pfs=PF3.sel && !sel.size && I.plats[PF3.sel];
+  if(pfs){ const [x0, y0, x1, y1]=pfs.box, P=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]].map(q=>isoFwd(q[0], q[1], pfs.height||0, u));
+    svg.insertAdjacentHTML('beforeend', `<polygon class="wb-l3" points="${P.map(q=>q.join(',')).join(' ')}" fill="#F2C230" fill-opacity="0.1" stroke="#F2C230" stroke-width="${2.5/z}" pointer-events="none"/>`); }
   const t=l3Sel(); if(!t) return;
   let h='';
   if(t.kind==='site'){
@@ -4648,7 +4825,7 @@ function l3Down(e, svg, tg, id){
   if(!id || id.startsWith('note:')) return null;
   if(id.startsWith('deco:')){ const did=id.slice(5).split(':')[0], d=decoById(did); if(!d) return null;
     const gs=[...new Set((I.deco[did]||[]).flatMap(n=>[...svg.querySelectorAll(`[data-n="${n}"]`)]))];
-    if(D3.sel!==did){ D3.sel=did; MK.sel=null; sel=new Set(); showInspect(); buildTabs(); refreshPanel(); highlightEngine(); }
+    if(D3.sel!==did){ D3.sel=did; PF3.sel=null; MK.sel=null; sel=new Set(); showInspect(); buildTabs(); refreshPanel(); highlightEngine(); }
     return {mode:'l3-deco', did, gs, p0:userPt(svg, e.clientX, e.clientY), u:I.unit, moved:false}; }
   const dev=I.devOf[id] || (I.M.byId[id] ? id : null); if(!dev) return null;
   const cloud=I.M.byId[dev].t.tier==='outside';
@@ -4685,9 +4862,13 @@ function l3Up(e, d){
     const o=l3Dev(d.dev);
     if(d.level){ const mv=Array.isArray(o.move)?o.move:[0,0]; o.move=[r2(mv[0]+d.to[0]-d.base[0]), r2(mv[1]+d.to[1]-d.base[1])]; if(!o.move[0] && !o.move[1]) delete o.move; }
     else { o.at=d.to[2] ? d.to : d.to.slice(0,2); for(const k of ['move','near','side','gap','align','lift','rightOf','leftOf','frontOf','behind']) delete o[k]; }
+    // its platform: dropped inside a platform's outline (its own first) it stands on that one, on free floor on none
+    const pl=!d.level && !d.cloud ? l3DropPlat(d.dev, d.to[0]-d.base[0], d.to[1]-d.base[1]) : null; let msg=null;
+    if(pl && pl.now){ l3PutOnPlatform(d.dev, pl.now.id, o); if(!pl.was || pl.was.id!==pl.now.id) msg=`${l3DevName(d.dev)} joined platform ${pl.now.title||pl.now.id}${pl.was?` (left ${pl.was.title||pl.was.id})`:''} · ${MODK}+Z undoes`; }
+    else if(pl && pl.was){ l3PutOnPlatform(d.dev, false, o); msg=`${l3DevName(d.dev)} left platform ${pl.was.title||pl.was.id} · ${MODK}+Z undoes`; }
     l3SetDev(d.dev, o);
-    const el=DV.last.elOf[d.dev]; if(el && idx[el]) sel=new Set([el]); D3.sel=null;
-    l3Changed(d.level ? `${d.dev}: moved on its level` : `${d.dev}: pinned in 3D at [${o.at.join(', ')}]`); return; }
+    const el=DV.last.elOf[d.dev]; if(el && idx[el]) sel=new Set([el]); D3.sel=null; PF3.sel=null;
+    l3Changed(d.level ? `${d.dev}: moved on its level` : msg || `${d.dev}: pinned in 3D at [${o.at.join(', ')}]`); if(msg) toast(msg, 3200); return; }
   if(d.mode==='l3-deco'){ const dd=decoById(d.did); if(!d.moved || !d.delta || !dd || (!d.delta[0] && !d.delta[1])){ renderEngine(); return; }
     decoShift(dd, d.delta[0], d.delta[1]); l3Changed(`${decoLabel(dd)} moved (3D)`); return; }
   if(d.mode==='l3-route'){ if(!d.moved || !d.to){ renderEngine(); return; }
@@ -4711,7 +4892,7 @@ window.addEventListener('pointercancel', ()=>{ const d=evDrag; if(d && d.mode.st
 // Esc cancels adding a decoration
 function l3KeyDown(ev){
   if(viewTab!=='iso') return false;
-  if(ev.key==='Escape' && (D3.pick || D3.sel)){ ev.preventDefault(); D3.pick=null; D3.first=null; D3.sel=null; evmsg.textContent=''; mkBar(); refreshPanel(); highlightEngine(); return true; }
+  if(ev.key==='Escape' && (D3.pick || D3.sel || PF3.sel)){ ev.preventDefault(); D3.pick=null; D3.first=null; D3.sel=null; PF3.sel=null; evmsg.textContent=''; mkBar(); refreshPanel(); highlightEngine(); return true; }
   if((ev.key==='Delete' || ev.key==='Backspace') && D3.sel && !sel.size){ ev.preventDefault(); decoRemove(D3.sel); return true; }
   if(!ev.key.startsWith('Arrow')) return false;
   const st=ev.shiftKey?2:0.5, dx=ev.key==='ArrowRight'?st:ev.key==='ArrowLeft'?-st:0, dy=ev.key==='ArrowDown'?st:ev.key==='ArrowUp'?-st:0;
@@ -4723,10 +4904,12 @@ function l3KeyDown(ev){
   else { x+=dx; y+=dy; }
   if(level){ const mv=Array.isArray(o.move)?o.move:[0,0]; o.move=[r2(mv[0]+x-b[0]), r2(mv[1]+y-b[1])]; if(!o.move[0] && !o.move[1]) delete o.move; l3SetDev(t.id, o); l3Changed(`${t.id}: moved on its level`); return true; }
   o.at=z ? [r2(x), r2(y), z] : [r2(x), r2(y)]; for(const k of ['move','near','side','gap','align','lift','rightOf','leftOf','frontOf','behind']) delete o[k];
+  { const op=l3OnPlat(t.id); if(op && op.generated) o.platform=op.id; }   // a nudge keeps it on its pod (an own platform keeps it by its member list)
   l3SetDev(t.id, o); l3Changed(`${t.id}: [${o.at.join(', ')}]`); return true;
 }
 // Issues: overrides of the 3D layer and decorations that no longer apply, with "Drop it"
 const L3_WHY={device:'The model changed since this 3D override was set, so it is ignored. Drop it, or rename the device back.',
+  'platform-ref':'The platform it was put on is gone (or belongs to another site), so it stands where the arrangement puts it. Drop it, or choose a platform again.',
   ref:'The device it is placed next to is gone, so it stands at its automatic place. Drop the reference, or rename that device back.',
   row:'A device of its 3D row is gone. Drop it from the row, or rename the device back.',
   site:'The site is gone, so its 3D layout (zone, label, platforms) is ignored. Drop it, or rename the site back.',
@@ -4744,11 +4927,12 @@ function l3Drop(kind, key, member){
   const L=lay3();
   if(kind==='device' && L.iso) delete L.iso[key];
   else if(kind==='ref'){ const o=l3Dev(key); for(const k of ['near','side','gap','align', member].filter(Boolean)) delete o[k]; l3SetDev(key, o); }
+  else if(kind==='platform-ref'){ const o=l3Dev(key); delete o.platform; l3SetDev(key, o); }
   else if(kind==='row'){ const o=l3Dev(key); if(Array.isArray(o.row)){ o.row=o.row.filter(m=>m!==member); if(!o.row.length){ delete o.row; delete o.rowDir; delete o.rowGap; } l3SetDev(key, o); } }
   else if(kind==='site' && L.sites) delete L.sites[key];
   else if(kind==='link' && L.isoLinks) delete L.isoLinks[key];
   else if(kind==='platform' || kind==='level'){ const o=l3Site(key), list=kind==='platform'?'platforms':'levels';
-    if(Array.isArray(o[list])){ o[list]=o[list].map(p=>({...p, members:(p.members||[]).filter(m=>m!==member)})).filter(p=>p.members.length); if(!o[list].length) delete o[list]; l3SetSite(key, o); } }
+    if(Array.isArray(o[list])){ o[list]=o[list].map(p=>({...p, members:(p.members||[]).filter(m=>m!==member)})).filter(p=>p.members.length || kind==='platform' && l3KeepPlat(key, p)); if(!o[list].length) delete o[list]; l3SetSite(key, o); } }
   else if(kind==='decoration'){ const D=deco3(), i=D.findIndex(d=>String(d.id ?? '')===key || (!d.id && d.type===key)); if(i>=0) D.splice(i,1); if(D3.sel===key) D3.sel=null; }
   for(const k of ['iso','sites','isoLinks']) if(L[k] && !Object.keys(L[k]).length) delete L[k];
   l3Changed(kind==='decoration' ? '3D decoration dropped' : '3D override dropped');

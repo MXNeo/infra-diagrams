@@ -4,10 +4,12 @@
 //   layout.sites[id].iso  per site: move, zone outline, label, platforms, levels
 //   layout.isoLinks[key]  per link or relation ("<from>><to>#<type>", or "<from>><to>"): style, route, step marker
 //   layout.isoStyle       the whole picture: device scale, gaps, margins, legend corner, framing
-//   decorations.iso       free engine nodes (text, caption, span, air gap, line, arrow, zone, legend rows, badge, node),
+//   decorations.iso       free engine nodes (text, caption, span, air gap, line, arrow, zone, legend rows, badge, node, glow),
 //                         optionally anchored to model ids like annotations
 // Directions are scene axes, the same in every site (mirrored ones too): "right" = +x (to the lower right on screen),
 // "left" = -x, "front" = +y (to the lower left), "back" = -y; z is up. Units are floor grid units.
+
+import { podKeyOf } from './iso-arrange.mjs';
 
 export const isObj = v => v != null && typeof v === 'object' && !Array.isArray(v);
 const r2 = v => Math.round(v * 100) / 100;
@@ -64,6 +66,13 @@ export function isoLayoutIssues(M) {
     if (!isObj(v)) continue;
     for (const k of ['near', ...Object.keys(SIDE_KEYS)]) if (typeof v[k] === 'string' && !dev(v[k])) out.push({ kind: 'ref', key: id, ref: k, text: `3D layout of "${id}": "${k}": "${v[k]}" is no device any more (automatic place used)` });
     for (const m of Array.isArray(v.row) ? v.row : []) if (!dev(m)) out.push({ kind: 'row', key: id, member: m, text: `3D layout of "${id}": row member "${m}" is no device any more` });
+    // "platform": false, a pod id of its site (pods; quietly ignored in another arrangement) or an own platform id of its site
+    if ('platform' in v && v.platform !== false && v.platform != null) {
+      const s = devOf(id).site, so = isObj(lay.sites?.[s]?.iso) ? lay.sites[s].iso : {};
+      const own = (Array.isArray(so.platforms) ? so.platforms : []).some(p => isObj(p) && p.id === v.platform && !podKeyOf(s, p.id));
+      if (typeof v.platform !== 'string' || s == null || !(podKeyOf(s, v.platform) || own)) out.push({ kind: 'platform-ref', key: id, ref: 'platform',
+        text: `3D layout of "${id}": "platform": ${JSON.stringify(v.platform)} is no platform of ${s == null ? 'a site' : `site "${s}"`} any more (ignored)` });
+    }
   }
   for (const [id, v] of Object.entries(lay.sites ?? {})) {
     if (!M.sites.some(s => s.id === id)) { if (v?.iso != null) out.push({ kind: 'site', key: id, text: `3D layout of site "${id}": no such site any more` }); continue; }
@@ -89,7 +98,19 @@ export function isoLayoutIssues(M) {
 }
 
 // "glow" value -> glow node params (as engine/scene.mjs glowOf, without importing the engine)
-export const glowSpec = v => (v === true ? {} : typeof v === 'string' ? (/^[#$]/.test(v) ? { color: v } : { tone: v }) : isObj(v) ? v : {});
+// "strength" on one glow is its own factor against the picture's glow strength (engine "gain")
+export const glowSpec = v => (v === true ? {} : typeof v === 'string' ? (/^[#$]/.test(v) ? { color: v } : { tone: v }) : isObj(v) ? ownGain(v) : {});
+const ownGain = ({ strength, ...v }) => (num(strength) ? { ...v, gain: strength } : v);
+// layout.isoStyle.glow: the glow settings of the whole 3D picture ({ strength, scale } or a number = strength), written
+// into the scene as its "components": { "glow": … } (over the design's: classic 0.45, hypermodern 1); strength 0..1.5
+export function isoGlowStyle(st) {
+  const g = num(st) ? { strength: st } : isObj(st) ? st : null;
+  if (!g) return null;
+  const out = {};
+  if (num(g.strength)) out.strength = Math.max(0, Math.min(1.5, g.strength));
+  if (num(g.scale) && g.scale > 0) out.scale = g.scale;
+  return Object.keys(out).length ? out : null;
+}
 // beam colours from a link type colour: a dark start, the colour at the end
 export const beamColors = c => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? ['#' + [1, 3, 5].map(i => Math.round(parseInt(c.slice(i, i + 2), 16) * 0.45).toString(16).padStart(2, '0')).join(''), c] : ['$navy', c ?? '$cyan']);
 
@@ -259,7 +280,23 @@ export function decorationNodes(list, ctx) {
         n.at = [r2(R.x + (at[0] ?? 0)), r2(R.y + (at[1] ?? 0)), ...(at.length > 2 ? [at[2]] : [])];
       }
       nodes.push(n);
-    } else skip(`unknown type "${type}" (text, caption, span, airgap, line, arrow, zone, legend, badge, node)`);
+    } else if (type === 'glow') {
+      // a free soft light lying on the surface under it (the floor, or the platform there; under the objects, so it can
+      // lie under a device) in every design: "at" [x, y], or "on" / "under" a device (the centre of its footprint, sized
+      // to it; "offset" moves it from there); "rx" / "ry" (or "size": [w, d]) in grid units; "colors": one or two (tone
+      // names, "#hex", "$role"; two = a gradient, the first on the left), "angle" (degrees, the direction of that
+      // gradient on screen), "strength" (this glow against the others, 1 = the same), "blend", "opacity", "blur"
+      const on = a.on ?? a.under, R = on != null ? box(on) : null;
+      const p = pt(a.at) ? shift(a.at, a.offset) : R ? shift([R.x + R.w / 2, R.y + R.d / 2], a.offset) : null;
+      if (!p) { skip(on != null ? `anchor "${on}" not in the 3D view` : 'needs "at" or "on"'); continue; }
+      const sz = pt(a.size) ? [a.size[0] / 2, a.size[1] / 2] : num(a.size) ? [a.size / 2, a.size / 2] : null;
+      const rx = num(a.rx) ? a.rx : sz ? sz[0] : R ? R.w * 1.1 : 3, ry = num(a.ry) ? a.ry : sz ? sz[1] : R ? R.d * 1.1 : 2;
+      const cs = Array.isArray(a.colors) ? a.colors : [a.colors ?? a.color ?? a.tone].filter(v => typeof v === 'string');
+      // height: the device's base right under it; otherwise the engine finds the platform under the point (or the floor)
+      const z = num(a.z) ? a.z : R && !pt(a.at) && !pt(a.offset) ? R.z ?? 0 : null;
+      nodes.push({ use: 'glow', id, at: P(p), ...(z != null ? { z: r2(z) } : {}), layer: 'floor', r: [r2(rx), r2(ry)], ...(cs.length ? { colors: cs } : {}),
+        ...(num(a.strength) ? { gain: a.strength } : {}), ...Object.fromEntries(['angle', 'blend', 'opacity', 'blur'].filter(k => num(a[k])).map(k => [k, a[k]])) });
+    } else skip(`unknown type "${type}" (text, caption, span, airgap, line, arrow, zone, legend, badge, node, glow)`);
   }
   return { nodes, items };
 }

@@ -586,24 +586,52 @@ export class Iso {
 
   // tone: named colour from tokens.glow; footprint (set via "under") sizes the glow to an element,
   // spread scales it, stretch makes it oval along x/y, offset shifts it in grid units
-  glow({ off, at = [0, 0], z = 0, blobs, r, tone, footprint, spread = 1.2, stretch = [1, 1], offset = [0, 0], color: c = '$glowBlue', opacity = 0.6, blur = 28, angle = 0, depth }) {
+  // colors: one or two colours (tone names, "#hex", "$role"); two = a gradient across the ellipse, the first colour on
+  // the left, the second on the right; "angle" then turns that direction on screen (degrees, 90 = top to bottom; with
+  // one colour "angle" still turns the ellipse), "blend" (0..1, default 1) is the width of the change between them.
+  // A design (or the picture: a scene's "components") can tone glows down: "strength" multiplies the opacity, "gain"
+  // is one glow's own factor on top of it (1 = as the others), "scale" multiplies the size, "layer": "floor" draws them
+  // on the surface its element stands on, above filled floors (site zones) and platforms, instead of under everything
+  // (light designs fill their site floors, a glow under them would not show).
+  glow({ off, at = [0, 0], z = 0, blobs, r, tone, colors, blend = 1, footprint, spread = 1.2, stretch = [1, 1], offset = [0, 0], color: c = '$glowBlue', opacity = 0.6, blur = 28, angle = 0, strength, gain, scale, layer, depth }) {
     if (off) return;   // designs without glows: "components": { "glow": { "off": true } }
     if (tone) {
       c = this.tokens.glow?.[tone];
       if (!c) throw new Error(`unknown glow tone "${tone}" (tokens.glow)`);
     }
+    let two = null;
+    if (Array.isArray(colors) && colors.length) {
+      const cs = colors.slice(0, 2).map(v => (typeof v === 'string' && !/^[#$]/.test(v) ? this.tokens.glow?.[v] ?? (() => { throw new Error(`unknown glow tone "${v}" (tokens.glow)`); })() : v));
+      if (cs.length === 1) c = cs[0]; else two = cs;
+    }
     if (!r) r = footprint ? [footprint[0] / 2 * spread * stretch[0], footprint[1] / 2 * spread * stretch[1]] : [3 * stretch[0], 2 * stretch[1]];
     at = [at[0] + offset[0], at[1] + offset[1]];
+    const big = v => (scale == null ? v : Array.isArray(v) ? v.map(q => q * scale) : v * scale);
     let out = '';
     for (const b of blobs ?? [{ at: [0, 0], r, color: c, opacity, angle }]) {
       const x = at[0] + b.at[0], y = at[1] + b.at[1];
-      const [rx, ry] = Array.isArray(b.r) ? b.r : [b.r, b.r];
-      const col = this.col(b.color), op = b.opacity ?? opacity, id = this.id('rg');
-      this.defs.push(`<radialGradient id="${id}"><stop offset="0" stop-color="${col}" stop-opacity="${op}"/><stop offset="0.55" stop-color="${col}" stop-opacity="${op * 0.55}"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></radialGradient>`);
+      const [rx, ry] = Array.isArray(b.r) ? big(b.r) : [big(b.r), big(b.r)];
+      const col = this.col(b.color), op = strength == null && gain == null ? b.opacity ?? opacity : (b.opacity ?? opacity) * (strength ?? 1) * (gain ?? 1), id = this.id('rg');
       for (const [dx, dy] of [[-rx, -ry], [rx, -ry], [rx, ry], [-rx, ry]]) this.P(x + dx, y + dy, z, blur);
+      if (two && !blobs) {
+        // the fade is a mask (white radial gradient, same profile as one tone), the colour a linear gradient under it
+        const RX = rx * this.u, RY = ry * this.u, t = (b.angle ?? 0) * Math.PI / 180, dx = Math.cos(t), dy = Math.sin(t);
+        // screen direction -> the floor's own frame (its x and y axes are the ellipse's axes)
+        let ux = S * dx + C * dy, uy = -S * dx + C * dy;
+        const n = Math.hypot(ux, uy); ux /= n; uy /= n;
+        const h = Math.hypot(RX * ux, RY * uy), [c1, c2] = two.map(v => this.col(v)), k = Math.max(0, Math.min(1, blend)), lg = this.id('lg'), mk = this.id('mk');
+        this.defs.push(`<linearGradient id="${lg}" gradientUnits="userSpaceOnUse" x1="${f2(-h * ux)}" y1="${f2(-h * uy)}" x2="${f2(h * ux)}" y2="${f2(h * uy)}"><stop offset="${f2((1 - k) / 2)}" stop-color="${c1}"/><stop offset="0.5" stop-color="${color.mix(c1, c2, 0.5)}"/><stop offset="${f2((1 + k) / 2)}" stop-color="${c2}"/></linearGradient>`);
+        this.defs.push(`<radialGradient id="${id}"><stop offset="0" stop-color="#ffffff" stop-opacity="${op}"/><stop offset="0.55" stop-color="#ffffff" stop-opacity="${op * 0.55}"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>`);
+        this.defs.push(`<mask id="${mk}"><ellipse rx="${f2(RX)}" ry="${f2(RY)}" fill="url(#${id})"/></mask>`);
+        out += `<g transform="${this.matrix(this.P(x, y, z), 'x', 'y')}"><ellipse rx="${f2(RX)}" ry="${f2(RY)}" fill="url(#${lg})" mask="url(#${mk})"/></g>`;
+        continue;
+      }
+      this.defs.push(`<radialGradient id="${id}"><stop offset="0" stop-color="${col}" stop-opacity="${op}"/><stop offset="0.55" stop-color="${col}" stop-opacity="${op * 0.55}"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></radialGradient>`);
       out += `<g transform="${this.matrix(this.P(x, y, z), 'x', 'y')}"><ellipse rx="${f2(rx * this.u)}" ry="${f2(ry * this.u)}" fill="url(#${id})"${b.angle ? ` transform="rotate(${b.angle})"` : ''}/></g>`;
     }
-    this.add('glow', depth ?? 0, `<g filter="url(#${this.blur(blur)})">${out}</g>`);
+    // floor layer: above filled site floors (-3) on the ground, above the platforms (-1) on a platform's top
+    if (layer === 'floor') this.add('floor', depth ?? (z > 0 ? -0.5 : -2.5), `<g filter="url(#${this.blur(blur)})">${out}</g>`);
+    else this.add('glow', depth ?? 0, `<g filter="url(#${this.blur(blur)})">${out}</g>`);
   }
 
   badge({ at = [0, 0, 0], n = '1', r = 0.7, style = 'coin', thick = 0.18, colors = ['$navyDark', '$cyanBright'], rim = '$navyDeep', rimDir = [-1, -0.2], text = '#ffffff', size, ring, ringWidth = 3, shadow, depth }) {

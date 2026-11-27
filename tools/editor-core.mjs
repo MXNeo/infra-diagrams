@@ -1,14 +1,15 @@
 // What the diagram editor needs from the engine, without any file access, so the same code runs in the local
 // server (tools/edit.mjs) and in the browser (standalone editor file, tools/standalone.mjs):
 //   editorScenes(doc)                  -> { "2d", iso, "rack-<site>"…, racks: scene | Error }   (each view on its own;
-//                                         hidden: .scope = what each view leaves out, .markWarnings)
+//                                         hidden: .scope = what each view leaves out, .markWarnings,
+//                                         .isoReport = the 3D layout report: devices, sites with their platforms)
 //   editorRender(doc, audience, ids)   -> { <view>: { svg, width, height, scene, unit, warnings } | { error } }
 //   editorMeta(doc)                    -> sites, devices (members, template), expanded links / relations with raw index
-//   editorTheme(design?, colors?)      -> colour tokens, font and link table of a design with a company palette on top
+//   editorTheme(design?, colors?)      -> colour tokens, font, link table and glow settings of a design with a company palette on top
 //                                         (editors draw in its look)
 // doc: the model file's JSON ({ "model": {...} } or the model itself). ids: true tags drawn nodes (build "ids").
 import { build, theme } from '../engine/scene.mjs';
-import { normalise, to2d, toIso, toSiteRacks, annotate, withLook, MODEL_REFS } from './model.mjs';
+import { normalise, to2d, toIso, toSiteRacks, annotate, withLook, MODEL_REFS, ISO_INFO } from './model.mjs';
 import { applyMarks, renderScope } from './marks.mjs';
 
 const modelOf = doc => doc.model ?? doc;
@@ -33,7 +34,8 @@ export function editorScenes(doc) {
   const M = normalise(doc), notes = modelOf(doc).annotations ?? {}, out = {};
   const one = (name, f) => { try { out[name] = f(); } catch (e) { out[name] = e; } };
   one('2d', () => annotate(to2d(M), notes['2d'], '2d'));
-  one('iso', () => annotate(toIso(M), notes.iso, 'iso'));
+  let isoReport = null;
+  one('iso', () => { const s = toIso(M); isoReport = ISO_INFO.get(s)?.report ?? null; return annotate(s, notes.iso, 'iso'); });
   let racks;
   try { racks = toSiteRacks(M); } catch (e) { racks = e; }
   M.sites.forEach((s, i) => { out[`rack-${s.id}`] = racks instanceof Error ? racks : { view: 'rack', racks: racks[i] }; });
@@ -43,13 +45,14 @@ export function editorScenes(doc) {
   const marks = applyMarks(out, M, modelOf(doc), MODEL_REFS);
   withLook(out, M.look);   // the model's design and company colours ("design", "colors") in every scene
   Object.defineProperty(out, 'scope', { value: renderScope(doc, M, marks), enumerable: false });
+  Object.defineProperty(out, 'isoReport', { value: isoReport, enumerable: false });
   Object.defineProperty(out, 'markWarnings', { value: [...new Set(Object.values(marks).flatMap(m => m.warnings))], enumerable: false });
   return out;
 }
 
 export function editorTheme(design, colors) {
   const th = theme({ ...(design ? { design } : {}), ...(colors ? { colors } : {}) });
-  return { name: th.name, color: th.tokens.color, font: th.tokens.font, links: th.links };
+  return { name: th.name, color: th.tokens.color, font: th.tokens.font, links: th.links, glow: th.components.glow ?? null };
 }
 
 export function editorRender(doc, audience, ids) {

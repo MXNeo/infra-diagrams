@@ -27,10 +27,12 @@
 //              "symmetric" (two sites, strictly symmetric picture)
 //   layout.sites: { "<siteId>": { "iso": [dx, dy], "2d": [dx, dy] } }   moves a whole site (editor), grid units
 //   3D layout layer (all optional, see isoLayer; untouched models render exactly as before):
-//   layout.iso[id]:   [x, y] | { at?: [x, y, z?], stack?: "up" | "row", scale?, size?: [w, d, h], glow?, hero?, tag?: false | {…} }
+//   layout.iso[id]:   [x, y] | { at?: [x, y, z?], stack?: "up" | "row", scale?, size?: [w, d, h], glow?, hero?, tag?: false | {…},
+//                     platform?: "<platform id>" | false }   (a pod id, an own platform id of its site, or on no platform)
 //   layout.sites[id].iso: [dx, dy] | { move?: [dx, dy], zone?: [[x, y], …], label?: { edge?, at? }, platforms?: [{ id, title?, members, pad? }] }
+//                     (an entry whose id is a pod id, "<site>-pod-compute" …, holds that generated pod's title, pad, height, glow)
 //   layout.isoLinks:  { "<from>><to>[#type]": { style?: "line" | "beam" | "hidden", via?: [[x, y], …], step?: n | { n, text }, label?, width?, height? } }
-//   layout.isoStyle:  { scale?, gap?: [x, y], margin?, pad?, legend?: "<corner>" | false }
+//   layout.isoStyle:  { scale?, gap?: [x, y], margin?, pad?, legend?: "<corner>" | false, glow?: { strength?, scale? } }
 //                     + arrangement?, hub?, routing? (arrangement styles and straight routing: tools/iso-arrange.mjs)
 //   design:    "hypermodern" (default) | "classic" (alias "klassisch")   the design of every generated scene (2D, 3D, racks)
 //   colors:    { accent, accentStrong, accentSoft, textMuted, edge, … }   company palette (colour roles, docs/designs.md),
@@ -45,7 +47,7 @@ import { theme } from '../engine/scene.mjs';
 import { iconPath, ICON_NAMES } from '../engine/icons.mjs';
 import { applyMarks, renderScope, scopeLines, withIncluded } from './marks.mjs';
 import { arrangedLayer, arrangementOf, arrangementUsed, arrangeSite, straightRouting, straightRouter } from './iso-arrange.mjs';
-import { isObj, isoLayer, isoLayoutIssues, isoLinkKeys, glowSpec, beamColors, isoBoxSize, sideEdge, outsideOffset, decorationNodes, arcHeight, legendCorners, ISO_SIDES, ISO_SIZES } from './iso-layer.mjs';
+import { isObj, isoLayer, isoLayoutIssues, isoLinkKeys, glowSpec, isoGlowStyle, beamColors, isoBoxSize, sideEdge, outsideOffset, decorationNodes, arcHeight, legendCorners, ISO_SIDES, ISO_SIZES } from './iso-layer.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const r2 = v => Math.round(v * 100) / 100;
@@ -464,7 +466,7 @@ export function toIso(M) {
   const outIds = new Set(M.links.flatMap(l => (M.byId[l.from].site !== M.byId[l.to].site ? [l.from, l.to] : []))), siteLinks = M.links.map(l => [l.from, l.to]);
   const local = M.sites.map(site => {
     const rect = {}, boxes = [];
-    const arr = ARR && arrangeSite(ARR, { site, devs: M.devices.filter(d => d.site === site.id && d.t.tier !== 'outside' && d.views.includes('iso') && !placed(d) && levelOf[d.id] == null), fp, links: siteLinks, out: outIds, hub: style.hub });
+    const arr = ARR && arrangeSite(ARR, { site, devs: M.devices.filter(d => d.site === site.id && d.t.tier !== 'outside' && d.views.includes('iso') && !placed(d) && levelOf[d.id] == null), fp, links: siteLinks, out: outIds, hub: style.hub, pod: L3.podOf });
     const Ws = arr ? arr.W : W;
     if (arr) { for (const d of M.devices) if (arr.rect[d.id]) { rect[d.id] = arr.rect[d.id]; boxes.push(d); } }
     else for (const r of rowsOf(site)) {
@@ -620,7 +622,10 @@ export function toIso(M) {
     zones[L.site.id] = poly;
     rep.sites[L.site.id] = { zone: poly, box: [Math.min(...poly.map(p => p[0])), Math.min(...poly.map(p => p[1])), Math.max(...poly.map(p => p[0])), Math.max(...poly.map(p => p[1]))].map(r2),
       label: { edge: label[0].edge, at: label[0].at }, move: L3.siteMove(L.site.id), auto: !so.zone && !g };
-    // platforms of the layer: a graphite step under the named devices (their boxes stand on it)
+    // platforms of the layer: a graphite step under the named devices (their boxes stand on it); the pods of the pods
+    // arrangement come in here as generated platforms (tools/iso-arrange.mjs arrangedLayer), a device's layer key
+    // "platform" is already applied to the member lists. The report lists them per site.
+    rep.sites[L.site.id].platforms = [];
     for (const pf of Array.isArray(so.platforms) ? so.platforms : []) {
       if (!isObj(pf)) continue;
       const ms = (pf.members ?? []).map(devId).filter(id => id && rect[id] && L.boxes.some(b => b.id === id));
@@ -633,6 +638,7 @@ export function toIso(M) {
       for (const id of ms) { onPlat[id] = pid; rep.devices[id].on = pid; rep.devices[id].top = r2(rep.devices[id].top + ph); }
       for (const m of mem) if (boxOf[m]) boxOf[m].z = r2(boxOf[m].z + ph);
       platPad[pid] = pad; platH[pid] = ph;
+      rep.sites[L.site.id].platforms.push({ id: pid, title: pf.title ?? '', members: ms, box: [x0, y0, x0 + w, y0 + dd].map(r2), height: ph, ...(pf.generated ? { generated: true } : {}) });
     }
     // levels of the layer: an upper floor above the back of the site with its devices in a row
     let floorTop = Math.max(0, ...L.boxes.map(d => (rect[d.id].z ?? 0) + rect[d.id].h)) + (Object.values(platH).length ? 0.6 : 0);
@@ -926,7 +932,9 @@ export function toIso(M) {
   const legend = lg === false ? null : { font: 24, position, title: 'LEGEND',
     ...(isObj(lg) ? Object.fromEntries(Object.entries(lg).filter(([k]) => k !== 'position')) : {}), ...(deco.items.length ? { items: [...(isObj(lg) && Array.isArray(lg.items) ? lg.items : []), ...deco.items] } : {}) };
   const crop = Array.isArray(style.crop) && style.crop.length === 2 && style.crop.every(pt2) ? { crop: style.crop } : {};
-  const scene = { links: usedTypes(M, M.links), ...(legend ? { legend } : {}), ...(num(style.pad) ? { pad: style.pad } : {}), ...crop,
+  // the glow strength of the whole picture (isoStyle.glow) over the design's (classic 0.45, hypermodern 1)
+  const glowStyle = isoGlowStyle(style.glow);
+  const scene = { links: usedTypes(M, M.links), ...(legend ? { legend } : {}), ...(num(style.pad) ? { pad: style.pad } : {}), ...crop, ...(glowStyle ? { components: { glow: glowStyle } } : {}),
     nodes: [...nodes.filter(n => n.use === 'zone' || n.use === 'level'), ...lines, ...nodes.filter(n => n.use !== 'zone' && n.use !== 'level'), ...tags, ...arcs, ...steps, ...deco.nodes] };
   // the layout report (tools/model.mjs --layout): where everything stands, so a second pass can adjust it
   const devs = Object.entries(rep.devices).filter(([, v]) => !v.cloud);

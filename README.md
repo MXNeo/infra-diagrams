@@ -465,7 +465,7 @@ virtual layer (virtual switches, port groups, uplinks, VMs) traces and checks th
 gateway ([docs/details.md](docs/details.md#virtual-layer)).
 
 ```
-node tools/interactive.mjs two-site.model.json [--audience intern|extern] [--details on|off|masked] [--appendix csv|md] [--arrangements all]
+node tools/interactive.mjs two-site.model.json [--audience intern|extern] [--details on|off|masked] [--appendix csv|md] [--arrangements all] [--visio on]
 node infra-diagrams.mjs interactive …                         (skill bundle)
 ```
 
@@ -473,7 +473,8 @@ node infra-diagrams.mjs interactive …                         (skill bundle)
 networks and VLANs on explicit request. Every build checks the details (unknown ids, addresses outside their
 network, duplicates) and runs a leak check that fails the build if a value the level must not show ends up in the
 page or the CSV / Markdown appendix. `--arrangements all` adds a dropdown to the iso view that switches the 3D
-arrangement in place (each style rendered into the page).
+arrangement in place (each style rendered into the page). `--visio on` adds a *Visio (.vsdx)* download of the views,
+built at export time and embedded in the page (the 3D page follows the arrangement shown).
 
 ## Project structure
 

@@ -589,6 +589,15 @@ export function build(scene0, { candidate, audience, ids, geometry } = {}) {
       const w = Math.max(...fp.map(f => f[0] + f[2])) - x0, d = Math.max(...fp.map(f => f[1] + f[3])) - y0;
       params.at = [x0 + w / 2, y0 + d / 2];
       params.footprint = [w, d];
+      // a glow drawn on the floor layer (light designs) lies on the surface its element stands on (a platform's top)
+      if (kind === 'glow' && params.layer === 'floor' && params.z == null) params.z = Math.min(...ts.map(t => t.params.at?.[2] ?? 0));
+    }
+    // a floor-layer glow at a free point lies on the platform (a floor slab) under that point, the highest one
+    if (kind === 'glow' && params.layer === 'floor' && !params.under && params.z == null && Array.isArray(params.at)) {
+      const [gx, gy] = params.at, top = n => (n.params.at?.[2] ?? 0) + (n.params.size?.[2] ?? 0);
+      const slabs = nodes.filter(n => n.kind === 'box' && n.params.layer === 'floor' && Array.isArray(n.params.at) && Array.isArray(n.params.size)
+        && gx >= n.params.at[0] && gx <= n.params.at[0] + n.params.size[0] && gy >= n.params.at[1] && gy <= n.params.at[1] + n.params.size[1]);
+      if (slabs.length) params.z = Math.max(...slabs.map(top));
     }
     // arc ends given as a box id: the centre of its top face
     if (kind === 'arc') for (const k of ['from', 'to']) {

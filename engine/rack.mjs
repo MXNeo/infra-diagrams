@@ -89,12 +89,12 @@ function place(rack, ctx, style, U, k, iso) {
 }
 
 // glow behind a rack item, in front px of the cabinet (drawn over the rails, under the device fronts)
-function itemGlow(dev, g, U, iso, tint) {
+function itemGlow(dev, g, U, iso, tint, op = v => v) {
   const gl = glowOf(dev.glow);
   if (!gl) return '';
   // mostly above and below the device, sideways only over the rails (the U numbers stay readable)
   const sp = (gl.spread ?? 1) * 0.55 * U, sx = (gl.spread ?? 1) * 0.2 * U, y = g.top(dev.u + dev.h - 1), h = dev.h * U;
-  return `<rect x="${f2(g.px - sx)}" y="${f2(y - sp)}" width="${f2(g.P + 2 * sx)}" height="${f2(h + 2 * sp)}" rx="${f2(sp)}" fill="${tint(gl)}" opacity="${gl.opacity ?? 0.6}" filter="url(#${iso.blur(gl.blur ?? 0.3 * U)})"/>`;
+  return `<rect x="${f2(g.px - sx)}" y="${f2(y - sp)}" width="${f2(g.P + 2 * sx)}" height="${f2(h + 2 * sp)}" rx="${f2(sp)}" fill="${tint(gl)}" opacity="${op(gl.opacity ?? 0.6)}" filter="url(#${iso.blur(gl.blur ?? 0.3 * U)})"/>`;
 }
 
 // side callouts (flat): leader from the device's right edge to a label column, labels pushed apart
@@ -140,7 +140,9 @@ export function rack(scene, { iso, ctx, candidate, th, ids, geometry: wantGeo })
   // glows only on request: "rackStyle": { "glow": ... } = one under all racks, "glow" on a rack = under that rack,
   // "glow" on an item = behind that device; true / "gold" / { "tone", "opacity", "spread" } as on any node.
   // Designs without glows ("components": { "glow": { "off": true } }) switch all of them off.
-  const off = th?.components?.glow?.off, tone0 = component('glow').params.tone;
+  // A design that tones glows down ("strength" of the glow component, classic) weakens them here too.
+  const off = th?.components?.glow?.off, tone0 = component('glow').params.tone, gk = th?.components?.glow?.strength;
+  const op = v => (gk == null ? v : f2(v * gk));
   const tint = gl => {
     if (gl.tone === null || (gl.tone === undefined && gl.color != null)) return iso.col(gl.color);
     const c = iso.tokens.glow?.[gl.tone ?? tone0];
@@ -160,7 +162,7 @@ export function rack(scene, { iso, ctx, candidate, th, ids, geometry: wantGeo })
       const side = `<rect x="${f2(0.4 * U)}" y="${f2(g.cap)}" width="${f2(d * iso.u - 0.8 * U)}" height="${f2(g.H - g.cap - g.plinth - 0.3 * U)}" rx="3" fill="none" stroke="${iso.col(pal.frameStroke)}" stroke-width="1"/>`;
       iso.box({
         at: [xo, 0, zf], size: [w, d, h], depth: base,
-        faces: { front: { fill: pal.frame, svg: cabinet(rack, g, U, k, opt) + devs.map(dev => itemGlow(dev, g, U, iso, tint)).join('') }, side: { fill: { from: pal.side[0], to: pal.side[1] }, svg: side }, top: { fill: { from: pal.top[0], to: pal.top[1], dir: 'diag' } } },
+        faces: { front: { fill: pal.frame, svg: cabinet(rack, g, U, k, opt) + devs.map(dev => itemGlow(dev, g, U, iso, tint, op)).join('') }, side: { fill: { from: pal.side[0], to: pal.side[1] }, svg: side }, top: { fill: { from: pal.top[0], to: pal.top[1], dir: 'diag' } } },
         edges: { color: pal.edge, width: 1, opacity: pal.edgeOpacity }, shadow: { opacity: 0.5, blur: 10, spread: 0.25, offset: [0.4, 0.4] },
       });
       devs.forEach((dev, j) => {
@@ -175,18 +177,18 @@ export function rack(scene, { iso, ctx, candidate, th, ids, geometry: wantGeo })
         });
       });
       const rg = own(rack);
-      if (rg) iso.glow({ at: [xo + w / 2, d / 2], footprint: [w, d], spread: rg.spread ?? 1.25, color: tint(rg), opacity: rg.opacity ?? 0.55, blur: rg.blur ?? 30 });
+      if (rg) iso.glow({ at: [xo + w / 2, d / 2], footprint: [w, d], spread: rg.spread ?? 1.25, color: tint(rg), opacity: op(rg.opacity ?? 0.55), blur: rg.blur ?? 30 });
       xo += w + gap;
     });
-    if (glowCol) iso.glow({ at: [(xo - gap) / 2, D / 2], footprint: [xo - gap, D], spread: all.spread ?? 1.25, color: glowCol, opacity: all.opacity ?? 0.55, blur: all.blur ?? 30 });
+    if (glowCol) iso.glow({ at: [(xo - gap) / 2, D / 2], footprint: [xo - gap, D], spread: all.spread ?? 1.25, color: glowCol, opacity: op(all.opacity ?? 0.55), blur: all.blur ?? 30 });
   } else {
     // flat: racks left to right, side callouts need room next to each rack
     let X = 0;
     const feet = 0.8 * U, H = Math.max(...racks.map(r => r.g.H));
     // floor glow: soft ellipse under the feet, from cx over rx
     const floorGlow = (cx, rx, gl, col) => {
-      const id = iso.id('rg'), cy = H + feet * 0.6, op = (gl.opacity ?? 0.6) / 0.6;
-      iso.defs.push(`<radialGradient id="${id}"><stop offset="0" stop-color="${col}" stop-opacity="${f2(0.6 * op)}"/><stop offset="0.55" stop-color="${col}" stop-opacity="${f2(0.3 * op)}"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></radialGradient>`);
+      const id = iso.id('rg'), cy = H + feet * 0.6, op0 = op(gl.opacity ?? 0.6) / 0.6;
+      iso.defs.push(`<radialGradient id="${id}"><stop offset="0" stop-color="${col}" stop-opacity="${f2(0.6 * op0)}"/><stop offset="0.55" stop-color="${col}" stop-opacity="${f2(0.3 * op0)}"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></radialGradient>`);
       iso.add('glow', 0, `<g filter="url(#${iso.blur(gl.blur ?? 18)})"><ellipse cx="${f2(cx)}" cy="${f2(cy)}" rx="${f2(rx * (gl.spread ?? 1))}" ry="${f2(1.2 * U)}" fill="url(#${id})"/></g>`);
       iso.grow([cx, cy + 1.2 * U + 18]);
     };

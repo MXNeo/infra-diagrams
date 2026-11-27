@@ -172,7 +172,7 @@ environment model put both at **model level** (`"model": { "design": "classic", 
 scene, the whiteboard page, the interactive and the Visio export then use them; never add them to the scenes afterwards.
 Devices are vendor-neutral; a brand only when the user names one: iso `"components": { "server-2u": { "faces": { "top": { "brand": { "id": "dell" } }, "front": { "brand": { "id": "dell" } } } } }`, rack `"brand": "dell"` on the item, 2D `"brand"` + `"asset"` on the device (without an image of your own the name appears as text). A brand id that is not registered renders as text too, with a warning under `"warnings"`.
 Iso axes: x to the lower right, y to the lower left, z up; fronts face +y; details in `README.md` ("Iso coordinates and axes"). Primitives go with `"kind"` (`"kind": "text"`), components with `"use"`.
-Glow only when the user asks for it, as `"glow": "gold"` (or `true`, `{ "tone", "opacity", "spread" }`) on the object (iso, 2D, rack); otherwise none. Legend with `"legend": true`.
+Glow only when the user asks for it, as `"glow": "gold"` (or `true`, `{ "tone", "opacity", "spread" }`, two tones `{ "colors": ["green", "purple"], "angle": 0 }`) on the object (iso, 2D, rack); otherwise none. The classic design shows requested glows softer (45 %); `"components": { "glow": { "strength": 0.65 } }` in the scene changes that. Legend with `"legend": true`.
 
 **2D layout by tiers (3-tier), always top to bottom:** outside world (internet, WAN, cloud) → network
 (firewalls, switches, LAN nodes, OOB) → servers → storage. Backup (backup server, repository, tape) at
@@ -232,11 +232,13 @@ Decide once per request (details and the full vocabulary: `iso-layer.md`):
 - **Model mode (default):** an environment described in a model (`<name>.model.json`, see below) gives 2D, 3D and
   racks. A device is defined once, in `devices`. Everything that only concerns the 3D picture goes into the model's
   **3D layer**, keyed by model ids, never into a second copy of a device: `layout.iso[id]` (`move`, `near` +
-  `side`, `row`, `size`: small | slim | large, `hero`, `glow`, `tag`), `layout.sites[id].iso` (`move`, `fit`, `grow`,
-  `zone`, `label`, `platforms`, `levels`), `layout.isoLinks["<from>><to>#<type>"]` (`style`: line | beam |
+  `side`, `row`, `size`: small | slim | large, `hero`, `glow` (a tone, or `{ colors: [a, b], angle, strength }`), `tag`, `platform`: a pod id such as `"a-pod-compute"`,
+  an own platform id or `false`; it keeps a device with its own `at` on its pod), `layout.sites[id].iso` (`move`,
+  `fit`, `grow`, `zone`, `label`, `platforms`, `levels`), `layout.isoLinks["<from>><to>#<type>"]` (`style`: line | beam |
   hidden, `step`, `via`, `start` / `end`: the face), `layout.isoStyle` (`arrangement`, `routing`, `hub`, `scale`,
-  `legend`: a corner or `"auto"`, `crop`) and `decorations.iso` (text, caption, span, airgap, line, arrow, zone,
-  legend, badge, node). `layout` and `decorations` go inside `"model"`.
+  `legend`: a corner or `"auto"`, `crop`, `glow`: `{ strength }` 0..1.5 for all glows) and `decorations.iso` (text,
+  caption, span, airgap, line, arrow, zone, legend, badge, node, glow: a free light `at` a point or `under` a device,
+  `colors`, `rx` / `ry`, `strength`). `layout` and `decorations` go inside `"model"`.
 - **Arrangement of the 3D picture** (`layout.isoStyle.arrangement`; only 3D changes, per-device entries still win):
   leave it out for the default **pods** (network, compute and storage as labelled pods, linked devices in line,
   straight links). Pick another only when it fits better: `"pipeline"` for a chain (internet → firewall → servers →
@@ -339,7 +341,9 @@ as PDF." Build it only when the environment exists as a model (`<name>.model.jso
 3. **Build:** `node infra-diagrams.mjs interactive <name>.model.json --out <name>.intern.html` (internal) and read the
    JSON line: `warnings` are the inventory check (unknown ids, addresses outside their network, duplicates); fix what
    is yours, report the rest to the user. `--appendix csv,md` also writes the device / address list next to the page;
-   `--arrangements all` adds a dropdown in the iso view to switch the 3D arrangement (each style rendered into the page).
+   `--arrangements all` adds a dropdown in the iso view to switch the 3D arrangement (each style rendered into the page);
+   `--visio on` adds a *Visio (.vsdx)* download of the views (built now, embedded; the 3D page follows the arrangement
+   shown; `--visio-images off` without device pictures, smaller and no browser needed).
 4. **Hand over** the HTML file (and the appendix files). PDF: the user prints the page (Ctrl+P, A4 landscape): one
    vector page per view plus the device appendix, devices link to their rows.
 

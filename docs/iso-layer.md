@@ -106,6 +106,7 @@ One line per device, site and link (example 13, shortened):
 | `on`, `level` | the platform or level it stands on (`<site>-pod-net` / `-compute` / `-storage`: a pod of the `pods` arrangement) |
 | `tag` | the box id its name tag hangs on |
 | `sites.<id>.zone` | the zone outline (scene coordinates), `box` its bounds, `label.edge` the index of the labelled edge |
+| `sites.<id>.platforms` | the site's platforms as drawn: `{ id, title, members, box, height, generated }`; `generated: true` marks a pod of the `pods` arrangement (made at render time, not in the layer) |
 | `links.<key>` | how a link or relation is drawn and its floor path (use these numbers for `via`) |
 | `overlaps` | pairs of blocks whose footprints and heights overlap: fix them before you hand over |
 | `picture.legendCorners` | an estimate per corner of how much of the legend card would cover zones, devices or links (0 = free); `"legend": "auto"` takes the best |
@@ -141,8 +142,9 @@ The short form `[x, y]` (an absolute place) still works. The object form:
 | `height` | number | box height per member |
 | `stack` | `"up"` \| `"row"` | a cluster as a stack or side by side (default: stacks up to 4) |
 | `hero` | `true` | the key element: 1.25 × its size, the default glow (`"glow"` with a tone overrides it, `false` drops it), a larger tag |
-| `glow` | `true` \| tone (`"gold"`, `"red"`, `"blue"`, `"cyan"`, `"green"`, `"purple"`, `"orange"`, `"white"`) \| `{ tone, opacity, spread }` \| `false` | light under it: only when the user asks for emphasis |
+| `glow` | `true` \| tone (`"gold"`, `"red"`, `"blue"`, `"cyan"`, `"green"`, `"purple"`, `"orange"`, `"white"`, `"accent"`) \| `{ tone, strength, opacity, spread }` \| `{ colors: ["green", "purple"], angle, strength }` \| `false` | light under it: only when the user asks for emphasis. Two `colors` (tone names or `#hex`) = a gradient, the first on the left, the second on the right; `angle` turns that direction (degrees on screen, 90 = top to bottom). `strength`: this glow against the others (1 = the same, 0.5 half, 1.5 more) |
 | `tag` | `false` \| `{ title, sub, status, lift, size }` | the name tag: off, other text, status dot (`active`, `passive`, `warn`, `error`) |
+| `platform` | platform id \| `false` | the platform it stands on, whatever its place: a pod of the `pods` arrangement (`"<site>-pod-net"`, `-compute`, `-storage`), the `id` of an own platform of its site, or `false` (on no platform); see [Platforms](#platforms-pods-own-platforms-and-the-platform-key) |
 
 Clouds (internet, WAN) take `move`, `near` (default side `back`), `at` and `scale`.
 
@@ -155,8 +157,51 @@ Clouds (internet, WAN) take `move`, `near` (default side `back`), `at` and `scal
 | `grow` | number or `[left, back, right, front]` | widen (negative: narrow) the automatic zone rectangle |
 | `zone` | `[[x, y], …]` | own outline (any polygon, absolute scene coordinates: the site's `move` does not shift it); copy `sites.<id>.zone` from the report and change it. A block outside it is a warning |
 | `label` | `{ edge, at, size, offset, text, sub }` | `edge`: `front` \| `back` \| `left` \| `right` (or an index); `at` 0..1 along it; `size` of the name (default 1.2); `offset` extra distance outwards |
-| `platforms` | `[{ id, title, members, pad, height }]` | a graphite step under the member blocks; lines between members lie on it, beams climb onto it |
+| `platforms` | `[{ id, title, members, pad, height }]` | a graphite step under the member blocks; lines between members lie on it, beams climb onto it. An entry whose `id` is a pod id is no platform of its own but that pod's settings, e.g. `{ "id": "a-pod-compute", "title": "HYPERVISORS" }` (also `pad`, `height`, `glow`) |
 | `levels` | `[{ id, title, members, z, at, size }]` | an upper floor (slab) above the strip behind the site, its members in a row on it; links to the ground run as beams through a riser. Use for "the switch is on the first floor" |
+
+### Platforms: pods, own platforms and the `platform` key
+
+A platform is a graphite step under a group of blocks. There are two kinds:
+
+- **Pods** (generated): the `pods` arrangement puts the network, compute and storage devices of each site on one
+  platform each, ids `<site>-pod-net`, `<site>-pod-compute`, `<site>-pod-storage`, titles NETWORK, COMPUTE,
+  STORAGE. They are made at render time and are not in the layer; the layout report lists them under
+  `sites.<id>.platforms` with `generated: true`. Without the key below, a device with a place of its own (`at`,
+  `near`, a `row` follower) is in no pod, so a pinned device stands on the floor.
+- **Own platforms**: `layout.sites[id].iso.platforms`, `{ id, title, members, pad, height }`, in every arrangement.
+
+`layout.iso[id].platform` says where one device stands, whatever its place:
+
+| Value | Effect |
+|---|---|
+| a pod id (`"a-pod-compute"`) | in that pod. A device with its own `at` / `near` stays in it (the pod's outline then encloses its pinned place too); one without a place of its own is packed into that pod instead of its tier's. With another arrangement than `pods` the key is ignored quietly (no warning), so switching back to pods finds it again |
+| an own platform id | on that own platform (as if listed in its `members`), off every other platform |
+| `false` | on no platform: off its pod and off the own platforms that list it |
+
+The key wins over the member lists. Without it nothing changes. An id that is neither a pod id of the device's site
+nor an own platform of that site is ignored and reported as a stale entry (`kind: "platform-ref"`).
+
+A pod's title (and `pad`, `height`, `glow`) is changed with an entry of the site's `platforms` that carries the pod
+id and no members: `{ "id": "a-pod-compute", "title": "HYPERVISORS" }`. It draws nothing in other arrangements.
+
+```jsonc
+"layout": {
+  "iso": {
+    "sto-a": { "at": [1, 31], "platform": "a-pod-storage" },   // pinned, still on the STORAGE pod
+    "bak-a": { "platform": false },                            // stands on the floor at its automatic place
+    "sw-a":  { "platform": "a-mgmt" }                          // on the own platform below
+  },
+  "sites": { "a": { "iso": { "platforms": [
+    { "id": "a-mgmt", "title": "MGMT", "members": [] },
+    { "id": "a-pod-compute", "title": "HYPERVISORS" }           // the COMPUTE pod's title
+  ] } } }
+}
+```
+
+An outline is the rectangle around its members' footprints: a member pinned far away stretches it, and a device of
+another platform (or one with `false`) standing inside that rectangle looks as if it stood on it. Keep pinned members
+near their platform.
 
 ### `layout.isoLinks[key]`: a link or relation
 
@@ -185,6 +230,7 @@ Key `"<from>><to>#<type>"` or `"<from>><to>"`, in either direction (as in the re
 | `tags` | `false` | no name tags (except heroes and devices with their own `tag`) |
 | `pad` | px | margin around the picture |
 | `crop` | `[[x0, y0], [x1, y1]]` (+ optional height) | show only that floor rectangle: frames a large picture tightly |
+| `glow` | `{ strength, scale }` (or a number = strength) | all glows of the picture: `strength` 0..1.5 replaces the design's (classic 0.45, hypermodern 1), `scale` their size; written into the 3D scene as `"components": { "glow": … }` |
 | `arrangement` | `"pods"` (default) \| `"flow"` \| `"hub"` \| `"pipeline"` \| `"compact"` (`"levels"`: experimental) | how the devices of each site are laid out (see below); the model stays the same. Without the key: `pods` ("Automatic" in the editors) |
 | `hub` | device id \| `{ "<siteId>": "<device id>" }` \| device type | centre device of `"hub"` (default: the most linked device of the site) |
 | `routing` | `"straight"` (default) \| `"classic"` | straight: links leave the face that points to the other device, straight where aligned, else one bend, two at most (a U around blocks in between), parallel links side by side and nested, a route in front of a row wins over one hidden behind the blocks; relations drawn as a beam or line are planned with them. `"classic"`: the face-scoring router of before |
@@ -208,7 +254,7 @@ core switch; `isoStyle.hub` names it); `compact` for a small site of a few devic
 |---|---|
 | `flow` | the tier rows of before (perimeter at the back, network, servers, storage), with straight routing |
 | `hub` | one device in the centre, its neighbours on its four sides (perimeter behind, servers on the outer side, storage in front), the ring closed around it, the rest further out |
-| `pods` | network, compute and storage each as a labelled pod (a platform), compute at the outer back, network beside it, storage in front, no further out than the pods behind it (a wide storage row runs on under the network pod); pods shifted so that linked devices stand in line. A device with a place of its own (`at`, `near`, a `row` follower) is in no pod; an own platform's members are not in one either |
+| `pods` | network, compute and storage each as a labelled pod (a platform), compute at the outer back, network beside it, storage in front, no further out than the pods behind it (a wide storage row runs on under the network pod); pods shifted so that linked devices stand in line. A device with a place of its own (`at`, `near`, a `row` follower) is in no pod unless its `platform` names the pod; an own platform's members are not in one either |
 | `pipeline` | the tiers as columns from the outer side in (storage, servers, network, perimeter), rows by the linked devices, so a chain runs straight across |
 | `compact` | a near-square block, perimeter at the back on the inner side, storage in front, cells swapped until linked devices stand next to each other |
 | `levels` | experimental, not offered in the editors: servers and switches on floating floors stepping back behind the site |
@@ -232,13 +278,15 @@ zone's bounding box). `offset: [dx, dy]` shifts the whole decoration (all its po
 | `legend` | `items: [{ swatch, color, text }]` | own legend rows (`swatch`: `line`, `beam`, `dot`, `badge`, …) |
 | `badge` | `n`, `at` or `on`, `legend` | a numbered marker not on a link |
 | `node` | `node: { … }` (any engine node), `near` (a device id: `at` is then relative to its back corner) | anything else of the scene vocabulary |
+| `glow` | `at` (`[x, y]`) or `on` / `under` (a device id: centred on its footprint, sized to it; `offset` moves it from there), `rx` / `ry` (grid units; or `size: [w, d]`), `colors` (one or two tone names or `#hex`; two = a gradient, the first on the left), `angle` (direction of the gradient, degrees on screen), `strength` (against the other glows, 1 = the same), `opacity`, `blur` | a free soft light lying on the surface under it (the floor, or the top of the platform there), below every device, so it can lie under one; in every design. The picture's glow strength applies (classic: weaker). Only on request, like every glow |
 
 Shared annotations (`annotations.shared`, numbered markers, tags, plates, icons, callouts) also show in 3D; use them
 for notes that belong in every view, decorations for 3D-only drawing.
 
 ### Warnings, never errors
 
-An entry whose device, site, link, platform member, row member or anchor is gone is ignored and reported in
+An entry whose device, site, link, platform member, row member, `platform` (no pod and no own platform of the
+device's site) or anchor is gone is ignored and reported in
 `"warnings"` (and in the whiteboard's Issues with **Drop it**). A circle of `near` / `row` references falls back to
 the automatic place. Remove stale entries when you touch the model.
 
@@ -328,9 +376,25 @@ shifted and scaled like their site in the art ("check its place"), and routes ad
 Drag a device to move it (0.5 snap, Shift+drag lifts it, arrow keys nudge, Alt+Up / Down height); select a site for
 its zone corners (drag, a mid handle adds one, Alt+click removes one), its move handle and, in Inspect › 3D layout,
 its label edge, place and size and its platforms; select a link for its route points and its style and step; the
-Annotate bar's **3D** group adds a text, a dimension arrow or an air gap. Inspect › 3D layout of a device has size
-(small, slim, large, scale), stack, glow, hero, tag status and platform. Everything is undoable and saved as the
+Annotate bar's **3D** group adds a text, a dimension arrow, an air gap or a glow (click the floor for a free glow, a
+device for one under it; drag it, arrow keys nudge it, Delete removes it). Inspect › 3D layout of a device has size
+(small, slim, large, scale), stack, glow (tone, **Gradient to** a second tone, its direction, a strength slider), hero,
+tag status and platform; with nothing selected it has **Glow strength** for the whole picture (a slider 0–150 %, the
+design's value until moved; Default removes it). A selected free glow has colour, gradient and direction, width and
+depth, strength and **Under device**. Sliders save when released. Everything is undoable and saved as the
 model's 3D layer and `decorations.iso`; Issues lists entries that no longer apply, each with **Drop it**.
+
+**Platforms.** Inspect › 3D layout › Platform of a device lists the automatic pods ("COMPUTE (automatic)", with the
+pods arrangement) and the site's own platforms, shows the one the device stands on, and has None and New platform…;
+a pod is saved as `layout.iso[id].platform`, an own platform in its member list, None as `"platform": false`.
+Dragging a device keeps it on its platform when it is dropped inside that platform's outline; dropped inside another
+platform's outline it joins that one, on free floor it leaves its platform (a toast says so; Ctrl+Z undoes). Arrow
+keys keep it on its pod; Automatic place removes the key. Click a platform in 3D to select it (outlined, like a site):
+Inspect shows its title (for a pod saved as `{ "id": <pod id>, "title" }` in the site's platforms; Automatic title
+removes it), its devices (click one to select it, Take off puts it on no platform) and **Remove platform** (own:
+its devices are placed as without it) or **Dissolve pod** (every device of the pod gets `"platform": false` and keeps
+its place). The site's panel lists the automatic pods as buttons that select them.
+
 The **arrangement** dropdown in the 3D view's bar (Automatic (Pods), Flow, Hub, Pods, Pipeline, Compact) switches the
 style live (saved as `layout.isoStyle.arrangement`, undoable; Automatic removes the key); Inspect › 3D layout
 (nothing selected) also has the hub device and the link routing (Straight, the default, or Classic). The interactive

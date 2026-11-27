@@ -15,7 +15,7 @@ Order of precedence (later wins): `tokens.json` → design → scene.
 | Design | File | Effect |
 |---|---|---|
 | `hypermodern` (default) | `designs/hypermodern.json` | dark background, glows, gradients, Bahnschrift condensed. This is the original style: scenes without `"design"` look exactly as before. |
-| classic (`klassisch`) | `designs/klassisch.json` | Visio style like data-centre plans: a light page (`#F7F8FA`), white cards with thin dark outlines, no glows, pastel groups and zones, dark text; in 3D grey device bodies with a top-to-bottom shading, a clear floor shadow and grey site floors. Applies to 2D, iso and rack. |
+| classic (`klassisch`) | `designs/klassisch.json` | Visio style like data-centre plans: a light page (`#F7F8FA`), white cards with thin dark outlines, requested glows only and softer (45 %), pastel groups and zones, dark text; in 3D grey device bodies with a top-to-bottom shading, a clear floor shadow and grey site floors. Applies to 2D, iso and rack. |
 
 In an environment model, `"design"` sits at model level and reaches every generated scene (see
 [Design and colours in an environment model](#design-and-colours-in-an-environment-model)).
@@ -211,8 +211,17 @@ A brand for all devices of one type in this scene (the components themselves car
 
 Useful switches:
 
-- `"glow": { "off": true }` draws no glows, not even requested ones (classic sets this). Nothing glows by itself
-  anyway: glows come only from the scene (`"glow": "gold"` on the object, the same in every design)
+- `"glow": { "off": true }` draws no glows, not even requested ones. Nothing glows by itself anyway: glows come only
+  from the scene (`"glow": "gold"` on the object, the same in every design)
+- `"glow": { "strength": 0.45, "scale": 1, "layer": "floor", "tone": "accent", "blend": 1 }` tones requested glows
+  down (classic sets this, plus its own glow tones for a light page in `"tokens": { "glow": … }`, deeper and more
+  saturated: a light tone at low strength washes out on a light page): `strength` multiplies their opacity (1 = hypermodern; 2D and rack glows too),
+  `scale` their size, `layer: "floor"` draws 3D glows on the surface their element stands on, above filled site floors
+  and platforms (a light design fills its floors, a glow under them would not show), `tone` is the tone of a plain
+  request (`true`, hero), `blend` (0..1) the width of the change in a two-colour glow (`"colors": ["green", "cyan"]`).
+  A scene's own `"components": { "glow": { "strength": 0.65 } }` overrides the design's strength for that picture; in
+  an environment model that is `layout.isoStyle.glow.strength` (0..1.5, the whiteboard's Glow strength slider). One
+  glow's own `"strength"` (model) or `"gain"` (scene) is a factor on top: 1 = as the other glows
 - Box edges `"edges": { "outline": "all" }`: outline plus inner edges (line drawing)
 - `diagram-2d`: `group.style` `card` | `glass` | `classic` (pastel box, `titleAt`: `top`/`bottom`), `group.titleOver`
   (title above the lines, with a halo), `device.style` `box` (label box below the device, `boxFill`),

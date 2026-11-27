@@ -687,10 +687,12 @@ export function build2d(scene, { candidate, audience, ids, geometry } = {}) {
     const ss = [].concat(n.under).map(id => shapes[id] ?? (() => { throw new Error(`glow: no element with id "${id}"`); })());
     const x = Math.min(...ss.map(r => r.x)), y = Math.min(...ss.map(r => r.y));
     const s = { x, y, w: Math.max(...ss.map(r => r.x + r.w)) - x, h: Math.max(...ss.map(r => r.y + r.h)) - y };
-    const c = col(n.tone ? iso.tokens.glow[n.tone] ?? n.tone : n.color ?? '$accent'), sp = (n.spread ?? 1) * 24;
+    // a design that tones glows down ("strength", "scale" of the glow component, classic) and one glow's own "gain"
+    const k = n.strength == null && n.gain == null ? null : (n.strength ?? 1) * (n.gain ?? 1);
+    const c = col(n.tone ? iso.tokens.glow[n.tone] ?? n.tone : n.color ?? '$accent'), sp = (n.spread ?? 1) * 24 * (n.scale ?? 1);
     // under a device inside a group: over the group's card (else the card covers it), under links and devices
     const inCard = [].concat(n.under).some(id => nested.has(id));
-    iso.add(inCard ? 'floor' : 'glow', inCard ? 0.5 : 0, `<rect x="${f2(s.x - sp)}" y="${f2(s.y - sp)}" width="${f2(s.w + 2 * sp)}" height="${f2(s.h + 2 * sp)}" rx="${f2(sp * 2)}" fill="${c}" opacity="${n.opacity ?? 0.35}" filter="url(#${iso.blur(n.blur ?? 26)})"/>`);
+    iso.add(inCard ? 'floor' : 'glow', inCard ? 0.5 : 0, `<rect x="${f2(s.x - sp)}" y="${f2(s.y - sp)}" width="${f2(s.w + 2 * sp)}" height="${f2(s.h + 2 * sp)}" rx="${f2(sp * 2)}" fill="${c}" opacity="${k == null ? n.opacity ?? 0.35 : f2((n.opacity ?? 0.35) * k)}" filter="url(#${iso.blur(n.blur ?? 26)})"/>`);
   }
 
   // ---------- mark (engine/marks.mjs): an annotation anchored to an element ("for" + "anchor"), a connector or relation

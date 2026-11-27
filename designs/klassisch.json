@@ -37,6 +37,16 @@
           0.12
         ]
       }
+    },
+    "glow": {
+      "red": "#E02424",
+      "blue": "#2563EB",
+      "purple": "#7C3AED",
+      "cyan": "#0891B2",
+      "orange": "#EA7A0C",
+      "green": "#16A34A",
+      "gold": "#D9A400",
+      "white": "#A3ADB8"
     }
   },
   "links": {
@@ -189,7 +199,10 @@
       "font": 13
     },
     "glow": {
-      "off": true
+      "tone": "accent",
+      "strength": 0.45,
+      "scale": 1,
+      "layer": "floor"
     },
     "brand-text": {
       "color": "#3A3F46"
