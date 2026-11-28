@@ -287,7 +287,7 @@ devices from their own Visio stencil library (SharePoint folder synced with OneD
 `node infra-diagrams.mjs editor <name>.model.json --whiteboard --audience intern --workspace work/B --out <name>.whiteboard.html`
 (one JSON line; `--workspace` or `--lib <library>` takes the library fronts the model uses (`lib:…`) from that
 library, else the model's `"library"`; check `images` in the result) and give the user that one file (upload it next to the scenes). Tell them in two sentences: open it in
-Chrome or Edge, **Add › Stencils › Open stencil folder…** (the synced SharePoint folder), drag a stencil onto a site
+Chrome or Edge, **Add › Stencils › Open stencil folder…** (the synced SharePoint folder), search it at the top ("2U front", "r760"), drag a stencil onto a site
 for a new device or onto a device to replace its front (**Replace front…** in the context menu for several), save
 with Ctrl+S; **Export** gives SVG/PNG of 2D, 3D and Racks and a Visio file (2D, 3D, racks) directly; **Modern |
 Classic** at the top and **Colours** switch the design and the company colours of the whole page (saved in the model).

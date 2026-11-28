@@ -69,6 +69,7 @@ button{font:inherit}
 .search svg{width:14px;height:14px;fill:none;stroke:var(--faint);stroke-width:2;stroke-linecap:round;flex:none}
 .search input{flex:1;min-width:0;border:0;outline:none;padding:6px 0;font:inherit;background:transparent}
 .search:focus-within{border-color:var(--accent)}
+.addsearch{position:sticky;top:0;z-index:2;background:#fff;padding-bottom:0}
 .tcat{padding:6px 2px 3px;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--faint);font-weight:600}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .tile{position:relative;border:1px solid var(--line);border-radius:8px;padding:4px;display:flex;flex-direction:column;gap:3px;font:inherit;font-size:11px;font-weight:600;background:#fff;cursor:grab;text-align:left;color:var(--ink);touch-action:none}
@@ -332,12 +333,37 @@ body.tiny #pill{display:none}
    The main script creates it once at start-up (wbStencilLibrary()) and calls it at fixed points (Add tab, Inspect
    Front field, tile drop, page drop, save); nothing here replaces a function of the page. */
 function wbStencilLibrary(){
-  const S = { entries: [], byKey: new Map(), open: new Set(), view: 'all', q: '', status: '', sources: [], thumbs: new Map(), svg: new Map(), last: null, stats: {}, keepAll: false, busy: 0 };
+  const S = { entries: [], byKey: new Map(), open: new Set(), view: 'all', q: '', status: '', sources: [], thumbs: new Map(), svg: new Map(), last: null, stats: {}, keepAll: false, busy: 0, max: 240, unusable: [] };
   const jsonOf = id => { const el = document.getElementById(id); try { return el ? JSON.parse(el.textContent) : null; } catch (e) { console.warn(id, e); return null; } };
   const LIB = jsonOf('wb-stencil-lib') || { format: 'wb-stencils@1', entries: [] };
   S.keepAll = !!LIB.keepAll;
   const kit = () => window.StencilKit || null;
-  const words = s => String(s || '').toLowerCase().split(/\s+/).filter(Boolean);
+  // search: lower case, without accents ("München" = "munchen"); every word of the query must match
+  const fold = s => String(s || '').replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const tokens = s => fold(s).split(/[^a-z0-9]+/).filter(Boolean);
+  // "2 U" = "2U"; { u } = rack units, { w } = word as typed, { sq } without its separators ("r-760" = "r760")
+  const query = q => fold(q).replace(/(^|\s)(\d{1,2})\s*(?:u|ru|he)(?=\s|$)/g, '$1$2u').split(/\s+/).filter(Boolean)
+    .map(w => { const u = /^(\d{1,2})u$/.exec(w); return { w, u: u ? +u[1] : null, sq: w.replace(/[^a-z0-9]+/g, '') }; }).filter(x => x.sq);
+  // what a text offers: its words, and from each word on the text without separators
+  const index = s => { const tk = tokens(s); return { raw: fold(s), tk, from: tk.map((_, i) => tk.slice(i, i + 5).join('')) }; };
+  function hay(e) {   // kept with the entry until its name, path or view changes
+    const id = [e.n, e.st, e.v, (e.p || []).join('/'), e.view].join('|');
+    if (!e._h || e._h.id !== id) e._h = { id, n: index(e.n), p: [e.st, e.v, ...(e.p || [])].filter(Boolean).map(index), view: e.view };
+    return e._h;
+  }
+  const inText = (x, w) => x.tk.includes(w.sq) ? 0 : x.tk.some(k => k.startsWith(w.sq)) ? 1 : x.from.some(k => k.startsWith(w.sq)) ? 2 : x.raw.includes(w.w) ? 3 : -1;
+  // how well an entry matches (smaller is better), or -1: a word in the name counts more than one in the folder or stencil
+  function score(e, qs) {
+    const h = hay(e); let s = 0;
+    for (const w of qs) {
+      if (w.u != null) { if (e.u === w.u || h.n.tk.includes(w.w)) continue; if (e.u != null) return -1; }
+      let r = inText(h.n, w);
+      if (r < 0 && w.sq === h.view) r = 1;
+      if (r < 0) { const p = h.p.map(x => inText(x, w)).filter(x => x >= 0); if (!p.length) return -1; r = 4 + Math.min(...p); }
+      s += r;
+    }
+    return s;
+  }
   const sl = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
   const vendorOfStencil = n => sl(String(n).split(/[-_ ]/)[0]) || 'stencil';
   const viewOf = n => (/\b(front|bezel)\b/i.test(n) ? 'front' : /\brear\b/i.test(n) ? 'rear' : 'other');
@@ -499,7 +525,7 @@ function wbStencilLibrary(){
             nSt++;
             const path = s.inner ? [...it.path, s.inner.split('!').pop()] : it.path, v = vendorOfStencil(s.name);
             for (const m of s.masters) {
-              if (!['emf', 'png', 'jpeg', 'gif', 'bmp', 'webp'].includes(m.format)) { skipped.push(`${m.name} (${m.format === 'geometry' ? 'geometry only' : m.format})`); continue; }
+              if (!['emf', 'png', 'jpeg', 'gif', 'bmp', 'webp'].includes(m.format)) { const why = m.format === 'geometry' ? 'geometry only' : m.format; skipped.push(`${m.name} (${why})`); if (!S.unusable.some(x => x.n === m.name && x.st === s.name)) S.unusable.push({ n: m.name, v, st: s.name, p: path, view: m.view, u: null, why }); continue; }
               addEntry({ k: `${v}/${sl(m.name)}`, v, n: m.name, view: m.view, u: unitsOf(m.name, m.view, null), p: path, root, st: s.name, inner: s.inner || null, m: m.name, fmt: m.format, src: 'vssx', file: it.file, fileId: id });
               nM++;
             }
@@ -574,28 +600,51 @@ function wbStencilLibrary(){
   }
 
   // ---------- the Stencils part of the Add tab ----------
-  function setStatus(t) { S.status = t; const s = document.getElementById('stlstatus'); if (s) s.textContent = t || defaultStatus(); }
+  function setStatus(t) { S.status = t; const s = document.getElementById('stlstatus'); if (s) s.textContent = t || statusText(); }
   const listed = () => S.entries;
   function defaultStatus() { const n = S.entries.length, emb = S.entries.filter(e => e.src === 'emb').length;
     return n ? `${n} masters${emb ? ` (${emb} embedded in this file)` : ''}` : 'Open the folder with your Visio stencils (.vssx, .zip), a converted asset library or front images, or drop them here. Nothing leaves this computer.'; }
   function showTab() { panelTab = 'lib'; $('#panel').classList.remove('collapsed'); buildTabs(); refreshPanel(); }
   function refreshIfShown() { if (panelTab === 'lib') refreshPanel(); }
-  function visible() {
-    const w = words(S.q);
-    return listed().filter(e => (S.view === 'all' || e.view === S.view) &&
-      (!w.length || w.every(x => `${e.n} ${e.st || ''} ${e.v} ${(e.p || []).join(' ')} ${e.view} ${e.u ? e.u + 'u' : ''}`.toLowerCase().includes(x))));
+  const collator = new Intl.Collator('en', { numeric: true });
+  const viewRank = e => VIEWS.findIndex(v => v[0] === e.view);
+  let found = { q: null, n: -1, list: [] };
+  function matches(q) {   // the entries of every view that match, best first (as opened without a query)
+    const qs = query(q); if (!qs.length) return listed();
+    const id = qs.map(x => x.w).join(' '), units = S.entries.reduce((a, e) => a + (e.u || 0), 0);   // heights come with the conversion
+    if (found.q !== id || found.n !== S.entries.length || found.units !== units) {
+      const list = []; for (const e of listed()) { const s = score(e, qs); if (s >= 0) list.push([s, e]); }
+      list.sort((a, b) => a[0] - b[0] || viewRank(a[1]) - viewRank(b[1]) || collator.compare(a[1].n, b[1].n) || a[1].i - b[1].i);
+      found = { q: id, n: S.entries.length, units, list: list.map(x => x[1]) };
+    }
+    return found.list;
   }
+  const visible = () => matches(S.q).filter(e => S.view === 'all' || e.view === S.view);
+  const searching = () => query(S.q).length > 0;
   function tile(e) {
     const col = (MT[typeOf(e)] || {}).color || '#8A94A3', th = S.thumbs.get(e.k), on = ARM && ARM.asset === 'lib:' + e.k;
     const tip = REPL ? 'click: the new front of the selected devices' : 'click, then click on the canvas; or drag it onto a site (new device) or onto a device (its new front)';
     return `<button class="tile stl${on ? ' on' : ''}" data-lib="s:${e.i}" title="${esc(e.n)} · ${esc((e.p || []).join(' / '))}: ${tip}"><span class="th"><b style="background:${col}"></b><img data-stlth="${e.i}" alt=""${th ? ` src="${th}"` : ''}></span><span class="tl">${esc(e.n)}<i>${e.u ? e.u + ' U · ' : ''}${e.view}</i></span></button>`;
   }
+  function noneHTML() {   // nothing shown: other views that match, or masters the page cannot draw
+    if (!searching()) return `<div class="empty">No ${esc(S.view)} view in this library.</div><div class="btns"><button class="btn sm" data-stlview="all">Show all views</button></div>`;
+    const all = matches(S.q).length, qs = query(S.q), bad = S.unusable.filter(x => score(x, qs) >= 0);
+    let h = `<div class="empty">No stencil matches "${esc(S.q.trim())}"${all ? ` in the view ${esc(S.view)}` : ''}.</div>`;
+    if (all) h += `<div class="btns"><button class="btn sm" data-stlview="all">Show ${all} in the other views</button></div>`;
+    else if (bad.length) h += `<div class="note">In the library, but the page cannot draw it: ${bad.slice(0, 6).map(x => esc(`${x.n} (${x.why})`)).join(', ')}${bad.length > 6 ? `, ${bad.length - 6} more` : ''}.</div>`;
+    return h;
+  }
+  function segHTML() {   // the views with their counts; while searching, the counts of the matches
+    const l = matches(S.q), n = v => l.filter(e => e.view === v).length;
+    return [['all', 'All', l.length], ...VIEWS.map(([v, t]) => [v, t, n(v)])].map(([v, t, c]) => `<button type="button" data-stlview="${v}" class="${S.view === v ? 'on' : ''}">${t} <i>${c}</i></button>`).join('');
+  }
+  function statusText() { return searching() && S.entries.length ? `${matches(S.q).length} of ${S.entries.length} masters match` : S.status || defaultStatus(); }
   function treeHTML() {
     const list = visible();
-    if (!list.length) return S.entries.length ? `<div class="empty">No stencil matches.</div>` : '';
-    if (S.q.trim()) {   // search: flat, grouped by stencil
-      const g = new Map(); for (const e of list.slice(0, 240)) { const k = (e.p || []).join(' / '); if (!g.has(k)) g.set(k, []); g.get(k).push(e); }
-      return [...g].map(([k, es]) => `<div class="tcat">${esc(k)}</div><div class="tiles">${es.map(tile).join('')}</div>`).join('') + (list.length > 240 ? `<div class="note">${list.length - 240} more: refine the search.</div>` : '');
+    if (!list.length) return S.entries.length ? noneHTML() : '';
+    if (searching()) {   // search: flat, grouped by stencil, best matches first
+      const g = new Map(); for (const e of list.slice(0, S.max)) { const k = (e.p || []).join(' / '); if (!g.has(k)) g.set(k, []); g.get(k).push(e); }
+      return [...g].map(([k, es]) => `<div class="tcat">${esc(k)}</div><div class="tiles">${es.map(tile).join('')}</div>`).join('') + (list.length > S.max ? `<div class="btns"><button class="btn sm" data-stlcmd="more">Show ${Math.min(240, list.length - S.max)} more (${list.length - S.max} left)</button></div>` : '');
     }
     const root = { kids: new Map(), es: [] };
     for (const e of list) { let n = root; for (const s of [...(e.p && e.p.length ? e.p : ['Library']), VIEWS.find(v => v[0] === e.view)[1]]) { if (!n.kids.has(s)) n.kids.set(s, { kids: new Map(), es: [], n: 0 }); n = n.kids.get(s); n.n++; } n.es.push(e); }
@@ -606,13 +655,13 @@ function wbStencilLibrary(){
     return node(root, '');
   }
   function panel(q) {
+    if ((q || '') !== S.q) S.max = 240;
     S.q = q || '';
     const n = S.entries.length, emb = S.entries.filter(e => e.src === 'emb').length;
-    const counts = Object.fromEntries(VIEWS.map(([v]) => [v, S.entries.filter(e => e.view === v).length]));
     let b = `<div class="stlhead"><div class="btns"><button class="btn sm${n ? '' : ' primary'}" data-stlcmd="folder" title="A local folder, e.g. the SharePoint library synced with OneDrive">Open stencil folder…</button><button class="btn sm" data-stlcmd="files" title=".vssx, .zip, SVG / PNG / JPEG fronts, or index.json of a converted asset library">Add files…</button>`
       + (S.last && !S.sources.some(s => s.label === S.last.name) ? `<button class="btn sm" data-stlcmd="reopen" title="Open the last stencil folder again (the browser may ask once for permission)">Reopen ${esc(S.last.name)}</button>` : '') + `</div>`;
-    b += `<div class="note" id="stlstatus">${esc(S.status || defaultStatus())}</div>`;
-    if (n) b += `<div class="seg sm stlv" role="group" aria-label="View">${[['all', 'All', n], ...VIEWS.map(([v, l]) => [v, l, counts[v]])].map(([v, l, c]) => `<button type="button" data-stlview="${v}" class="${S.view === v ? 'on' : ''}">${l} <i>${c}</i></button>`).join('')}</div>`;
+    b += `<div class="note" id="stlstatus">${esc(statusText())}</div>`;
+    if (n) b += `<div class="seg sm stlv" role="group" aria-label="View">${segHTML()}</div>`;
     b += `</div><div class="stltree" id="stltree">${treeHTML()}</div>`;
     const used = usedKeys(), inUse = S.entries.filter(e => used.has(e.k));
     if (inUse.length) b += `<div class="tcat">In use in this drawing</div><div class="tiles">${inUse.map(tile).join('')}</div>`;
@@ -651,14 +700,29 @@ function wbStencilLibrary(){
       return u;
     } finally { URL.revokeObjectURL(url); }
   }
-  function onSearch(q) { S.q = q || ''; const t = $('#stltree'); if (t) { t.innerHTML = treeHTML(); afterPanel(); } }
+  function onSearch(q) {
+    S.q = q || ''; S.max = 240;
+    const t = $('#stltree'); if (!t) return;
+    t.innerHTML = treeHTML();
+    const seg = body.querySelector('.stlv'), st = $('#stlstatus'), d = t.closest('details.sec');
+    if (seg) seg.innerHTML = segHTML();
+    if (st && !S.busy) st.textContent = statusText();
+    if (d && !d.open && searching()) d.open = true;   // a search shows its matches
+    afterPanel();
+  }
+  function quickTiles(q, n) {   // the toolbar's device list: the best matches of a search
+    if (!S.entries.length || !query(q).length) return '';
+    const l = matches(q); if (!l.length) return '';
+    return `<div class="tcat">Stencils</div><div class="tiles">${l.slice(0, n).map(tile).join('')}</div>` + (l.length > n ? `<div class="btns"><button class="btn sm" data-stlall>All ${l.length} in the Add tab</button></div>` : '');
+  }
+  function thumbsIn(el) { for (const img of el.querySelectorAll('img[data-stlth]:not([src])')) queue.push(img); pump(); }
 
   // ---------- the Front field of Inspect: stencil fronts in this file and of the opened stencils ----------
   function frontOptions() {
     const ix = libIndex(), cat = new Set(catalogue().map(c => c.key)), inFileOpts = [], opened = [];
     for (const [k, e] of Object.entries(ix)) if (!cat.has(k) && !/^own(-internal)?\//.test(k) && e.view !== 'other') inFileOpts.push(['lib:' + k, `${e.name || k}${e.u ? ` (${e.u} U)` : ''}`]);
     for (const e of S.entries) if (e.view === 'front' && !ix[e.k]) opened.push(['s:' + e.i, `${e.n}${e.u ? ` (${e.u} U)` : ''} · ${e.st || (e.p || []).slice(-1)[0] || ''}`]);
-    return [...(inFileOpts.length ? [['Stencil fronts in this file', inFileOpts]] : []), ...(opened.length ? [[`Opened stencils (${opened.length} fronts)`, opened.slice(0, 400)]] : [])];
+    return [...(inFileOpts.length ? [['Stencil fronts in this file', inFileOpts]] : []), ...(opened.length ? [[`Opened stencils (${opened.length} fronts)`, [...opened.slice(0, 400), ['find', opened.length > 400 ? `Search all ${opened.length} fronts…` : 'Search…']]]] : [])];
   }
   function whereFrom(key) {   // "Acme-Servers · Acme / Servers" for the hint under the Front field
     const e = S.byKey.get(key), ix = libIndex()[key], src = ix && ix.source;
@@ -692,7 +756,8 @@ function wbStencilLibrary(){
   const body = $('#pbody');
   body.addEventListener('click', ev => {
     const b = ev.target.closest('[data-stlcmd],[data-stlview]'); if (!b) return;
-    if (b.dataset.stlview) { S.view = b.dataset.stlview; refreshPanel(); return; }
+    if (b.dataset.stlview) { S.view = b.dataset.stlview; S.max = 240; refreshPanel(); return; }
+    if (b.dataset.stlcmd === 'more') { S.max += 240; const s = body.scrollTop; $('#stltree').innerHTML = treeHTML(); body.scrollTop = s; afterPanel(); return; }
     const c = b.dataset.stlcmd;
     if (c === 'folder') openFolder(); else if (c === 'files') pick(false); else if (c === 'reopen') reopen();
   });
@@ -721,8 +786,8 @@ details.stln.leaf>summary{font-weight:500;color:#475467}details.stln .tiles{marg
     // allowed already (the browser remembers it for this file): list it right away, else "Reopen <folder>" asks once
     (v.handle.queryPermission ? v.handle.queryPermission({ mode: 'read' }) : Promise.resolve('prompt')).then(p => { if (p === 'granted') openHandle(v.handle).catch(() => {}); else refreshIfShown(); });
   }).catch(() => {});
-  return { panel, afterPanel, onSearch, arm, applyFront, prefetch, frontOptions, whereFrom, save, drop, usedKeys,
-    placeholder: 'Search devices and stencils, e.g. 2U front',
+  return { panel, afterPanel, onSearch, quickTiles, thumbsIn, arm, applyFront, prefetch, frontOptions, whereFrom, save, drop, usedKeys,
+    placeholder: 'Search stencils and devices, e.g. 2U front',
     hintOpen: () => { if (!S.entries.length) toast('Open your stencil folder (Add > Stencils), then click the new front', 3500); },
     entry: i => S.entries[i], get entries() { return S.entries; }, get stats() { return S.stats; }, get busy() { return S.busy; },
     addFiles,   // test hook: the same path as after picking a folder (automation cannot drive the directory picker)
@@ -1716,10 +1781,12 @@ function buildToolbar(){
 }
 function openDevicePop(anchor){
   anchor=anchor||$('#b-dev'); if(pop && pop.anchor===anchor){ closePop(); return; }
-  const m=openPop(anchor, `<div class="search">${svgI('search')}<input id="devq" type="search" placeholder="Search devices, e.g. storage" aria-label="Search devices" autocomplete="off"></div><div class="dtiles">${deviceTiles('')}</div><div class="note" style="margin:8px 2px 2px">Click a device, then click on the canvas, or drag it onto a site. Paste an image (Ctrl+V) to use your own picture.</div>`, 'devpop');
-  const q=m.querySelector('#devq'); q.oninput=()=>{ m.querySelector('.dtiles').innerHTML=deviceTiles(q.value); };
+  const m=openPop(anchor, `<div class="search">${svgI('search')}<input id="devq" type="search" placeholder="${esc(STL?STL.placeholder:'Search devices, e.g. storage')}" aria-label="Search devices" autocomplete="off"></div><div class="dtiles">${deviceTiles('')}</div><div class="note" style="margin:8px 2px 2px">Click a device, then click on the canvas, or drag it onto a site. Paste an image (Ctrl+V) to use your own picture.</div>`, 'devpop');
+  const q=m.querySelector('#devq'); q.oninput=()=>{ const d=m.querySelector('.dtiles'), s=STL ? STL.quickTiles(q.value, 24) : '', t=deviceTiles(q.value);
+    d.innerHTML = s ? (/class="empty"/.test(t) ? s : t+s) : t; if(s) STL.thumbsIn(d); };
   q.onkeydown=ev=>{ if(ev.key==='Enter'){ const t=m.querySelector('.tile'); if(t){ armLib(t.dataset.lib); closePop(); } } };
-  m.addEventListener('click', ev=>{ const t=ev.target.closest('.tile'); if(!t) return; if(t._dragged){ t._dragged=false; return; } armLib(t.dataset.lib); closePop(); });
+  m.addEventListener('click', ev=>{ if(ev.target.closest('[data-stlall]')){ addQ=q.value; closePop(); REPL=null; panelTab='lib'; $('#panel').classList.remove('collapsed'); buildTabs(); refreshPanel(); placeBars(); return; }
+    const t=ev.target.closest('.tile'); if(!t) return; if(t._dragged){ t._dragged=false; return; } armLib(t.dataset.lib); closePop(); });
   setTimeout(()=>q.focus(),0);
 }
 function openLinkPop(anchor){
@@ -3190,6 +3257,7 @@ function openReplace(ids){
   const devs=ids.filter(id=>idx[id] && idx[id].kind==='device');
   if(!devs.length){ toast('Select one or more devices first'); return; }
   REPL=new Set(devs); addQ=''; panelTab='lib'; $('#panel').classList.remove('collapsed'); buildTabs(); refreshPanel(); placeBars();
+  { const q=$('#addq'); if(q && matchMedia('(pointer:fine)').matches) q.focus({preventScroll:true}); }
   if(STL && !catalogue().length) STL.hintOpen();
 }
 const canReplace = () => !!ENG && (!!STL || catalogue().length>0);
@@ -3203,7 +3271,7 @@ let addQ='';
 function libPanel(){
   let h='';
   if(REPL) h+=`<div class="pad" style="padding-bottom:0"><div class="repl">${svgI('swap')}<span>Pick the new front for <b>${REPL.size} device${REPL.size===1?'':'s'}</b>: click a front below.</span></div><div class="btns"><button data-libcmd="neutral">Neutral front</button><button data-libcmd="cancel">Cancel</button></div></div>`;
-  h+=`<div class="pad" style="padding-bottom:0"><div class="search">${svgI('search')}<input id="addq" type="search" value="${esc(addQ)}" placeholder="${esc(STL?STL.placeholder:'Search devices, e.g. storage')}" aria-label="Search devices" autocomplete="off"></div></div>`;
+  h+=`<div class="pad addsearch"><div class="search">${svgI('search')}<input id="addq" type="search" value="${esc(addQ)}" placeholder="${esc(STL?STL.placeholder:'Search devices, e.g. storage')}" aria-label="Search devices" autocomplete="off"></div></div>`;
   // one place to add things: the user's stencils (internal pages, first: compact until a folder is opened), then the built-in devices
   if(STL){ h+=STL.panel(addQ); const t=deviceTiles(addQ); if(t || !REPL) h+=sec('devices', REPL?'Built-in fronts':'Built-in devices', '', `<div id="addtiles">${t}</div>`); }
   else h+=`<div class="pad" style="padding-top:0" id="addtiles">${deviceTiles(addQ)}</div>`;
@@ -3259,6 +3327,7 @@ const semChk=(k,v,label)=>`<label class="chk"><input data-sem="${k}" type="check
 const TYPE_OPTS=()=>Object.keys(MT).map(t=>[t,MT[t].role]);
 function applySem(t){
   const k=t.dataset.sem, v=t.type==='checkbox'?t.checked:t.value;
+  if(k==='front' && v==='find'){ openReplace([...sel]); return; }   // the Front list's "Search…"
   if(k==='front'){ if(String(v).startsWith('s:')){ if(STL) STL.applyFront([...sel], +v.slice(2)); } else setFront([...sel], v); return; }
   for(const id of sel){
     const e=idx[id]; if(!e) continue;
