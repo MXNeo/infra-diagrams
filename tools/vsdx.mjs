@@ -19,7 +19,8 @@
 //   rack (engine/rack.mjs, flat style): per rack a cabinet group (frame, interior, U numbers, title) and per item a
 //        rectangle / picture at its unit position with label and sub as text beside the rack; blanking panels are
 //        left out (free units stay visible). Shape data: id, u, height, device type. Generic items get their colour bar,
-//        annotations left of the cabinet as in 2D, their legend rows under the racks.
+//        annotations left of the cabinet as in 2D, their legend rows under the racks. Racks from the rear ("side"): the
+//        drawn rears as pictures, vertical PDUs as shapes at their posts, the port groups of a device as shape data.
 //   iso  (and the iso rack style): the drawn SVG (build(scene, { ids: true })) converted shape by shape: faces as
 //        polygons, lines as polylines, texts as text shapes, one Visio group per scene node (data-id), glows and
 //        shadows (blur filters) left out.
@@ -37,6 +38,8 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { build, readJSON, theme, styleParams } from '../engine/scene.mjs';
+import { tr, languageOf } from '../engine/i18n.mjs';
+import { portText } from '../engine/ports.mjs';
 
 import { svgToPng, pngBackend } from '../engine/shot.mjs';
 
@@ -155,7 +158,7 @@ class Sheet {
     let s = `<Shape ID="${this.id}" NameU="${esc(this.name)}" Name="${esc(this.name)}" Type="${this.type}" LineStyle="0" FillStyle="0" TextStyle="0">`;
     for (const [n, [v, f]] of this.cells) s += `<Cell N="${n}" V="${esc(num(v))}"${f != null ? ` F="${esc(f)}"` : ''}/>`;
     if (this.data.length) {
-      s += '<Section N="Property">' + this.data.map(([n, v]) => `<Row N="${rowName(n)}"><Cell N="Value" V="${esc(v)}" U="STR"/><Cell N="Label" V="${esc(n)}"/><Cell N="Type" V="0"/></Row>`).join('') + '</Section>';
+      s += '<Section N="Property">' + this.data.map(([n, v]) => `<Row N="${rowName(n)}"><Cell N="Value" V="${esc(v)}" U="STR"/><Cell N="Label" V="${esc(tr(this.page.lang)(n))}"/><Cell N="Type" V="0"/></Row>`).join('') + '</Section>';
     }
     s += this.sections.join('');
     if (this.conns.length) {
@@ -606,7 +609,7 @@ function legend2d(page, it) {
   const F = it.font, entries = it.entries ?? [];
   if (!entries.length) return;
   const rowH = F * 1.9, sw = F * 2.6, padX = F * 1.1, titleH = it.title ? F * 2.2 : F * 0.6;
-  const w = padX * 2 + sw + F * 0.8 + Math.max(...entries.map(e => String(e.text).length)) * F * 0.5 * page.fw, h = titleH + entries.length * rowH + F * 0.6;
+  const w = padX * 2 + sw + F * 0.8 + Math.max(0, ...entries.map(e => String(e.text).length)) * F * 0.5 * page.fw, h = titleH + entries.length * rowH + F * 0.6;
   const X = page.X0, Y = page.Y0, pos = it.position ?? 'top-left', m = it.margin ?? 24;
   const x = it.at ? it.at[0] : pos.endsWith('left') ? X + m : X + page.W - m - w, y = it.at ? it.at[1] : pos.startsWith('top') ? Y + m : Y + page.H - m - h;
   const g = box(page, new Sheet(page, { name: 'Legend', type: 'Group' }), x, y, w, h);
@@ -646,6 +649,10 @@ function exportRack(page, geo, opts) {
     const ih = r.units * r.U + 2 * r.m;
     const inner = box(page, new Sheet(page, { name: `${g.name} interior` }), r.x + r.f, r.y + r.cap, r.w - 2 * r.f, ih, g);
     inner.sections.push(geoRect()); look(page, inner, { fill: r.interior }); inner.set('LockSelect', 1); page.add(inner, g);
+    if (r.bay) for (const bx of [r.f - r.bay, r.w - r.f]) {   // the open side bays of a rack with vertical PDUs
+      const b = box(page, new Sheet(page, { name: `${g.name} bay ${bx < r.f ? 'left' : 'right'}` }), r.x + bx, r.y + r.cap, r.bay, ih, g);
+      b.sections.push(geoRect()); look(page, b, { fill: r.interior }); b.set('LockSelect', 1); page.add(b, g);
+    }
     // number strips with one small locked text shape per unit, centred on the unit
     for (const sx of [r.f, r.w - r.f - r.n]) {
       const st = box(page, new Sheet(page, { name: `${g.name} strip ${sx === r.f ? 'left' : 'right'}` }), r.x + sx, r.y + r.cap, r.n, ih, g);
@@ -657,9 +664,37 @@ function exportRack(page, geo, opts) {
       }
     }
     text(page, g, [{ text: String(r.title ?? '').toUpperCase(), size: 0.56 * r.U, color: r.text, bold: true }, { text: `   ${r.units} U`, size: 0.42 * r.U, color: r.muted }],
-      { block: { x: r.f, y: 0, w: r.w - 2 * r.f, h: r.cap }, align: 'left' });
+      { block: { x: r.f - (r.bay ?? 0), y: 0, w: r.w - 2 * (r.f - (r.bay ?? 0)), h: r.cap }, align: 'left' });
     g.data.push(['Kind', 'rack'], ['Units', String(r.units)]);
+    if (r.side) g.data.push(['Side', r.side]);
     page.add(g);
+  }
+  // the port groups of a device as shape data ("Ports nic1": "2× 25G SFP28"); their row names must be unique
+  const portData = (sh, it) => {
+    const seen = new Set();
+    for (const q of it.groups ?? []) {
+      let n = `Ports ${q.group}`;
+      for (let i = 2; seen.has(rowName(n).toLowerCase()); i++) n = `Ports ${q.group} (${i})`;
+      seen.add(rowName(n).toLowerCase());
+      sh.data.push([n, `${portText(q)}${it.assumed ? ` ${tr(page.lang)('(assumed)')}` : ''}`]);
+    }
+  };
+  // vertical PDUs: a picture each, their names above the first device
+  for (const it of geo.items.filter(i => i.kind === 'pdu')) {
+    const r = racks.find(q => q.rack === it.rack), png = opts.images?.get(it), sh = box(page, new Sheet(page, { name: `${it.label ?? 'PDU'}`, type: png ? 'Foreign' : 'Shape' }), it.x, it.y, it.w, it.hpx);
+    if (png) { sh.foreign = page.image(png); sh.set('ImgOffsetX', 0, 'ImgWidth*0').set('ImgOffsetY', 0, 'ImgHeight*0').set('ImgWidth', sh.w, 'Width*1').set('ImgHeight', sh.h, 'Height*1'); sh.sections.push(geoRect({ noFill: 1 })); look(page, sh, { line: it.color, lineWidth: 1.2 }); }
+    else { sh.sections.push(geoRect()); look(page, sh, { fill: '#1E242C', line: it.color, lineWidth: 1.6 }); text(page, sh, [{ text: it.feed, size: 0.8 * r.U, color: it.color, bold: true }], { valign: 'top' }); }
+    if (it.id != null) sh.data.push(['SceneId', it.id]);
+    sh.data.push(['Kind', 'PDU'], ['Rack', r.title ?? String(it.rack + 1)], ['Feed', it.feed], ['Height (U)', '0']);
+    portData(sh, it); page.add(sh);
+  }
+  for (const r of racks.filter(q => q.labels === 'side' && q.side)) {
+    const mine = geo.items.filter(i => i.kind === 'pdu' && i.rack === r.rack), feeds = ['A', 'B'].map(f => mine.filter(i => i.feed === f)).filter(l => l.length);
+    feeds.forEach((l, i) => {
+      const y = r.y + (0.42 + i * 0.92) * r.U, x = r.x + r.w + 1.4 * r.U, sq = box(page, new Sheet(page, { name: `Feed ${l[0].feed} ${r.rack + 1}` }), x, y - 0.17 * r.U, 0.34 * r.U, 0.34 * r.U);
+      sq.sections.push(geoRect()); look(page, sq, { fill: l[0].color }); page.add(sq);
+      label(page, `${l.map(q => q.label).join(', ')}${l.length === 1 && l[0].sub ? `   ${l[0].sub}` : ''}`, x + 0.47 * r.U, y, { size: 0.45 * r.U, color: r.text, anchor: 'start', name: `Label feed ${l[0].feed} ${r.rack + 1}` });
+    });
   }
   for (const it of items) {
     if (it.blank) continue;
@@ -674,7 +709,7 @@ function exportRack(page, geo, opts) {
       const bar = box(page, new Sheet(page, { name: `${sh.name} colour` }), it.x + 0.9 * r.U, it.y + 0.2 * r.U, 0.16 * r.U, it.hpx - 0.4 * r.U);
       bar.sections.push(geoRect()); look(page, bar, { fill: it.color }); page.add(bar);
     }
-    if (it.label != null || it.sub != null) {
+    if (r.labels !== 'off' && (it.label != null || it.sub != null)) {
       const runs = [{ text: it.label, size: 0.52 * r.U, color: r.text, bold: true }, it.sub != null && { text: (it.label != null ? '   ' : '') + it.sub, size: 0.42 * r.U, color: r.muted }];
       if (r.labels === 'side') {
         const off = r.x + r.w - it.x + 0.9 * r.U, tw = textW(page, `${it.label ?? ''}   ${it.sub ?? ''}`, 0.5 * r.U) + 20;
@@ -685,8 +720,14 @@ function exportRack(page, geo, opts) {
     sh.data.push(['Kind', 'rack item'], ['Rack', r.title ?? String(it.rack + 1)], ['U', String(it.u)], ['Height (U)', String(it.h)]);
     if (it.use) sh.data.push(['Device', it.use]);
     if (it.status) sh.data.push(['Status', it.status]);
+    portData(sh, it);
     page.add(sh);
   }
+  for (const key of geo.items.filter(i => i.kind === 'key')) key.entries.forEach((e, i) => {
+    const sw = box(page, new Sheet(page, { name: `Port colour ${i + 1}` }), e.x, key.y - 0.14 * key.U, 0.6 * key.U, 0.28 * key.U);
+    sw.sections.push(geoRect()); look(page, sw, { fill: e.color, rounding: 2 }); page.add(sw);
+    label(page, e.text, e.x + 0.78 * key.U, key.y, { size: 0.48 * key.U, color: racks[0].text, anchor: 'start', name: `Port colour text ${i + 1}` });
+  });
   const light = lumaOf(geo.background) > 0.6;
   for (const m of geo.items.filter(i => i.kind === 'mark')) markSheets(page, m, light);
   if (opts.legend) legend2d(page, opts.legend);
@@ -1025,7 +1066,7 @@ export function packageEntries(pages, { title = 'infra-diagrams export' } = {}) 
     pageEntries.push(`<Page ID="${fgId}" NameU="${esc(p.name)}" Name="${esc(p.name)}"${bg ? ` BackPage="${bgId}"` : ''} ViewScale="-1" ViewCenterX="${num(p.W / PX / 2)}" ViewCenterY="${num(p.H / PX / 2)}">` +
       `${pageSheet(p)}<Rel r:id="rId${fg}"/></Page>`);
     if (bg) {
-      const b = new Page(`Background ${p.name}`, 'background', { W: p.W, H: p.H, X0: p.X0, Y0: p.Y0, fw: p.fw, font: p.font, warn: p.warn });
+      const b = new Page(`${p.lang === 'de' ? 'Hintergrund' : 'Background'} ${p.name}`, 'background', { W: p.W, H: p.H, X0: p.X0, Y0: p.Y0, fw: p.fw, font: p.font, warn: p.warn });
       const r = box(b, new Sheet(b, { name: 'Background' }), p.X0, p.Y0, p.W, p.H);
       r.sections.push(geoRect()); look(b, r, { fill: p.background }); r.set('LockSelect', 1);
       b.add(r);
@@ -1076,7 +1117,7 @@ export function rackLegend(scene, geo) {
   if (!items.length) return null;
   const th = theme(scene), st = { ...styleParams('legend', th), font: 13, ...scene.legend }, col = c => (typeof c === 'string' && c.startsWith('$') ? th.tokens.color[c.slice(1)] ?? c : c);
   const racks = geo.items.filter(i => i.kind === 'rack'), U = racks[0]?.U ?? 26, H = Math.max(...racks.map(r => r.y + r.h));
-  return { kind: 'legend', at: [0, H + 1.6 * U], position: 'top-left', margin: 0, font: st.font, title: st.title ?? 'LEGEND', panel: st.panel ?? true,
+  return { kind: 'legend', at: [0, H + (geo.items.some(i => i.kind === 'key') ? 2.8 : 1.6) * U], position: 'top-left', margin: 0, font: st.font, title: st.title ?? 'LEGEND', panel: st.panel ?? true,
     fill: col(st.fill ?? '$surfaceAlt'), fillOpacity: st.fillOpacity ?? 0.85, stroke: col(st.stroke ?? '$accent'), strokeOpacity: st.strokeOpacity ?? 0.45, text: col(st.text ?? '$textSoft'),
     titleColor: col(st.titleColor ?? st.stroke ?? '$accent'), entries: items.map(e => ({ ...e, color: e.color != null ? col(e.color) : undefined, colors: e.colors?.map(col) })) };
 }
@@ -1091,14 +1132,17 @@ export function pageBuild(scene, audience) {
   return { view, out };
 }
 // the device fronts of a native page that become pictures: [{ item, svg, x, y, w, h }] in px of the drawing
-export const pageFronts = geo => geo.items.filter(i => (i.kind === 'device' || (i.kind === 'item' && !i.blank)) && i.front).map(i => ({ item: i, svg: i.front, x: i.x, y: i.y, w: i.w, h: i.hpx ?? i.h }));
+export const pageFronts = geo => geo.items.filter(i => (i.kind === 'device' || i.kind === 'pdu' || (i.kind === 'item' && !i.blank)) && i.front).map(i => ({ item: i, svg: i.front, x: i.x, y: i.y, w: i.w, h: i.hpx ?? i.h }));
 // frontImages (the browser): (page name, fronts) -> Map(item -> PNG bytes), instead of the local PNG renderer
 export function scenePage(name, scene, { audience = 'extern', images = 'auto', background = true, font, warn = () => {}, frontImages } = {}) {
   const { view, out } = pageBuild(scene, audience);
   const vb = out.svg.match(/viewBox="([^"]+)"/)[1].split(/[\s,]+/).map(Number);
   const geo = out.geometry, native2 = !!geo;
   const bgCol = out.svg.match(/^<svg[^>]*><rect x="[^"]*" y="[^"]*" width="[^"]*" height="[^"]*" fill="([^"]+)"/)?.[1];
-  const page = new Page(name, view, { X0: vb[0], Y0: vb[1], W: vb[2], H: vb[3], fw: geo?.fw ?? 1, font: fontOf(geo?.font ?? { family: 'Bahnschrift', stretch: '75%' }, font), warn });
+  // the language of the scene: page name of a view, labels of the shape data (their row names stay), background page
+  const lang = languageOf(scene.language) ?? 'en', pageName = lang === 'en' ? name : { '2d': '2D', iso: '3D', racks: 'Racks' }[name] ?? name;
+  const page = new Page(pageName, view, { X0: vb[0], Y0: vb[1], W: vb[2], H: vb[3], fw: geo?.fw ?? 1, font: fontOf(geo?.font ?? { family: 'Bahnschrift', stretch: '75%' }, font), warn });
+  page.lang = lang;
   page.background = background ? hex(geo?.background ?? bgCol ?? null) : null;
   const stats = { view, mode: native2 ? 'native' : 'svg', images: 0 };
   let imgs = null;

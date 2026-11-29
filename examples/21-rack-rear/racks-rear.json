@@ -1,0 +1,38 @@
+{
+  "view": "rack",
+  "side": "rear",
+  "scale": 1.6,
+  "racks": [
+  { "title": "Server room · Rack 1", "units": 42,
+   "pdus": [
+    {"id":"pdu-a1-a","label":"PDU A","feed":"A"},
+    {"id":"pdu-a1-b","label":"PDU B","feed":"B"}
+   ],
+   "items": [
+    {"id":"patch-a","u":42,"use":"patch-24","label":"Patch-01","sub":"Patch panel","io":{"1-24":"RJ45"}},
+    {"id":"fw-a1","u":40,"use":"firewall-1u","label":"FW-01","sub":"Firewall","io":{"port1-16":"1G RJ45","sfp1-4":"10G SFP+","mgmt":1,"con":1,"psu":2},"status":"active"},
+    {"id":"fw-a2","u":39,"use":"firewall-1u","label":"FW-02","sub":"Firewall","io":{"port1-16":"1G RJ45","sfp1-4":"10G SFP+","mgmt":1,"con":1,"psu":2},"status":"active"},
+    {"id":"sw-a1","u":37,"use":"switch-1u","label":"Leaf-01","sub":"Switch","io":{"eth1/1-48":"25G SFP28","eth1/49-54":"100G QSFP28","mgmt":1,"con":1,"psu":2},"mount":"rear","status":"active"},
+    {"id":"sw-a2","u":36,"use":"switch-1u","label":"Leaf-02","sub":"Switch","io":{"eth1/1-48":"25G SFP28","eth1/49-54":"100G QSFP28","mgmt":1,"con":1,"psu":2},"mount":"rear","status":"active"},
+    {"id":"hv-a1","u":33,"use":"server-2u","label":"HV-01","sub":"Hypervisor host","io":{"nic1":"2x25G SFP28","nic2":"2x25G SFP28","fc":"2x32G FC","bmc":1,"psu":2},"status":"active"},
+    {"id":"hv-a2","u":31,"use":"server-2u","label":"HV-02","sub":"Hypervisor host","io":{"nic1":"2x25G SFP28","nic2":"2x25G SFP28","fc":"2x32G FC","bmc":1,"psu":2},"status":"active"},
+    {"id":"hv-a3","u":29,"use":"server-2u","label":"HV-03","sub":"Hypervisor host","io":{"nic1":"2x25G SFP28","nic2":"2x25G SFP28","fc":"2x32G FC","bmc":1,"psu":2,"nic3":"2x100G QSFP28","ocp":"4x10G SFP+"},"status":"active"},
+    {"id":"app-a1","u":28,"use":"server-1u","label":"APP-01","sub":"Server","io":{"nic1":"2x25G SFP28","lom":"2x1G","bmc":1,"psu":2},"status":"active"},
+    {"id":"app-a2","u":27,"use":"server-1u","label":"APP-02","sub":"Server","io":{"lom":"2x1G","bmc":1,"psu":2},"status":"active"},
+    {"id":"sto-a","u":8,"use":"storage-2u","label":"STO-01","sub":"Storage","io":{"{a,b}.fc":"4x32G FC","{a,b}.sas":"2xSAS","{a,b}.mgmt":1,"psu":2},"status":"active"},
+    {"id":"shelf-a","u":6,"use":"storage-2u","label":"Shelf-01","sub":"Disk shelf","io":{"{a,b}.sas":"2xSAS","psu":2},"status":"active"},
+    {"id":"ups-a1","u":3,"use":"ups-2u","label":"UPS-01","sub":"UPS","io":{"out":"8xC13","hi":"2xC19","net":1}},
+    {"id":"ups-a2","u":1,"use":"ups-2u","label":"UPS-02","sub":"UPS","io":{"out":"8xC13","hi":"2xC19","net":1}}
+   ] },
+  { "title": "Server room · Rack 2", "units": 24,
+   "items": [
+    {"id":"oob-a","u":24,"use":"switch-1u","label":"OOB-01","sub":"Switch","io":{"ge1-48":"1G RJ45","sfp1-4":"10G SFP+","con":1,"psu":2},"status":"active"},
+    {"id":"old-a","u":21,"use":"server-2u","label":"LAB-01","sub":"Nothing known about its ports","status":"active"},
+    {"id":"lb-a","u":19,"use":"generic","label":"LB-01","sub":"Load balancer","height":1,"color":"#8E6CF0","icon":"service","io":{"port":"8x10G SFP+","mgmt":1,"psu":2},"status":"active"},
+    {"id":"bak-a","u":10,"use":"backup-server","label":"BAK-01","sub":"Backup server","io":{"nic1":"2x25G SFP28","fc":"2x32G FC","lom":"2x1G","bmc":1,"psu":2},"status":"active"},
+    {"id":"tape-a","u":5,"use":"tape-library","label":"TAPE-01","sub":"Tape library","io":{"fc":"2x16G FC","mgmt":1,"psu":2},"status":"active"},
+    {"id":"pdu-2a","u":3,"use":"pdu","label":"PDU 2A","sub":"PDU","io":{"1-8":"C13"},"feed":"A"},
+    {"id":"pdu-2b","u":1,"use":"pdu","label":"PDU 2B","sub":"PDU","height":2,"io":{"1-14":"C13","15-18":"C19"},"feed":"B"}
+   ] }
+  ]
+}

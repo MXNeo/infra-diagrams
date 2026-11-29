@@ -1,5 +1,5 @@
 // node engine/render.mjs scenes/foo.json [--audience intern|extern] [--scale 2] [--transparent]
-//   [--out <dir>] [--lib <asset-library>] [--brands-local <file|off>] [--png auto|on|off] [--json]
+//   [--language en|de] [--out <dir>] [--lib <asset-library>] [--brands-local <file|off>] [--png auto|on|off] [--json]
 //   ->  <out>/foo-<audience>.svg + .png   (out: --out, default <project>/out)
 // --lib overrides the scene's "library" (asset library for "lib:" images). --png auto (default): PNG when a
 // renderer exists (engine/shot.mjs), otherwise SVG only with a note; on: missing renderer is an error; off: SVG only.
@@ -7,7 +7,7 @@
 // upload the results; 2D scenes: "checks" = elements on each other, lines through elements, labels on each other, texts
 // that do not fit (engine/check2d.mjs). Files whose content did not change are not rewritten.
 // --workspace <B> (engine/workspace.mjs): library, brands.local.json, out dir and PNG mode from <B>/infra-diagrams.json,
-// its "defaults" (design, colors, links, legend, audience, background) for keys the scene does not set; the scene
+// its "defaults" (design, colors, links, legend, audience, background, language) for keys the scene does not set; the scene
 // is kept in <B>/scenes/<name>.json (not with --no-save). Explicit flags win over the workspace.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -19,9 +19,9 @@ import { wsOpen, wsApplyDefaults, wsTargets } from './workspace.mjs';
 
 const args = process.argv.slice(2);
 const opt = k => { const i = args.indexOf(k); return i < 0 ? undefined : args[i + 1]; };
-const VALUED = ['--audience', '--scale', '--out', '--lib', '--brands-local', '--png', '--name', '--workspace'];
+const VALUED = ['--language', '--audience', '--scale', '--out', '--lib', '--brands-local', '--png', '--name', '--workspace'];
 const file = args.find((a, i) => !a.startsWith('--') && !VALUED.includes(args[i - 1]));
-const USAGE = 'usage: node engine/render.mjs <scene.json> [--audience intern|extern] [--scale N] [--transparent] [--out <dir>] [--lib <library>] [--brands-local <file|off>] [--png auto|on|off] [--workspace <B>] [--no-save] [--json]';
+const USAGE = 'usage: node engine/render.mjs <scene.json> [--audience intern|extern] [--language en|de] [--scale N] [--transparent] [--out <dir>] [--lib <library>] [--brands-local <file|off>] [--png auto|on|off] [--workspace <B>] [--no-save] [--json]';
 const json = args.includes('--json');
 const fail = msg => {
   if (json) console.log(JSON.stringify({ ok: false, error: msg }, null, 1));
@@ -47,6 +47,7 @@ try {
   scene = readJSON(file);
   if (ws) scene = wsApplyDefaults(scene, ws.config.defaults);
   if (transparent) scene.background = null;
+  if (opt('--language')) scene.language = opt('--language');   // the engine's own texts (engine/i18n.mjs)
   if (opt('--lib')) scene.library = path.resolve(opt('--lib'));
   else if (ws) scene.library = ws.paths.library;
   out = build(scene, { audience, geometry: scene.view === '2d' });

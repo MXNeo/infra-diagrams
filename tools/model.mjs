@@ -1,14 +1,15 @@
 // Environment model: one model -> the three existing scene formats (skill command "model": tools/model-cmd.mjs).
-//   node tools/model.mjs <model.json> [--out <dir>] [--render] [--scale N] [--audience intern|extern]
+//   node tools/model.mjs <model.json> [--out <dir>] [--render] [--scale N] [--audience intern|extern] [--language en|de]
 // Writes <out>/2d.json, <out>/iso.json, <out>/rack-<site>.json (one rack per site) and <out>/racks.json (all sites),
 // and with --render runs engine/render.mjs on each of them (PNG/SVG into <out>/render/).
 //
 // Model ("model" key, see examples/13-environment-model/two-site.model.json):
-//   sites:     [{ id, name, sub?, rack?: { units, title }, racks?: n | [{ name?, units?, title?, default? }] }]   order = left to right
+//   sites:     [{ id, name, sub?, rack?: { units, title, fill }, racks?: n | [{ name?, units?, title?, default?, fill? }] }]   order = left to right
 //              racks: the site's cabinets in order (default one, "Rack 1"); n = n unnamed racks "Rack 1" … "Rack n".
 //              name: shown in the rack title ("<site name> · <name>", unless title is given) and used by device "rack";
 //              default: true = the rack devices without a rack choice go into (else the first); when it is full they
-//              overflow into the next rack of the site
+//              overflow into the next rack of the site. fill: "empty" = no blanking panels in the empty units (the rails
+//              show), "blank" (default) = with them; in "rack" it counts for every rack of the site
 //   devices:   [{ id, type, site?, label?, sub?, count?, members?, group?, u?, rack?: false | n, views?: ["2d","iso","rack"],
 //                 tier?, brand?, asset? }]
 //              site "*" repeats the device for every site ({site} / {SITE} in id, label, sub, group)
@@ -19,6 +20,15 @@
 //              switch linked to storages only (and to switches like it) is in the backend row below them by itself;
 //              "tier": "network" keeps it in the network row
 //              brand / asset: vendor front (brands.json role such as "front-2u", or "lib:<vendor>/<slug>") in all views
+//              ports: { "nic1": "2x25G SFP28", "eth1/1-48": "25G SFP28", "{a,b}.fc": "4x32G FC", "psu": 2 }   the I/O ports,
+//              by group (engine/ports.mjs): drawn at the rear of the racks and returned by devicePorts; without them a preset
+//              of the type, drawn pale (assumed, never checked). A member of a cluster inherits them and adds, replaces or
+//              takes away (null) single groups: "members": [{ "id": "hv-a3", "ports": { "nic3": "2x100G QSFP28" } }]
+//              mount: "rear" = built in the other way round (the ports of a switch at the rear of the rack)
+//              type "pdu": feed: "A" | "B", u: 0 (default: vertical at the rear posts) | 1 | 2, ports = its outlets; short
+//              form in a rack of a site (or in "rack", for all its racks): "pdus": 2 = one A and one B, vertical
+//   rackSides: "front" (default) | "rear" (also rack-<site>-rear, racks-rear) | "both" (also rack-<site>-both, racks-both:
+//              every rack from the front and the rear side by side)
 //   links:     [{ from, to, type, label?, count? }]  physical connections (lines in all views; not in the rack). An end is a
 //              device, a cluster or a cluster member ("sw-a1"). Two members of one cluster: a link inside the cluster
 //              (ISL, vPC / VSX peer link, HA link), drawn between them in 2D and 3D; "count" (with a member as an end):
@@ -39,6 +49,8 @@
 //   layout.isoLinks:  { "<from>><to>[#type]": { style?: "line" | "beam" | "hidden", via?: [[x, y], …], ends?: { id: [x, y] }, step?: n | { n, text }, label?, width?, height? } }
 //   layout.isoStyle:  { scale?, gap?: [x, y], margin?, pad?, legend?: "<corner>" | false, glow?: { strength?, scale? } }
 //                     + arrangement?, hub?, routing? (arrangement styles and straight routing: tools/iso-arrange.mjs)
+//   language:  "en" (default) | "de"   the language of every fixed text of the pictures (legends, roles, titles, rack units;
+//              engine/i18n.mjs), carried into every generated scene; labels, titles and names of the model stay as given
 //   design:    "hypermodern" (default) | "classic" (alias "klassisch")   the design of every generated scene (2D, 3D, racks)
 //   colors:    { accent, accentStrong, accentSoft, textMuted, edge, … }   company palette (colour roles, docs/designs.md),
 //              carried into every generated scene as its "colors"; without both keys the scenes are exactly as before
@@ -51,6 +63,9 @@ import { SHAPES, SHAPE_NAMES, GENERIC_COLOR } from '../engine/generic.mjs';
 import { theme, build } from '../engine/scene.mjs';
 import { check2d, throughLines } from '../engine/check2d.mjs';
 import { iconPath, ICON_NAMES } from '../engine/icons.mjs';
+import { tr, pluralOf, linkTexts, languageOf } from '../engine/i18n.mjs';
+import { DEVICES, GENERIC_DEVICE, PDU_DEVICE } from '../engine/fronts.mjs';
+import { mergePorts, parsePorts, itemPorts, portPreset } from '../engine/ports.mjs';
 import { applyMarks, renderScope, scopeLines, withIncluded } from './marks.mjs';
 import { arrangedLayer, arrangementOf, arrangementUsed, arrangeSite, straightRouting, straightRouter } from './iso-arrange.mjs';
 import { isObj, isoLayer, isoLayoutIssues, linkEnds, glowSpec, isoGlowStyle, beamColors, isoBoxSize, sideEdge, outsideOffset, decorationNodes, arcHeight, legendCorners, ISO_SIDES, ISO_SIZES } from './iso-layer.mjs';
@@ -79,13 +94,14 @@ const TYPES = {
   backup: { tier: 'storage', rack: 'backup-server', look: 'backup-server', iso: 'backup-server', zone: 'bottom', order: 5, side: 1, color: '#8E6CF0', role: 'Backup server' },
   tape: { tier: 'storage', rack: 'tape-library', look: 'tape-library', iso: 'tape-library', zone: 'bottom', order: 6, side: 2, color: '#F06BA8', role: 'Tape library' },
   ups: { tier: 'storage', views: ['rack'], rack: 'ups-2u', zone: 'bottom', order: 9, role: 'UPS' },
+  pdu: { tier: 'storage', views: ['rack'], rack: 'pdu', zone: 'bottom', order: 8, role: 'PDU' },
   // generic components (engine/generic.mjs): a neutral block of a small shape vocabulary in any tier row; in the rack
   // only with a height "u". "vm" is the shape "chip" with the VM icon; with "on" it is docked to a host (no block)
   generic: { tier: 'compute', views: ['2d', 'iso'], rack: 'generic', look: 'generic', iso: 'generic', zone: 'top', order: 3.5, color: GENERIC_COLOR, role: 'Component', generic: true },
   vm: { tier: 'compute', views: ['2d', 'iso'], look: 'generic', iso: 'generic', order: 3.6, color: '$accent', role: 'Virtual machine', plural: 'Virtual machines', generic: true, shape: 'chip', icon: 'vm' },
 };
 // rack units of the drawn fronts (engine/fronts.mjs DEVICES), so the generator needs no engine import
-const UNITS = { 'patch-24': 1, 'firewall-1u': 1, 'switch-24': 1, 'switch-1u': 1, 'server-1u': 1, 'server-2u': 2, 'storage-2u': 2, 'backup-server': 4, 'tape-library': 4, 'ups-2u': 2, 'ups-3u': 3 };
+const UNITS = { 'patch-24': 1, 'firewall-1u': 1, 'switch-24': 1, 'switch-1u': 1, 'server-1u': 1, 'server-2u': 2, 'storage-2u': 2, 'backup-server': 4, 'tape-library': 4, 'ups-2u': 2, 'ups-3u': 3, pdu: 1 };
 // iso footprints (components/*.json "size")
 const ISO_SIZE = { firewall: [5.6, 4.2, 0.8], 'switch-1u': [9, 7, 0.8], 'server-1u': [9, 7, 0.8], 'server-2u': [9, 7, 1.6], 'storage-2u': [9, 7, 1.6], 'backup-server': [9, 7, 3.2], 'tape-library': [9, 7.5, 3.2] };
 // the tables for editors (tools/editor-core.mjs, the whiteboard prototype)
@@ -119,6 +135,7 @@ const isoSize = d => {
 };
 const isoFront = d => (d.brand || libRef(d.asset) ? { faces: { front: { brand: libRef(d.asset) ? { asset: d.asset } : { id: d.brand, ...(d.asset ? { asset: d.asset } : {}) } } } } : {});
 // link types the design does not have (hypermodern has lan, wan, san, vpn, backup, replication …); English legends
+// (another "language": engine/i18n.mjs)
 const LINK_TYPES = {
   lan: { color: '$accent', legend: 'LAN' }, san: { color: '#3CC98A', legend: 'SAN / storage' }, wan: { color: '#F29A3A', legend: 'WAN / internet' },
   vpn: { color: '#F06BA8', dash: [8, 5], legend: 'Site-to-site VPN' }, backup: { color: '#8E6CF0', dash: [10, 6], legend: 'Backup' },
@@ -128,14 +145,14 @@ const LINK_TYPES = {
 
 // ---------- normalise: expand "*" sites and counts ----------
 export function normalise(input) {
-  const m = input.model ?? input;
+  const m = input.model ?? input, language = languageOf(m.language, 'model: "language"') ?? 'en';
   const sites = m.sites ?? [];
   const sub = (s, site) => typeof s === 'string' && site ? s.replaceAll('{site}', site.id).replaceAll('{SITE}', site.id.toUpperCase()) : s;
   const devices = [], byId = {};
-  for (const raw of m.devices ?? []) {
+  for (const raw of [...(m.devices ?? []), ...rackPdus(sites)]) {
     const list = raw.site === '*' ? sites : [sites.find(s => s.id === raw.site) ?? null];
     for (const site of list) {
-      const t0 = TYPES[raw.type];
+      const t0 = localType(TYPES[raw.type], language);
       if (!t0) throw new Error(`model: unknown device type "${raw.type}" (${Object.keys(TYPES).join(', ')})`);
       if (raw.tier != null && !TIERS.includes(raw.tier)) throw new Error(`model: device "${raw.id}": unknown tier "${raw.tier}" (${TIERS.join(', ')})`);
       const t = raw.tier || raw.u === 1 && t0.rack === 'server-2u'
@@ -146,9 +163,10 @@ export function normalise(input) {
       if (raw.rack === false) d.views = d.views.filter(v => v !== 'rack');
       const n = raw.count ?? 1;
       d.members = Array.isArray(raw.members) && raw.members.length
-        ? raw.members.map(x => { const o = typeof x === 'string' ? { id: x } : x; return { id: sub(o.id, site), label: sub(o.label, site) ?? sub(o.id, site) }; })
+        ? raw.members.map(x => { const o = typeof x === 'string' ? { id: x } : x; return { id: sub(o.id, site), label: sub(o.label, site) ?? sub(o.id, site), ...Object.fromEntries(MEMBER_KEYS.filter(k => o[k] !== undefined).map(k => [k, o[k]])) }; })
         : n > 1 ? Array.from({ length: n }, (_, i) => ({ id: `${d.id}${i + 1}`, label: `${d.label ?? d.id}${i + 1}` })) : [{ id: d.id, label: d.label ?? d.id }];
       if (byId[d.id]) throw new Error(`model: duplicate device id "${d.id}"`);
+      checkHardware(d);
       byId[d.id] = d; devices.push(d);
     }
   }
@@ -178,10 +196,53 @@ export function normalise(input) {
       return true;
     }).map(l => G.relink(ends(l, kind))));
   const look = modelLook(m);
-  const out = { title: m.title, look, isoMode: m.isoMode ?? 'mirror', sites, devices, byId, links: expand(m.links), relations: expand(m.relations, 'relation'), layout: m.layout ?? {}, linkTypes: { ...lookLinkTypes(look), ...(m.linkTypes ?? {}) } };
+  const out = { title: m.title, language, look, isoMode: m.isoMode ?? 'mirror', sites, devices, byId, links: expand(m.links), relations: expand(m.relations, 'relation'), layout: m.layout ?? {}, linkTypes: { ...linkTexts(lookLinkTypes(look), language), ...(m.linkTypes ?? {}) } };
   backendSwitches(out);
+  if (m.rackSides != null && !RACK_SIDES.includes(m.rackSides)) throw new Error(`model: "rackSides" is ${RACK_SIDES.map(x => `"${x}"`).join(', ')}, not ${JSON.stringify(m.rackSides)}`);
+  if (m.rackSides != null) out.rackSides = m.rackSides;
   if (m.decorations != null) out.decorations = m.decorations;   // decorations.iso: free 3D nodes of the layout layer (tools/iso-layer.mjs)
   if (G.docks.size) out.docks = G.docks;
+  return out;
+}
+
+// ---------- hardware: ports, mount, PDUs ----------
+export const RACK_SIDES = ['front', 'rear', 'both'];
+// what one member of a cluster may have of its own (power, watts: for the cords and the load, not drawn yet)
+const MEMBER_KEYS = ['ports', 'mount', 'feed', 'power', 'watts'];
+// "pdus": n of a rack (or of "rack", for all racks of the site): n vertical PDUs, feed A and B in turn, as devices
+const rackPdus = sites => sites.flatMap(site => {
+  const given = Array.isArray(site.racks) && site.racks.length ? site.racks : null, n = given ? given.length : Math.max(1, Math.min(8, Math.round(+site.racks || 1)));
+  return Array.from({ length: n }, (_, i) => given?.[i]?.pdus ?? site.rack?.pdus ?? 0).flatMap((k, i) => {
+    if (!Number.isInteger(k) || k < 0 || k > 4) throw new Error(`rack ${site.id}: "pdus" of rack ${i + 1} is the number of vertical PDUs (0 to 4), not ${JSON.stringify(k)}; other PDUs are devices of type "pdu"`);
+    return Array.from({ length: k }, (_, j) => { const f = 'AB'[j % 2], no = k > 2 ? Math.floor(j / 2) + 1 : ''; return { id: `pdu-${site.id}${i + 1}-${f.toLowerCase()}${no}`, type: 'pdu', site: site.id, label: `PDU ${f}${no}`, u: 0, feed: f, rack: i + 1, generated: true }; });
+  });
+});
+// the drawn device type of a model device (engine/fronts.mjs), as a rack item has it
+const baseOf = d => { const use = d.u && d.t.rack === 'ups-2u' ? `ups-${d.u}u` : d.t.rack, b = use === 'pdu' ? PDU_DEVICE : use === 'generic' ? GENERIC_DEVICE : DEVICES[use] ?? {}; return { ...b, use, h: d.type === 'pdu' ? d.u ?? 0 : d.u || b.h }; };
+// the ports drawn for a device that has none of its own, as a "ports" text (an editor takes them over)
+export const presetOf = d => portPreset(baseOf(d).draw, baseOf(d));
+// errors of "ports", "mount", "feed" (and the height of a PDU), by device or member
+function checkHardware(d) {
+  const draw = baseOf(d).draw;
+  for (const x of [d, ...d.members]) {
+    const where = `model: device "${x.id}"`, own = x !== d;
+    if (x.ports !== undefined && (!own || x.ports !== d.ports)) parsePorts(own ? mergePorts(d.ports, x.ports, where) ?? {} : x.ports, where, draw);
+    if (x.mount != null && !['front', 'rear'].includes(x.mount)) throw new Error(`${where}: "mount" is "front" or "rear", not ${JSON.stringify(x.mount)}`);
+    if (x.feed != null && !['A', 'B'].includes(x.feed)) throw new Error(`${where}: "feed" is "A" or "B", not ${JSON.stringify(x.feed)}`);
+  }
+  if (d.type === 'pdu' && d.u != null && ![0, 1, 2].includes(d.u)) throw new Error(`model: device "${d.id}": "u" of a PDU is 0 (vertical at the rear posts), 1 or 2, not ${JSON.stringify(d.u)}`);
+}
+// the port text of one member ("io" of its rack item): undefined without "ports"
+const ioOf = (d, m) => (m.ports === undefined || m.ports === null && d.ports != null ? d.ports : mergePorts(d.ports, m.ports, `model: device "${m.id}"`)) ?? undefined;
+// the resolved ports of every device and member that is in a rack (or has ports): { "<id>": { type, given, assumed,
+// mount?, feed?, groups: [{ group, names, n, kind, speed?, type?, face }] } }; given: from "ports", assumed: the preset
+export function devicePorts(M) {
+  const out = {};
+  for (const d of M.devices) for (const m of d.members) {
+    const io = ioOf(d, m);
+    if (!d.t.rack && io === undefined) continue;
+    out[m.id] = { type: d.type, ...itemPorts({ ...baseOf(d), io }, `model: device "${m.id}"`), ...(m.mount ?? d.mount ? { mount: m.mount ?? d.mount } : {}), ...(m.feed ?? d.feed ? { feed: m.feed ?? d.feed } : {}) };
+  }
   return out;
 }
 
@@ -204,6 +265,9 @@ function backendSwitches(M) {
   }
 }
 
+// a device type in the language of the model: its role and the title of a cluster of it
+const localType = (t, lang) => (t && lang !== 'en' ? { ...t, roleEn: t.role, role: tr(lang)(t.role), plural: t.plural ? tr(lang)(t.plural) : pluralOf(lang, t.role) } : t);
+
 // design and company colours of the model ("design", "colors"): the keys every generated scene starts with. Hypermodern
 // is the default design and is left out, so a model without them (or with "design": "hypermodern") gives the same scenes.
 export function modelLook(m) {
@@ -218,12 +282,14 @@ export function modelLook(m) {
     if (bad.length) throw new Error(`model: "colors": ${bad.map(([k, v]) => `${k}: ${JSON.stringify(v)}`).join(', ')} - a colour is "#rrggbb" or a colour role ("$accent")`);
     if (Object.keys(m.colors).length) out.colors = { ...m.colors };
   }
+  const language = languageOf(m.language, 'model: "language"');
+  if (language && language !== 'en') out.language = language;
   return out;
 }
 // the generator's link types in the model's design: colour and dash of the types the design knows (lan, wan, san, vpn,
 // backup, replication) come from its link table, a backup copy takes the design's backup colour; the English legends
 // stay. Without a look the fixed table (the hypermodern colours), so those models are unchanged.
-function lookLinkTypes(look) {
+function lookLinkTypes({ language, ...look }) {
   if (!Object.keys(look).length) return LINK_TYPES;
   const L = theme(look).links, out = {};
   for (const [k, v] of Object.entries(LINK_TYPES)) {
@@ -232,7 +298,7 @@ function lookLinkTypes(look) {
   }
   return out;
 }
-// the scenes (name -> scene) with the model's look in front ({ design?, colors? }); in place, so the scene objects (and
+// the scenes (name -> scene) with the model's look in front ({ design?, colors?, language? }); in place, so the scene objects (and
 // the WeakMaps keyed by them and their nodes) stay the same; errors (editor views that failed) are skipped
 export function withLook(scenes, look) {
   if (!look || !Object.keys(look).length) return scenes;
@@ -289,11 +355,11 @@ function dockList(M, d, max) {
   if (!list?.length) return null;
   const perHost = d.members.length > 1 && list.every(v => v.on);
   const vm = v => ({ label: v.label, ...(perHost ? { on: v.on } : {}), ...(v.accent ? { accent: v.accent } : {}) });
-  if (!perHost) return { vms: list.length > max ? [...list.slice(0, max - 1).map(vm), { label: `+ ${list.length - max + 1} more` }] : list.map(vm), n: list.length, perHost };
+  if (!perHost) return { vms: list.length > max ? [...list.slice(0, max - 1).map(vm), { label: tr(M.language)('+ {0} more', list.length - max + 1) }] : list.map(vm), n: list.length, perHost };
   const out = [];
   for (const m of d.members) {
     const mine = list.filter(v => v.on === m.id);
-    out.push(...(mine.length > max ? [...mine.slice(0, max - 1).map(vm), { label: `+ ${mine.length - max + 1} more`, on: m.id }] : mine.map(vm)));
+    out.push(...(mine.length > max ? [...mine.slice(0, max - 1).map(vm), { label: tr(M.language)('+ {0} more', mine.length - max + 1), on: m.id }] : mine.map(vm)));
   }
   return { vms: out, n: list.length, perHost };
 }
@@ -365,7 +431,7 @@ function plan2d(M, force) {
     return { w, h: (HEAD + PAD + dw / ratioOf(look) + CAP + PAD) / U + bandH(dockList(M, d, DOCK_MAX['2d']), w, n, U) };   // + the VM band of docked VMs
   };
   const nodes = [], rects = {}, cols = [];
-  nodes.push({ kind: 'text', at: [1, 1.2], text: M.title ?? 'Environment', size: 20 });
+  nodes.push({ kind: 'text', at: [1, 1.2], text: M.title ?? tr(M.language)('Environment'), size: 20 });
   const top = 12;   // first row; above it the outside world
   // per site: rows of blocks
   M.sites.forEach((site, si) => {
@@ -419,9 +485,9 @@ function plan2d(M, force) {
     const role = (d.t.generic ? d.role : null) ?? d.t.role, dk = dockList(M, d, DOCK_MAX['2d']);   // docked VMs: the card's VM band
     if (b.bare) nodes.push({ kind: 'device', ...dev(d.members[0]), id: d.id, at: b.at, w: b.w });
     else nodes.push({
-      kind: 'group', id: d.id, at: b.at, size: [b.w], title: d.group ?? (d.members.length > 1 ? (d.t.generic && d.role ? null : d.t.plural) ?? role + 's' : role),
+      kind: 'group', id: d.id, at: b.at, size: [b.w], title: d.group ?? (d.members.length > 1 ? (d.t.generic && d.role ? null : d.t.plural) ?? pluralOf(M.language, role) : role),
       sub: d.members.length > 1 ? `${d.members.length} × ${role}` : d.sub ?? '', color: (d.t.generic ? d.color : null) ?? d.t.color ?? '$accent',
-      ...(dk ? { vms: dk.vms, vmTitle: `Virtual machines · ${dk.n}` } : {}),
+      ...(dk ? { vms: dk.vms, vmTitle: tr(M.language)('Virtual machines · {0}', dk.n) } : {}),
       ...(d.members.length > 1 ? { layout: 'row', gap: gapOf(d) } : {}),
       devices: d.members.map(m => d.members.length > 1 ? dev(m) : { ...dev(m), id: `${d.id}-front` }),
     });
@@ -520,7 +586,7 @@ function plan2d(M, force) {
     const A = M.byId[rel.from], B = M.byId[rel.to];
     if (!A.views.includes('2d') || !B.views.includes('2d')) return [];
     const sa = siteIdx(A.id), sb = siteIdx(B.id);
-    const base = { kind: 'arc', label: rel.label ?? rel.type, color: M.linkTypes[rel.type]?.color ?? '#3CC98A', heads: rel.both ? 'both' : 'end', ...(rel.dash ? { dash: rel.dash } : {}) };
+    const base = { kind: 'arc', label: rel.label ?? tr(M.language)(rel.type), color: M.linkTypes[rel.type]?.color ?? '#3CC98A', heads: rel.both ? 'both' : 'end', ...(rel.dash ? { dash: rel.dash } : {}) };
     if (A.t.tier === B.t.tier && Math.abs(sa - sb) === 1 && facing(A.id, sa < sb) && facing(B.id, sb < sa)) return [{ ...base, from: A.id, to: B.id }];
     const ra = rects[A.id], rb = rects[B.id], yb = Math.max(ra.y + ra.h, rb.y + rb.h);
     return [{ ...base, from: `${A.id}:bottom`, to: `${B.id}:bottom`, bend: 'down', height: r2(maxB - yb + 3) }];
@@ -652,7 +718,7 @@ function plan2d(M, force) {
   });
   return {
     view: '2d', unit: U, links: usedTypes(M, M.links),
-    legend: { at: [r2(midX - 8), r2(maxB + 7 + 1.2 * Math.max(0, laneDown - 3))], title: 'LEGEND' },
+    legend: { at: [r2(midX - 8), r2(maxB + 7 + 1.2 * Math.max(0, laneDown - 3))], title: tr(M.language)('LEGEND') },
     nodes: [...nodes, ...conns],
   };
 }
@@ -898,7 +964,7 @@ export function toIso(M) {
       const at = pt2(lv.at) ? lv.at : [r2(X0 + Math.max(0, (X1 - X0 - w) / 2)), r2((lv.arranged ? stair : Y0) - dd - 1)];
       if (lv.arranged) stair = at[1];
       const zl = num(lv.z) ? lv.z : r2(floorTop + 3.5);
-      levelNodes.push({ use: 'level', id: lid, at: [r2(at[0]), r2(at[1])], z: zl, size: [r2(pt2(lv.size) ? lv.size[0] : w), r2(pt2(lv.size) ? lv.size[1] : dd)], title: lv.title ?? `LEVEL ${li + 1}` });
+      levelNodes.push({ use: 'level', id: lid, at: [r2(at[0]), r2(at[1])], z: zl, size: [r2(pt2(lv.size) ? lv.size[0] : w), r2(pt2(lv.size) ? lv.size[1] : dd)], title: lv.title ?? tr(M.language)('LEVEL {0}', li + 1) });
       let x = at[0] + ((pt2(lv.size) ? lv.size[0] : w) - tw) / 2;
       ms.forEach((d, i) => {
         const R = { x: r2(x), y: r2(at[1] + pad), w: fs[i][0], d: fs[i][1], h: fs[i][2], z: 0, floor: lid };
@@ -1032,7 +1098,7 @@ export function toIso(M) {
     return best;
   };
   const tube = (a, b, l, k) => ({ use: 'tunnel', from: [r2(a[0] + (b[0] - a[0]) * k), r2(a[1] + (b[1] - a[1]) * k)], to: [r2(b[0] - (b[0] - a[0]) * k), r2(b[1] - (b[1] - a[1]) * k)],
-    label: { text: l.label ?? 'VPN', size: 0.6 }, legend: l.label ?? 'Site-to-site VPN' });
+    label: { text: l.label ?? 'VPN', size: 0.6 }, legend: l.label ?? tr(M.language)('Site-to-site VPN') });
   // the layer's route hints: the ends on the faces of the two boxes nearest to the first / last via point
   const edgePt = (R, q) => {
     if (R.point) return [r2(R.x + 0.5), r2(R.y + 0.5)];
@@ -1211,7 +1277,7 @@ export function toIso(M) {
   const top = id => { const d = M.byId[id]; return stackedOf(d) ? d.members.at(-1).id : d.members[0].id; };
   const arcs = [], arcLabels = [], relPaths = [];   // relPaths: relations drawn as beam / line, for decorations (an air gap on the copy)
   for (const rel of M.relations.filter(r => rect[r.from] && rect[r.to])) {
-    const lo = fitLink(rel), text = lo.label ?? rel.label ?? rel.type;
+    const lo = fitLink(rel), text = lo.label ?? rel.label ?? tr(M.language)(rel.type);
     if (lo.style === 'hidden') { linkRep[keyOf(rel)] = { kind: 'relation', style: 'hidden' }; continue; }
     if (lo.style === 'beam' || lo.style === 'line') {
       const p = Array.isArray(lo.via) && lo.via.length && lo.via.every(pt2) ? viaPath(rel.from, rel.to, lo.via) : route(rel.from, rel.to, lo);
@@ -1245,7 +1311,7 @@ export function toIso(M) {
   const rows = Object.keys(usedTypes(M, M.links)).length + steps.length + deco.items.length + new Set(tags.map(t => t.status).filter(Boolean)).size + lines.filter(n => n.use === 'tunnel' || (n.use === 'beam' && n.legend)).length;
   const corners = legendCorners(Object.values(zones), Object.values(boxOf), Math.max(1, rows), { longest: Math.min(40, longText), paths: linkPaths.map(l => l.path) });
   const pos0 = typeof lg === 'string' ? lg : isObj(lg) && lg.position ? lg.position : 'bottom-left', position = pos0 === 'auto' ? corners[0]?.corner ?? 'bottom-left' : pos0;
-  const legend = lg === false ? null : { font: 24, position, title: 'LEGEND',
+  const legend = lg === false ? null : { font: 24, position, title: tr(M.language)('LEGEND'),
     ...(isObj(lg) ? Object.fromEntries(Object.entries(lg).filter(([k]) => k !== 'position')) : {}), ...(deco.items.length ? { items: [...(isObj(lg) && Array.isArray(lg.items) ? lg.items : []), ...deco.items] } : {}) };
   const crop = Array.isArray(style.crop) && style.crop.length === 2 && style.crop.every(pt2) ? { crop: style.crop } : {};
   // the glow strength of the whole picture (isoStyle.glow) over the design's (classic 0.45, hypermodern 1)
@@ -1278,14 +1344,17 @@ export function toIso(M) {
 // device, or { rack } in layout.rack), else the site's default rack; when that is full, into the next one.
 // layout.rack: { id: u | [rack, u] | { rack, u? } } fixes a unit.
 // ======================================================================================================
-// the racks of a site in order: { name, units, title, default }; an empty list counts as one rack
+// the racks of a site in order: { name, units, title, default, fill? }; an empty list counts as one rack
+const RACK_FILL = ['blank', 'empty'];
 export const siteRacks = site => {
   const units = site.rack?.units ?? 42, given = Array.isArray(site.racks) && site.racks.length ? site.racks : null;
   const list = given ?? Array.from({ length: Math.max(1, Math.min(8, Math.round(+site.racks || 1))) }, () => ({}));
   const def = Math.max(0, list.findIndex(r => r && r.default));
   return list.map((r, i) => {
     const name = r?.name != null && String(r.name).trim() ? String(r.name).trim() : `Rack ${i + 1}`;
-    return { name, units: r?.units ?? units, title: r?.title ?? (i === 0 ? site.rack?.title : undefined) ?? `${site.name} · ${name}`, default: i === def };
+    const fill = r?.fill ?? site.rack?.fill;
+    if (fill != null && !RACK_FILL.includes(fill)) throw new Error(`rack ${site.id}: ${name} has the unknown fill "${fill}" (${RACK_FILL.join(', ')})`);
+    return { name, units: r?.units ?? units, title: r?.title ?? (i === 0 ? site.rack?.title : undefined) ?? `${site.name} · ${name}`, default: i === def, ...(fill != null ? { fill } : {}) };
   });
 };
 // a rack reference (device "rack", layout.rack) -> index into siteRacks(site): a 1-based number or a rack name
@@ -1296,7 +1365,7 @@ export const rackIndex = (defs, v) => {
   const s = String(v).trim(), low = s.toLowerCase();
   let i = defs.findIndex(r => r.name === s);
   if (i < 0) i = defs.findIndex(r => r.name.toLowerCase() === low);
-  if (i < 0 && /^d+$/.test(s)) i = +s >= 1 && +s <= defs.length ? +s - 1 : -1;
+  if (i < 0 && /^\d+$/.test(s)) i = +s >= 1 && +s <= defs.length ? +s - 1 : -1;
   return i;
 };
 // layout.rack entry -> { rack (1-based) | undefined, u | undefined }
@@ -1311,21 +1380,30 @@ export function toSiteRacks(M) {
     const take = (R, u, h) => { for (let k = u; k < u + h; k++) { if (k < 1 || k > R.units || R.used[k]) return false; } for (let k = u; k < u + h; k++) R.used[k] = true; return true; };
     const devs = M.devices.filter(d => d.site === site.id && d.views.includes('rack') && d.t.rack)
       .flatMap(d => d.members.map(m => ({ d, m, use: d.u && d.t.rack === 'ups-2u' ? `ups-${d.u}u` : d.t.rack, ...rackOver(over[m.id]) })));
+    const pdus = defs.map(() => []);   // the vertical PDUs of each rack
+    const feedOf = list => (list.filter(f => f === 'A').length > list.filter(f => f === 'B').length ? 'B' : 'A');
     for (const x of devs) {
       x.h = x.d.u && !String(x.use).startsWith('ups') ? x.d.u : UNITS[x.use] ?? 1;
       const ref = x.rack ?? (typeof x.d.rack === 'number' || typeof x.d.rack === 'string' ? x.d.rack : undefined), want = rackIndex(defs, ref);
       if (want < 0) throw new Error(`rack ${site.id}: ${x.m.id} wants rack ${typeof ref === 'string' ? `"${ref}"` : ref}, the site has ${n === 1 ? 'one' : n} (${defs.map(r => r.name).join(', ')})`);
       x.want = want;
+      if (x.d.type === 'pdu') x.feed = x.m.feed ?? x.d.feed;
+    }
+    // PDUs: the feed that is given, else the one the rack has fewer of; a vertical one takes no unit
+    for (const x of devs) {
+      const want = x.want;
+      if (x.d.type === 'pdu') { x.feed ??= feedOf(devs.filter(y => y !== x && y.feed && y.want === want).map(y => y.feed)); x.done = !x.d.u; if (x.done) { x.u = null; const io = ioOf(x.d, x.m); pdus[want].push({ id: x.m.id, label: x.m.label, feed: x.feed, ...(io !== undefined ? { io } : {}) }); } }
     }
     // docked VMs on a rack item: "· n VMs" after its sub (the VMs of a cluster: on its first member)
     const vmsOn = x => (M.docks?.get(x.d.id) ?? []).filter(v => (v.on ?? x.d.members[0].id) === x.m.id).length;
     const subOf = x => { const s0 = x.d.sub || ((x.d.t.generic ? x.d.role : null) ?? x.d.t.role), k = vmsOn(x); return k ? `${s0} · ${k} VM${k === 1 ? '' : 's'}` : s0; };
+    const hardware = x => { const io = ioOf(x.d, x.m), mount = x.m.mount ?? x.d.mount; return { ...(io !== undefined ? { io } : {}), ...(mount ? { mount } : {}), ...(x.feed ? { feed: x.feed } : {}) }; };
     const item = (x, u) => ({ id: x.m.id, u, use: x.use, label: x.m.label, sub: subOf(x), ...(x.h !== UNITS[x.use] ? { height: x.h } : {}),
       ...(x.d.t.generic ? { color: x.d.color, ...(x.d.icon ? { icon: x.d.icon } : {}) } : {}),
-
-      ...(['patch', 'ups'].includes(x.d.type) ? {} : { status: 'active' }), ...frontOf(x.d.asset && !libRef(x.d.asset) ? { brand: x.d.brand } : x.d) });
+      ...hardware(x),
+      ...(['patch', 'ups', 'pdu'].includes(x.d.type) ? {} : { status: 'active' }), ...frontOf(x.d.asset && !libRef(x.d.asset) ? { brand: x.d.brand } : x.d) });
     // fixed units first
-    for (const x of devs) if (x.u != null) {
+    for (const x of devs) if (x.u != null && !x.done) {
       const R = racks[x.want];
       if (!take(R, x.u, x.h)) throw new Error(`rack ${site.id}${n > 1 ? `/${x.want + 1}` : ''}: ${x.m.id} at U${x.u} collides or overhangs`);
       R.items.push(item(x, x.u)); x.done = true;
@@ -1349,11 +1427,22 @@ export function toSiteRacks(M) {
     };
     for (const x of sorted.filter(x => x.d.t.zone === 'top')) place(x, 'top');
     for (const x of sorted.filter(x => x.d.t.zone === 'bottom').reverse()) place(x, 'bottom');
-    return racks.map(R => ({ title: R.title, units: R.units, items: R.items.sort((a, b) => b.u - a.u) }));
+    return racks.map((R, ri) => ({ title: R.title, units: R.units, ...(R.fill != null ? { fill: R.fill } : {}), ...(pdus[ri].length ? { pdus: pdus[ri] } : {}), items: R.items.sort((a, b) => b.u - a.u) }));
   });
 }
 // all cabinets side by side, site after site
 export const toRacks = M => toSiteRacks(M).flat();
+// the rack scenes of a model: one per site (rack-<site>) and all of them (racks); "rackSides" adds the rears (-rear) or
+// front beside rear (-both). per: toSiteRacks(M)
+export function rackScenes(M, per) {
+  const out = {}, add = (end, side) => {
+    per.forEach((r, i) => { out[`rack-${M.sites[i].id}${end}`] = { view: 'rack', ...side, racks: r }; });
+    out[`racks${end}`] = { view: 'rack', ...side, racks: per.flat() };
+  };
+  add('', {});
+  if (M.rackSides && M.rackSides !== 'front') add(`-${M.rackSides}`, { side: M.rackSides });
+  return out;
+}
 
 // ======================================================================================================
 // Free annotations (tools/edit.mjs): model "annotations": { "2d": [...], "iso": [...] }, appended to the generated
@@ -1405,7 +1494,7 @@ export function generate(input) {
   const per = views.includes('racks') ? toSiteRacks(M) : null;
   const scenes = {
     ...(views.includes('2d') ? { '2d': annotate(to2d(M), notes['2d'], '2d') } : {}), ...(iso0 ? { iso: annotate(iso0, notes.iso, 'iso') } : {}),
-    ...(per ? { ...Object.fromEntries(per.map((r, i) => [`rack-${M.sites[i].id}`, { view: 'rack', racks: r }])), racks: { view: 'rack', racks: per.flat() } } : {}),
+    ...(per ? rackScenes(M, per) : {}),
   };
   // anchored annotations: nothing is added to a model without "annotations.shared" (or anchored "annotations.iso" entries)
   const marks = applyMarks(scenes, M, m, MODEL_REFS);
@@ -1465,15 +1554,18 @@ export function withLibrary(scenes, input, file) {
 //   --layout: also the 3D layout report (<out>/iso-layout.json, and "layout" in the JSON line): per device its place,
 //             box size, footprint and top; per site its zone; per link its path; overlapping blocks (docs/iso-layer.md)
 //   --views 2d,iso,racks: only these views (as "views" in the model)
+//   --rack-sides front|rear|both: also the racks from the rear, or front beside rear (as "rackSides" in the model)
 //   --include <ref,…>: "include anyway" (device ids switched on in every view, note:<id> annotations in every view)
 if (process.argv?.[1] && path.resolve(process.argv[1]) === path.join(ROOT, 'tools', 'model.mjs')) {
   const args = process.argv.slice(2), opt = k => { const i = args.indexOf(k); return i < 0 ? undefined : args[i + 1]; };
-  const file = args.find((a, i) => !a.startsWith('--') && !['--out', '--scale', '--audience', '--include', '--views'].includes(args[i - 1]));
-  if (!file) { console.error('usage: node tools/model.mjs <model.json> [--out <dir>] [--render] [--scale N] [--audience intern|extern] [--include <ref,…>] [--views 2d,iso,racks] [--layout] [--json]'); process.exit(1); }
+  const file = args.find((a, i) => !a.startsWith('--') && !['--out', '--scale', '--audience', '--include', '--views', '--rack-sides', '--language'].includes(args[i - 1]));
+  if (!file) { console.error('usage: node tools/model.mjs <model.json> [--out <dir>] [--render] [--scale N] [--audience intern|extern] [--language en|de] [--include <ref,…>] [--views 2d,iso,racks] [--rack-sides front|rear|both] [--layout] [--json]'); process.exit(1); }
   const json = args.includes('--json'), log = json ? () => {} : console.log;
   const inc = withIncluded(JSON.parse(fs.readFileSync(file, 'utf8')), opt('--include') ? opt('--include').split(',').filter(Boolean) : []);
   const input = inc.input;
   if (opt('--views')) (input.model ?? input).views = opt('--views').split(',').filter(Boolean);
+  if (opt('--language')) (input.model ?? input).language = opt('--language');
+  if (opt('--rack-sides')) (input.model ?? input).rackSides = opt('--rack-sides');
   const g = generate(input), { scenes, marks, scope } = g;
   withLibrary(scenes, input, file);
   const out = path.resolve(opt('--out') ?? path.join(path.dirname(file), 'out', path.basename(file).replace(/(\.model)?\.json$/, '')));

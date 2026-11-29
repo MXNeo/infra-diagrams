@@ -14,8 +14,9 @@
 // "upload"), the old file stays untouched (nothing is deleted, removing it is up to the user).
 import fs from 'node:fs';
 import path from 'node:path';
+import { languageOf } from './i18n.mjs';
 
-export const INFRA_DIAGRAMS_VERSION = '1.7.0';
+export const INFRA_DIAGRAMS_VERSION = '1.8.0';
 export const WS_FORMAT = 'infra-diagrams/workspace@1';
 export const WS_SCHEMA = 1;
 export const WS_CONFIG = 'infra-diagrams.json';
@@ -32,7 +33,7 @@ export const WS_PATHS = {
 };
 
 // scene keys a workspace may preset; a scene that has the key keeps its own value completely
-export const WS_SCENE_DEFAULTS = ['design', 'colors', 'links', 'legend', 'audience', 'background'];
+export const WS_SCENE_DEFAULTS = ['design', 'colors', 'links', 'legend', 'audience', 'background', 'language'];
 
 const isObject = v => v && typeof v === 'object' && !Array.isArray(v);
 
@@ -57,6 +58,7 @@ export function wsDefaultConfig(today) {
       links: null,
       legend: null,
       background: null,
+      language: null,
       png: 'auto',
       keepSources: false,
     },
@@ -83,6 +85,23 @@ export function wsMigrate(config) {
     from++;
   }
   return { config: c, steps };
+}
+
+// the language of a model command: --language, else the model's own "language", else the default of the workspace
+// (--workspace, or the one the model file lies in: infra-diagrams.json in its folder or up to three folders above).
+// Sets it on the model (model key "language") when the flag or the workspace decides; returns the language or null.
+export function applyLanguage(model, { flag, workspace, file } = {}) {
+  const own = languageOf(flag, '--language');
+  if (own) return (model.language = own);
+  if (model.language != null && model.language !== '') return languageOf(model.language, 'model: "language"');
+  let root = workspace ?? null;
+  if (!root && file) for (let d = path.dirname(path.resolve(file)), i = 0; i < 4 && !root; d = path.dirname(d), i++) if (wsConfigFile(d)) root = d;
+  if (!root) return null;
+  let v = null;
+  try { v = JSON.parse(fs.readFileSync(wsConfigFile(root)?.file ?? '', 'utf8')).defaults?.language; } catch { return null; }   // no readable config: wsOpen of the other commands says so
+  const lang = languageOf(v, `${WS_CONFIG}: defaults.language`);
+  if (lang) model.language = lang;
+  return lang;
 }
 
 // missing keys of def added to cur, recursively; existing values (also null and other types) stay

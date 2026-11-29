@@ -124,6 +124,10 @@ Numbers for `glow` (cloud, tunnel, bundle, span, tag, riser) are instead the str
 | `backup-server` | 4 | server | `bays`: [4,6], `baysU`: {"1":[1,4],"2":[3,4],"3":[3,5],"4":[4,6]}, `photo`: "front-backup-server", `fit`: true |
 | `tape-library` | 4 | tape | `photo`: "front-tape-library", `fit`: true |
 | `generic` | 1 (or `height`) | generic | `color`, `icon`: a generic component with a height (model type `generic` with `u`): plain vented panel, colour bar, icon |
+| `pdu` | 1 (or `height` 2) | pdu | `feed`: "A" or "B", `io`: its outlets (`"1-8": "C13"`): a horizontal PDU, outlets at the rear (`mount`: "front") |
+
+From the rear: scene `"side": "rear"` (or `"both"`, also per rack). An item takes `io` (its ports: `{ "nic1": "2x25G SFP28", "psu": 2 }`,
+else a preset, pale) and `mount` ("front" | "rear"), a rack `pdus` (vertical PDUs: `[{ "id", "label", "feed", "io" }]`). README "Rack from the rear".
 
 Annotations in a rack view: scene `"marks": [{ "for": "<item id>", "style": "marker", "n": "1" }]` (marker | chip | plate | icon |
 callout, text, sub, color, icon), drawn left of the cabinet with a short leader to the device; their legend rows with

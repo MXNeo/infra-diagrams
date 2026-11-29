@@ -172,15 +172,15 @@ const __self = __n_url.fileURLToPath(import.meta.url);
 const __same = (a, b) => { try { a = __realFs.realpathSync(a); b = __realFs.realpathSync(b); } catch { /* as given */ } return process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b; };
 if (process.argv[1] && __same(__n_path.default.resolve(process.argv[1]), __self)) {
   const [cmd, ...rest] = process.argv.slice(2);
-  const USAGE = \`usage: node infra-diagrams.mjs render <scene.json> [--audience intern|extern] [--out <dir>] [--lib <library>] [--png auto|on|off] [--json]
+  const USAGE = \`usage: node infra-diagrams.mjs render <scene.json> [--audience intern|extern] [--language en|de] [--out <dir>] [--lib <library>] [--png auto|on|off] [--json]
        node infra-diagrams.mjs stencil search|extract|lib|index|reindex|catalog …   (without arguments: help)
        node infra-diagrams.mjs asset add <image> --brand <id> --role <role> [--crop x0,y0,x1,y1] [--workspace <folder-B>] [--json]
        node infra-diagrams.mjs init|status --workspace <folder-B> [--stencils <listing of A>] [--json]
-       node infra-diagrams.mjs editor <model.json | file.editor.html | file.whiteboard.html> [--out <file>] [--audience intern|extern] [--whiteboard [--library <vendors>] [--embed <vendors|folder>]] [--extract [--stencils <folder>]]
-       node infra-diagrams.mjs model <model.json | file.editor.html> [--out <dir>]
+       node infra-diagrams.mjs editor <model.json | file.editor.html | file.whiteboard.html> [--out <file>] [--audience intern|extern] [--language en|de] [--whiteboard [--library <vendors>] [--embed <vendors|folder>]] [--extract [--stencils <folder>]]
+       node infra-diagrams.mjs model <model.json | file.editor.html> [--out <dir>] [--language en|de] [--workspace <folder-B>]
        node infra-diagrams.mjs vsdx export <scene.json> [<scene2.json> ...] [--out file.vsdx] [--audience intern|extern] [--images auto|on|off] [--json]
        node infra-diagrams.mjs vsdx check <file.vsdx> [--json]
-       node infra-diagrams.mjs interactive <model.json> [--out <file>.html] [--audience intern|extern] [--details on|off|masked] [--appendix csv|md|csv,md] [--title "…"] [--arrangements all|flow,hub,…] [--visio on|off] [--visio-images auto|on|off]
+       node infra-diagrams.mjs interactive <model.json> [--out <file>.html] [--audience intern|extern] [--language en|de] [--details on|off|masked] [--appendix csv|md|csv,md] [--title "…"] [--arrangements all|flow,hub,…] [--visio on|off] [--visio-images auto|on|off]
        node infra-diagrams.mjs check [--json]\`;
   if (cmd === 'render') {
     // default output: ./out in the working directory (the skill folder itself may be read-only)
@@ -741,6 +741,34 @@ console.log(JSON.stringify(r));
       const keyed = names.every(f => { const s = JSON.parse(fs.readFileSync(path.join(da, f), 'utf8')); return Object.keys(s)[0] === 'design' && s.design === 'classic' && s.colors?.accent === '#C8102E'; });
       const plain = rc.status === 0 && fs.readdirSync(dc).filter(f => f.endsWith('.json')).every(f => { const s = JSON.parse(fs.readFileSync(path.join(dc, f), 'utf8')); return !('design' in s) && !('colors' in s); });
       report(same && keyed && plain, `model design/colors: ${same ? `${names.length} scenes identical` : `differ ${ra.err}${rb.out}${rb.err}`.trim()}, ${keyed ? 'every scene classic with the palette' : 'keys missing'}, ${plain ? 'without them unchanged' : 'model without them got keys'}`);
+    }
+  }
+
+  // 10b1. language (engine/i18n.mjs, tools/page-i18n.mjs): example 13 with --language de: the bundle's scenes, interactive
+  //       page and whiteboard are the project's, every text of the model is still there unchanged, the workspace default
+  //       gives the same scenes as the flag, every script of the whiteboard parses, and tools/i18n-check.mjs passes
+  {
+    const src = path.join(ROOT, 'examples', '13-environment-model', 'two-site.model.json');
+    if (fs.existsSync(src)) {
+      const vm = await import('node:vm'), L = path.join(tmp, 'lang'), ws = path.join(L, 'B', 'scenes'), T = f => path.join(L, f);
+      fs.mkdirSync(ws, { recursive: true });
+      const mf = T('two-site.model.json'), wf = path.join(ws, 'two-site.model.json');
+      fs.copyFileSync(src, mf); fs.copyFileSync(src, wf);
+      fs.writeFileSync(path.join(L, 'B', 'infra-diagrams.json'), JSON.stringify({ format: 'infra-diagrams/workspace@1', schema: 1, defaults: { language: 'de' } }));
+      const r = [run([path.join(ROOT, 'tools', 'model.mjs'), mf, '--language', 'de', '--out', T('src'), '--json']), run([B, 'model', mf, '--language', 'de', '--out', T('bundle')]), run([B, 'model', wf, '--out', T('ws')]),
+        run([path.join(ROOT, 'tools', 'interactive.mjs'), mf, '--language', 'de', '--out', T('a.html')]), run([B, 'interactive', mf, '--language', 'de', '--out', T('b.html')]),
+        run([path.join(ROOT, 'tools', 'make-whiteboard.mjs'), mf, '--language', 'de', '--out', T('wa.html')]), run([B, 'editor', mf, '--whiteboard', '--language', 'de', '--out', T('wb.html')]),
+        run([path.join(ROOT, 'tools', 'i18n-check.mjs')])];
+      const ran = r.every(x => x.status === 0), names = ran ? fs.readdirSync(T('src')).filter(f => f.endsWith('.json')) : [];
+      const same = names.length > 0 && names.every(f => ['bundle', 'ws'].every(d => hash(path.join(T('src'), f)) === hash(path.join(T(d), `two-site-${f}`)))) && hash(T('a.html')) === hash(T('b.html')) && hash(T('wa.html')) === hash(T('wb.html'));
+      const s = names.map(f => fs.readFileSync(path.join(T('src'), f), 'utf8')).join('\n'), page = ran ? fs.readFileSync(T('a.html'), 'utf8') : '', board = ran ? fs.readFileSync(T('wa.html'), 'utf8') : '';
+      const german = ['"LEGENDE"', 'Bandbibliothek', 'Hypervisor-Host', 'NETZWERK', '"language": "de"'].every(x => s.includes(x)) && page.includes('<html lang="de"') && page.includes('Geräte suchen') && board.includes('Rückgängig') && board.includes('"language":"de"');
+      // the model's own texts: as given, in every one of the scenes' texts
+      const doc = JSON.parse(fs.readFileSync(src, 'utf8')), m = doc.model ?? doc, own = [m.title, ...m.sites.flatMap(x => [x.name, x.sub]), ...m.devices.map(d => d.sub), ...[...m.links, ...(m.relations ?? [])].map(l => l.label)].filter(x => x && !x.includes('{'));
+      const kept = own.filter(x => !s.includes(JSON.stringify(x).slice(1, -1)));
+      let parses = 0, bad = '';
+      for (const x of board.matchAll(/<script(?: id="[\w-]+")?>([\s\S]*?)<\/script>/g)) { try { new vm.Script(x[1]); parses++; } catch (e) { bad = e.message; } }
+      report(ran && same && german && !kept.length && !bad && parses >= 3, `language: ${same ? `${names.length} scenes (flag = workspace default), interactive page and whiteboard identical` : `differ ${r.map(x => x.status).join(' ')} ${r.map(x => x.err).join(' ').slice(0, 300)}`}, ${german ? 'German' : 'German texts missing'}, ${kept.length ? `changed: ${kept.join(', ')}` : `${own.length} texts of the model unchanged`}, ${bad || `${parses} scripts parse`}, check ${r.at(-1).status === 0 ? 'ok' : r.at(-1).out.slice(-400)}`);
     }
   }
 

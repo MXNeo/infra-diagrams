@@ -10,6 +10,7 @@ import { levels } from './levels.mjs';
 import { isLib, libVendor, libItem, libraryDir } from './library.mjs';
 import { isoMarkAnchor } from './marks.mjs';
 import { shapeSize } from './generic.mjs';
+import { tr, linkTexts, languageOf } from './i18n.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -162,13 +163,16 @@ function palette(t, sc) {
 export function theme(scene = {}, { candidate } = {}) {
   const base = design('hypermodern');
   const d = candidate?.kind === 'design' ? candidate : scene.design && scene.design !== 'hypermodern' ? design(scene.design) : base;
-  const t = merge(tokens(), d.tokens ?? {});
+  const t = merge(tokens(), d.tokens ?? {}), lang = languageOf(scene.language) ?? 'en';   // "language": the engine's own texts (engine/i18n.mjs)
   t.color = palette(t, scene.colors ?? {});
   return {
     name: d.name ?? scene.design,
     tokens: t,
-    links: merge(merge(base.links ?? {}, d === base ? {} : d.links ?? {}), scene.links ?? {}),
-    components: merge(d.components ?? {}, scene.components ?? {}),
+    links: merge(linkTexts(merge(base.links ?? {}, d === base ? {} : d.links ?? {}), lang), scene.links ?? {}),
+    components: lang === 'en' ? merge(d.components ?? {}, scene.components ?? {})
+      // the design's fixed texts in the language (legend title, VM band), the scene's own on top
+      : merge(merge(d.components ?? {}, { legend: { title: tr(lang)(d.components?.legend?.title ?? 'LEGEND') }, 'diagram-2d': { vm: { title: tr(lang)(d.components?.['diagram-2d']?.vm?.title ?? 'Virtual machines') } } }), scene.components ?? {}),
+    lang,
   };
 }
 
@@ -453,7 +457,7 @@ function legendEntries(nodes, extra = [], th, states0) {
     if (kind === 'arc' && (p.type != null || typeof p.legend === 'string')) add(key(kind, p), { swatch: 'line', color: p.color, dash: p.dash, text: text(p) });
     if ((kind === 'line' || kind === 'span') && p.type != null) add(key(kind, p), { swatch: 'line', color: p.stroke ?? p.color, dash: p.dash, text: text(p) });
   }
-  const states = { active: 'Active', passive: 'Standby', warn: 'Warning', error: 'Fault', ...(states0 ?? {}) };
+  const T = tr(th.lang), states = { active: T('Active'), passive: T('Standby'), warn: T('Warning'), error: T('Fault'), ...(states0 ?? {}) };
   for (const { kind, params: p } of nodes) if (kind === 'tag' && states[p.status]) add(`tag${p.status}`, { swatch: 'dot', status: p.status, text: states[p.status] });
   return [...out, ...(extra ?? [])];
 }

@@ -17,6 +17,7 @@
 // needed for a check is missing; never read as an error).
 import fs from 'node:fs';
 import path from 'node:path';
+import { T } from './i18n-interactive.mjs';
 
 const isObj = v => v != null && typeof v === 'object' && !Array.isArray(v);
 const arr = v => (Array.isArray(v) ? v : []);
@@ -87,7 +88,7 @@ export function readVirtual(det, base) {
 export function virtualModel(virt, det, meta, { masked = false } = {}) {
   const findings = [];
   const add = (level, text, devs = [], vms = []) => findings.push({ level, text, devs: uniq(devs.filter(Boolean)), vms: uniq(vms.filter(Boolean)) });
-  const unknown = (where, o, allowed) => { for (const k of Object.keys(o)) if (!allowed.includes(k)) add('warning', `${where}: unknown field "${k}" (ignored)`); };
+  const unknown = (where, o, allowed) => { for (const k of Object.keys(o)) if (!allowed.includes(k)) add('warning', T`${where}: unknown field "${k}" (ignored)`); };
   const nets = Object.fromEntries(arr(det?.networks).filter(isObj).map(n => [n.id, n]));
   const devInfo = isObj(det?.devices) ? det.devices : {};
   const devById = Object.fromEntries(meta.devices.map(d => [d.id, d]));
@@ -103,13 +104,13 @@ export function virtualModel(virt, det, meta, { masked = false } = {}) {
     const r = str(v.role) ?? 'VM';
     count[r] = (count[r] ?? 0) + 1; alias[v.id] = `${r} ${count[r]}`; vmid[v.id] = `vm-${++nVm}`;
   }
-  const vmT = id => (masked ? alias[id] ?? 'a VM' : id);
+  const vmT = id => (masked ? alias[id] ?? T('a VM') : id);
   const vmR = id => (masked ? vmid[id] ?? null : id);
-  const ipT = ip => (masked ? 'its address' : ip);
+  const ipT = ip => (masked ? T('its address') : ip);
   const netT = n => `${n.name ?? n.id} (${masked ? prefixOf(n.cidr) : n.cidr})`;
 
   unknown('virtual', virt, VIRTUAL_FIELDS.top);
-  if (virt.source != null && !Array.isArray(virt.source)) add('warning', 'virtual: "source" must be a list of { kind, file, date }');
+  if (virt.source != null && !Array.isArray(virt.source)) add('warning', T('virtual: "source" must be a list of { kind, file, date }'));
   arr(virt.source).forEach((s, i) => { if (isObj(s)) unknown(`virtual source #${i + 1}`, s, VIRTUAL_FIELDS.source); });
 
   // gateways: the device interface that holds a network's gateway address
@@ -125,31 +126,31 @@ export function virtualModel(virt, det, meta, { masked = false } = {}) {
 
   const clusters = [], pgIndex = {}, vmIndex = {}, swSeen = new Set();
   arr(virt.clusters).forEach((c0, ci) => {
-    if (!isObj(c0)) return add('warning', `virtual cluster #${ci + 1}: not an object`);
+    if (!isObj(c0)) return add('warning', T`virtual cluster #${ci + 1}: not an object`);
     unknown(`virtual ${c0.id ?? `cluster #${ci + 1}`}`, c0, VIRTUAL_FIELDS.cluster);
     const d = devById[c0.id];
-    if (!d) return add('error', `virtual: "${c0.id}" is no device of the model (cluster ignored)`);
+    if (!d) return add('error', T`virtual: "${c0.id}" is no device of the model (cluster ignored)`);
     const hosts = Array.isArray(c0.hosts) ? c0.hosts.filter(h => typeof h === 'string') : d.members;
-    for (const h of hosts) if (!d.members.includes(h)) add('error', `${c0.id}: host "${h}" is no member of ${c0.id}`, [c0.id]);
+    for (const h of hosts) if (!d.members.includes(h)) add('error', T`${c0.id}: host "${h}" is no member of ${c0.id}`, [c0.id]);
     const label = d.group ?? d.label ?? d.id;
 
     // switches and their port groups
     const switches = [];
     arr(c0.switches).forEach((s, si) => {
-      if (!isObj(s) || !str(s.id)) return add('error', `${c0.id}: switch #${si + 1} without "id"`, [c0.id]);
+      if (!isObj(s) || !str(s.id)) return add('error', T`${c0.id}: switch #${si + 1} without "id"`, [c0.id]);
       unknown(`${c0.id} switch ${s.id}`, s, VIRTUAL_FIELDS.switch);
-      if (swSeen.has(s.id)) return add('error', `${c0.id}: switch id "${s.id}" used twice (ids must be unique in the file)`, [c0.id]);
+      if (swSeen.has(s.id)) return add('error', T`${c0.id}: switch id "${s.id}" used twice (ids must be unique in the file)`, [c0.id]);
       swSeen.add(s.id);
       let kind = s.kind ?? 'standard';
-      if (!SWITCH_KINDS.includes(kind)) { add('warning', `${s.id}: kind "${kind}" is none of ${SWITCH_KINDS.join(', ')} (read as standard)`, [c0.id]); kind = 'standard'; }
-      if (isObj(s.bond)) { unknown(`${s.id} bond`, s.bond, VIRTUAL_FIELDS.bond); if (s.bond.mode != null && !BOND_MODES.includes(s.bond.mode)) add('warning', `${s.id}: bond mode "${s.bond.mode}" is none of ${BOND_MODES.join(', ')}`, [c0.id]); }
+      if (!SWITCH_KINDS.includes(kind)) { add('warning', T`${s.id}: kind "${kind}" is none of ${SWITCH_KINDS.join(', ')} (read as standard)`, [c0.id]); kind = 'standard'; }
+      if (isObj(s.bond)) { unknown(`${s.id} bond`, s.bond, VIRTUAL_FIELDS.bond); if (s.bond.mode != null && !BOND_MODES.includes(s.bond.mode)) add('warning', T`${s.id}: bond mode "${s.bond.mode}" is none of ${BOND_MODES.join(', ')}`, [c0.id]); }
       const swHosts = Array.isArray(s.hosts) ? s.hosts.filter(h => hosts.includes(h)) : hosts;
-      if (Array.isArray(s.hosts)) for (const h of s.hosts) if (!hosts.includes(h)) add('error', `${s.id}: host "${h}" is not in ${c0.id}`, [c0.id]);
+      if (Array.isArray(s.hosts)) for (const h of s.hosts) if (!hosts.includes(h)) add('error', T`${s.id}: host "${h}" is not in ${c0.id}`, [c0.id]);
       const sw = { id: s.id, name: str(s.name) ?? s.id, kind, scope: s.scope ?? (kind === 'distributed' ? 'cluster' : 'host'), hosts: swHosts,
         mtu: Number.isInteger(s.mtu) ? s.mtu : null, vlanAware: !!s.vlanAware, bond: isObj(s.bond) ? { name: s.bond.name ?? null, mode: s.bond.mode ?? null } : null, pgs: [], cluster: c0.id };
       switches.push(sw);
       arr(s.portGroups).forEach((p, pi) => {
-        if (!isObj(p) || !str(p.id)) return add('error', `${s.id}: port group #${pi + 1} without "id"`, [c0.id]);
+        if (!isObj(p) || !str(p.id)) return add('error', T`${s.id}: port group #${pi + 1} without "id"`, [c0.id]);
         unknown(`${s.id} port group ${p.id}`, p, VIRTUAL_FIELDS.portGroup);
         addPg(sw, c0, d, { id: p.id, name: str(p.name), vlan: p.vlan ?? null, vlans: Array.isArray(p.vlans) ? p.vlans : null, net: p.net ?? null, implicit: !!p.implicit });
       });
@@ -169,21 +170,21 @@ export function virtualModel(virt, det, meta, { masked = false } = {}) {
 
     // physical NICs (uplinks) with their switch port
     const nics = {};
-    if (c0.nics != null && !isObj(c0.nics)) add('error', `${c0.id}: "nics" must be an object keyed by host`, [c0.id]);
-    for (const h of Object.keys(isObj(c0.nics) ? c0.nics : {})) if (!hosts.includes(h)) add('error', `${c0.id}: nics for "${h}", which is not a host of ${c0.id}`, [c0.id]);
+    if (c0.nics != null && !isObj(c0.nics)) add('error', T`${c0.id}: "nics" must be an object keyed by host`, [c0.id]);
+    for (const h of Object.keys(isObj(c0.nics) ? c0.nics : {})) if (!hosts.includes(h)) add('error', T`${c0.id}: nics for "${h}", which is not a host of ${c0.id}`, [c0.id]);
     for (const h of hosts) {
       nics[h] = arr(c0.nics?.[h]).filter(isObj).map(n => {
         unknown(`${h} ${n.name ?? 'nic'}`, n, VIRTUAL_FIELDS.nic);
         const sw = swById(n.switch);
-        if (!sw) add('error', `${h} ${n.name}: unknown virtual switch "${n.switch}"`, [h]);
+        if (!sw) add('error', T`${h} ${n.name}: unknown virtual switch "${n.switch}"`, [h]);
         let port = null;
-        if (!isObj(n.peer) || !n.peer.device) add('undocumented', `${h} ${n.name}: uplink without a switch port`, [h]);
+        if (!isObj(n.peer) || !n.peer.device) add('undocumented', T`${h} ${n.name}: uplink without a switch port`, [h]);
         else {
           unknown(`${h} ${n.name} peer`, n.peer, VIRTUAL_FIELDS.peer);
-          if (!isDev(n.peer.device)) add('error', `${h} ${n.name}: "${n.peer.device}" is no device of the model`, [h]);
-          else if (!n.peer.port) add('undocumented', `${h} ${n.name}: port on ${n.peer.device} not named`, [h, n.peer.device]);
-          else if (!arr(devInfo[n.peer.device]?.interfaces).length) add('undocumented', `${h} ${n.name}: ${n.peer.device} has no port records in the details`, [h, n.peer.device]);
-          else if (!(port = portRec(n.peer.device, n.peer.port))) add('undocumented', `${h} ${n.name}: no port record for ${n.peer.device} ${n.peer.port}`, [h, n.peer.device]);
+          if (!isDev(n.peer.device)) add('error', T`${h} ${n.name}: "${n.peer.device}" is no device of the model`, [h]);
+          else if (!n.peer.port) add('undocumented', T`${h} ${n.name}: port on ${n.peer.device} not named`, [h, n.peer.device]);
+          else if (!arr(devInfo[n.peer.device]?.interfaces).length) add('undocumented', T`${h} ${n.name}: ${n.peer.device} has no port records in the details`, [h, n.peer.device]);
+          else if (!(port = portRec(n.peer.device, n.peer.port))) add('undocumented', T`${h} ${n.name}: no port record for ${n.peer.device} ${n.peer.port}`, [h, n.peer.device]);
         }
         return { name: str(n.name) ?? '?', speed: n.speed ?? port?.speed ?? null, switch: sw?.id ?? null, peer: isObj(n.peer) && n.peer.device ? { device: n.peer.device, port: n.peer.port ?? null } : null,
           mac: str(n.mac), port: port ? portFacts(port) : null };
@@ -191,48 +192,48 @@ export function virtualModel(virt, det, meta, { masked = false } = {}) {
     }
     for (const s of switches) for (const h of s.hosts) {
       const ups = nics[h].filter(n => n.switch === s.id);
-      if (!ups.length) add('undocumented', `${h}: no physical NIC recorded for ${s.name}`, [h]);
-      else if (ups.length === 1) add('warning', `${h}: ${s.name} has a single uplink (${ups[0].name}), no redundancy`, [h]);
-      else if (uniq(ups.map(u => u.speed).filter(Boolean)).length > 1) add('warning', `${h}: uplinks of ${s.name} differ in speed (${ups.map(u => `${u.name} ${u.speed ?? '?'}`).join(', ')})`, [h]);
+      if (!ups.length) add('undocumented', T`${h}: no physical NIC recorded for ${s.name}`, [h]);
+      else if (ups.length === 1) add('warning', T`${h}: ${s.name} has a single uplink (${ups[0].name}), no redundancy`, [h]);
+      else if (uniq(ups.map(u => u.speed).filter(Boolean)).length > 1) add('warning', T`${h}: uplinks of ${s.name} differ in speed (${ups.map(u => `${u.name} ${u.speed ?? '?'}`).join(', ')})`, [h]);
     }
 
     // host interfaces (management, migration, storage) from the device details, with their port group
     const hostIfs = {};
     for (const h of hosts) hostIfs[h] = arr(devInfo[h]?.interfaces).filter(i => isObj(i) && i.pg != null).map(i => {
       const pg = resolvePg(i.pg);
-      if (!pg) add('error', `${h} ${i.name}: unknown port group "${i.pg}"`, [h]);
+      if (!pg) add('error', T`${h} ${i.name}: unknown port group "${i.pg}"`, [h]);
       return { name: i.name, ip: i.ip ?? null, pg: pg?.id ?? null };
     });
 
     // VMs
     const vms = [];
     arr(c0.vms).forEach((v, vi) => {
-      if (!isObj(v) || !str(v.id)) return add('error', `${c0.id}: VM #${vi + 1} without "id"`, [c0.id]);
+      if (!isObj(v) || !str(v.id)) return add('error', T`${c0.id}: VM #${vi + 1} without "id"`, [c0.id]);
       unknown(`VM ${vmT(v.id)}`, v, VIRTUAL_FIELDS.vm);
-      if (vmIndex[v.id]) return add('error', `VM ${vmT(v.id)}: id used twice`, [c0.id], [vmR(v.id)]);
-      if (v.ai != null && !Array.isArray(v.ai)) add('warning', `VM ${vmT(v.id)}: "ai" must be a list of field names`, [], [vmR(v.id)]);
-      for (const f of arr(v.ai)) if (!VIRTUAL_FIELDS.ai.includes(f)) add('warning', `VM ${vmT(v.id)}: "ai" names unknown field "${f}"`, [], [vmR(v.id)]);
+      if (vmIndex[v.id]) return add('error', T`VM ${vmT(v.id)}: id used twice`, [c0.id], [vmR(v.id)]);
+      if (v.ai != null && !Array.isArray(v.ai)) add('warning', T`VM ${vmT(v.id)}: "ai" must be a list of field names`, [], [vmR(v.id)]);
+      for (const f of arr(v.ai)) if (!VIRTUAL_FIELDS.ai.includes(f)) add('warning', T`VM ${vmT(v.id)}: "ai" names unknown field "${f}"`, [], [vmR(v.id)]);
       const hostBad = v.host != null && !hosts.includes(v.host);
-      if (hostBad) add('error', `VM ${vmT(v.id)}: host "${v.host}" is not a host of ${c0.id}`, [c0.id], [vmR(v.id)]);
-      if (!arr(v.nics).length) add('warning', `VM ${vmT(v.id)}: no network adapter recorded`, [c0.id], [vmR(v.id)]);
+      if (hostBad) add('error', T`VM ${vmT(v.id)}: host "${v.host}" is not a host of ${c0.id}`, [c0.id], [vmR(v.id)]);
+      if (!arr(v.nics).length) add('warning', T`VM ${vmT(v.id)}: no network adapter recorded`, [c0.id], [vmR(v.id)]);
       const vnics = arr(v.nics).filter(isObj).map((n, ni) => {
         const nn = str(n.name) ?? `nic${ni}`;
         unknown(`VM ${vmT(v.id)} ${nn}`, n, VIRTUAL_FIELDS.vnic);
         let pg = null;
         if (n.pg != null) {
           pg = resolvePg(n.pg);
-          if (!pg) add('error', `VM ${vmT(v.id)} ${nn}: unknown port group "${n.pg}"`, [c0.id], [vmR(v.id)]);
-          else if (n.vlan != null && pg.vlan != null && n.vlan !== pg.vlan) add('error', `VM ${vmT(v.id)} ${nn}: VLAN tag ${n.vlan} differs from ${pg.name} (VLAN ${pg.vlan})`, [c0.id], [vmR(v.id)]);
+          if (!pg) add('error', T`VM ${vmT(v.id)} ${nn}: unknown port group "${n.pg}"`, [c0.id], [vmR(v.id)]);
+          else if (n.vlan != null && pg.vlan != null && n.vlan !== pg.vlan) add('error', T`VM ${vmT(v.id)} ${nn}: VLAN tag ${n.vlan} differs from ${pg.name} (VLAN ${pg.vlan})`, [c0.id], [vmR(v.id)]);
         } else if (n.switch != null) {
           const sw = swById(n.switch);
-          if (!sw) add('error', `VM ${vmT(v.id)} ${nn}: unknown virtual switch "${n.switch}"`, [c0.id], [vmR(v.id)]);
-          else if (n.vlan != null && !vlanOk(n.vlan)) add('error', `VM ${vmT(v.id)} ${nn}: VLAN ${JSON.stringify(n.vlan)} is not 1–4094`, [c0.id], [vmR(v.id)]);
+          if (!sw) add('error', T`VM ${vmT(v.id)} ${nn}: unknown virtual switch "${n.switch}"`, [c0.id], [vmR(v.id)]);
+          else if (n.vlan != null && !vlanOk(n.vlan)) add('error', T`VM ${vmT(v.id)} ${nn}: VLAN ${JSON.stringify(n.vlan)} is not 1–4094`, [c0.id], [vmR(v.id)]);
           else pg = implicitPg(sw, n.vlan ?? null);
-        } else add('error', `VM ${vmT(v.id)} ${nn}: neither "pg" nor "switch" given`, [c0.id], [vmR(v.id)]);
+        } else add('error', T`VM ${vmT(v.id)} ${nn}: neither "pg" nor "switch" given`, [c0.id], [vmR(v.id)]);
         let addr = null;
         const net = pg?.net ? nets[pg.net] : null;
-        if (n.ip != null && ip4(n.ip) == null && !String(n.ip).includes(':')) { addr = 'invalid'; add('error', `VM ${vmT(v.id)} ${nn}: "${masked ? 'address' : n.ip}" is no IP address`, [c0.id], [vmR(v.id)]); }
-        else if (n.ip && net?.cidr && inCidr(n.ip, net.cidr) === false) { addr = 'outside'; add('error', `VM ${vmT(v.id)} ${nn}: ${ipT(n.ip)} is outside ${netT(net)} of ${pg.name}`, [c0.id], [vmR(v.id)]); }
+        if (n.ip != null && ip4(n.ip) == null && !String(n.ip).includes(':')) { addr = 'invalid'; add('error', T`VM ${vmT(v.id)} ${nn}: "${masked ? T('address') : n.ip}" is no IP address`, [c0.id], [vmR(v.id)]); }
+        else if (n.ip && net?.cidr && inCidr(n.ip, net.cidr) === false) { addr = 'outside'; add('error', T`VM ${vmT(v.id)} ${nn}: ${ipT(n.ip)} is outside ${netT(net)} of ${pg.name}`, [c0.id], [vmR(v.id)]); }
         return { name: nn, pg: pg?.id ?? null, ip: str(n.ip), mac: str(n.mac), addr };
       });
       const o = { id: v.id, name: str(v.name) ?? v.id, role: str(v.role), os: str(v.os), vcpu: Number.isFinite(v.vcpu) ? v.vcpu : null, ram: Number.isFinite(v.ram) ? v.ram : null,
@@ -243,11 +244,11 @@ export function virtualModel(virt, det, meta, { masked = false } = {}) {
   });
 
   function addPg(sw, c0, d, p) {
-    if (pgIndex[p.id]) { add('error', `port group id "${p.id}" used twice`, [c0.id]); return pgIndex[p.id]; }
-    if (p.vlan != null && !vlanOk(p.vlan)) add('error', `${p.id}: VLAN ${JSON.stringify(p.vlan)} is not 1–4094`, [c0.id]);
-    if (p.vlans != null && !p.vlans.every(vlanOk)) add('error', `${p.id}: "vlans" must be a list of VLAN ids 1–4094`, [c0.id]);
+    if (pgIndex[p.id]) { add('error', T`port group id "${p.id}" used twice`, [c0.id]); return pgIndex[p.id]; }
+    if (p.vlan != null && !vlanOk(p.vlan)) add('error', T`${p.id}: VLAN ${JSON.stringify(p.vlan)} is not 1–4094`, [c0.id]);
+    if (p.vlans != null && !p.vlans.every(vlanOk)) add('error', T`${p.id}: "vlans" must be a list of VLAN ids 1–4094`, [c0.id]);
     let net = p.net, inferred = false;
-    if (net != null && !nets[net]) { add('error', `${p.name ?? p.id}: unknown network "${net}"`, [c0.id]); net = null; }
+    if (net != null && !nets[net]) { add('error', T`${p.name ?? p.id}: unknown network "${net}"`, [c0.id]); net = null; }
     if (net == null && p.vlan != null) {
       // no network named: the one network of the site with this VLAN
       const cand = Object.values(nets).filter(n => n.vlan === p.vlan && (!n.site || n.site === d.site));
@@ -255,16 +256,16 @@ export function virtualModel(virt, det, meta, { masked = false } = {}) {
     }
     const vlan = p.vlan ?? (net ? nets[net].vlan ?? null : null);
     const vlanBad = net != null && p.vlan != null && nets[net].vlan != null && p.vlan !== nets[net].vlan;
-    if (vlanBad) add('error', `${p.name ?? p.id}: VLAN ${p.vlan}, but network ${nets[net].name ?? net} is VLAN ${nets[net].vlan}`, [c0.id]);
-    const o = { id: p.id, name: p.name ?? (vlan != null ? `VLAN ${vlan}` : p.vlans ? `Trunk ${p.vlans.join(', ')}` : 'untagged'), vlan, vlans: p.vlans, net, netInferred: inferred,
+    if (vlanBad) add('error', T`${p.name ?? p.id}: VLAN ${p.vlan}, but network ${nets[net].name ?? net} is VLAN ${nets[net].vlan}`, [c0.id]);
+    const o = { id: p.id, name: p.name ?? (vlan != null ? `VLAN ${vlan}` : p.vlans ? `Trunk ${p.vlans.join(', ')}` : T('untagged')), vlan, vlans: p.vlans, net, netInferred: inferred,
       implicit: p.implicit, vlanBad, switch: sw.id, cluster: c0.id };
     pgIndex[p.id] = o; sw.pgs.push(p.id);
     return o;
   }
 
   for (const s of clusters.flatMap(c => c.switches)) if (s.kind === 'bridge' && !s.vlanAware && s.pgs.some(p => pgIndex[p].vlan != null || pgIndex[p].vlans))
-    add('warning', `${s.name}: a bridge that is not VLAN-aware carries tagged port groups`, [s.cluster]);
-  for (const p of Object.values(pgIndex)) if (!p.net && !p.vlans && isUsed(p.id)) add('undocumented', `${p.name}: no network recorded (VLAN ${p.vlan ?? 'untagged'}), addresses and gateway not checked`, [p.cluster]);
+    add('warning', T`${s.name}: a bridge that is not VLAN-aware carries tagged port groups`, [s.cluster]);
+  for (const p of Object.values(pgIndex)) if (!p.net && !p.vlans && isUsed(p.id)) add('undocumented', T`${p.name}: no network recorded (VLAN ${p.vlan ?? T('untagged')}), addresses and gateway not checked`, [p.cluster]);
   function isUsed(pg) { return Object.values(vmIndex).some(v => v.nics.some(n => n.pg === pg)) || clusters.some(c => Object.values(c.hostIfs).some(l => l.some(i => i.pg === pg))); }
 
   // every VLAN of a switch's port groups must be allowed on every switch port of that switch's uplinks, on every host
@@ -288,12 +289,12 @@ export function virtualModel(virt, det, meta, { masked = false } = {}) {
     }
   }
   for (const e of missing.values()) {
-    const users = e.vms.size ? ` (used by ${[...e.vms].map(vmT).join(', ')})` : '';
+    const users = e.vms.size ? T` (used by ${[...e.vms].map(vmT).join(', ')})` : '';
     const named = [...e.pgs].filter(x => x !== `VLAN ${e.vlan}`);
-    add('error', `VLAN ${e.vlan}${named.length ? ` (${named.join(', ')})` : ''}${users} is not allowed on ${e.dev} ${e.port.name} (${e.port.mode ?? 'port'} ${e.port.vlans.join(', ') || 'no VLANs'}), uplink of ${[...e.hosts].join(', ')}`,
+    add('error', T`VLAN ${e.vlan}${named.length ? ` (${named.join(', ')})` : ''}${users} is not allowed on ${e.dev} ${e.port.name} (${e.port.mode ?? 'port'} ${e.port.vlans.join(', ') || T('no VLANs')}), uplink of ${[...e.hosts].join(', ')}`,
       [e.dev, ...e.hosts], [...e.vms].map(vmR));
   }
-  for (const e of mtuLow.values()) add('warning', `${e.sw.name} uses MTU ${e.sw.mtu}, ${e.dev} ${e.port.name} only ${e.port.mtu} (uplink of ${[...e.hosts].join(', ')}): large frames are dropped`, [e.dev, ...e.hosts]);
+  for (const e of mtuLow.values()) add('warning', T`${e.sw.name} uses MTU ${e.sw.mtu}, ${e.dev} ${e.port.name} only ${e.port.mtu} (uplink of ${[...e.hosts].join(', ')}): large frames are dropped`, [e.dev, ...e.hosts]);
 
   // routed networks: the VLAN must reach the gateway (the switch port towards the gateway device carries it)
   const usedNets = uniq(Object.values(pgIndex).filter(p => isUsed(p.id)).map(p => p.net).filter(Boolean));
@@ -304,14 +305,14 @@ export function virtualModel(virt, det, meta, { masked = false } = {}) {
     const n = nets[nid], g = gateways[nid] ?? null;
     const site = n.site ?? clusters.find(c => c.switches.some(s => s.pgs.some(p => pgIndex[p].net === nid)))?.site;
     const u = { gateway: g, gatewayMissing: !!(n.gateway && !g), uplinks: [], noPort: [] };
-    if (u.gatewayMissing) add('undocumented', `${n.name ?? nid}: gateway ${masked ? 'address' : n.gateway} is on no device interface in the details`);
+    if (u.gatewayMissing) add('undocumented', T`${n.name ?? nid}: gateway ${masked ? T('address') : n.gateway} is on no device interface in the details`);
     if (g) for (const sw of swOfSite[site] ?? []) {
       if (sw === g.device || top(sw) === top(g.device)) continue;
       const up = portTowards(sw, g.device);
-      if (!up) { u.noPort.push(sw); add('undocumented', `${n.name ?? nid}: no port of ${sw} records the link to its gateway ${g.device}`, [sw, g.device]); continue; }
+      if (!up) { u.noPort.push(sw); add('undocumented', T`${n.name ?? nid}: no port of ${sw} records the link to its gateway ${g.device}`, [sw, g.device]); continue; }
       const f = portFacts(up);
       u.uplinks.push({ device: sw, ...f, ok: n.vlan == null || f.vlans.includes(n.vlan) });
-      if (n.vlan != null && !f.vlans.includes(n.vlan)) add('error', `${n.name ?? nid} (VLAN ${n.vlan}) does not reach its gateway ${g.device} ${g.iface}: ${sw} ${up.name} carries ${f.vlans.join(', ') || 'no VLANs'}`, [sw, g.device]);
+      if (n.vlan != null && !f.vlans.includes(n.vlan)) add('error', T`${n.name ?? nid} (VLAN ${n.vlan}) does not reach its gateway ${g.device} ${g.iface}: ${sw} ${up.name} carries ${f.vlans.join(', ') || T('no VLANs')}`, [sw, g.device]);
     }
     upstream[nid] = u;
   }
@@ -320,13 +321,13 @@ export function virtualModel(virt, det, meta, { masked = false } = {}) {
   const seen = new Map();
   for (const [id, d] of Object.entries(devInfo)) {
     if (!isObj(d)) continue;
-    if (d.mgmt) seen.set(d.mgmt, { who: `${id} management`, dev: id });
+    if (d.mgmt) seen.set(d.mgmt, { who: T`${id} management`, dev: id });
     for (const i of arr(d.interfaces)) if (isObj(i) && i.ip && !seen.has(i.ip)) seen.set(i.ip, { who: `${id} ${i.name}`, dev: id });
   }
   for (const v of Object.values(vmIndex)) for (const n of v.nics) {
     if (!n.ip) continue;
     const p = seen.get(n.ip);
-    if (p) { n.addr = n.addr ?? 'duplicate'; add('error', `VM ${vmT(v.id)} ${n.name}: ${ipT(n.ip)} is also used by ${p.vm ? `VM ${vmT(p.vm)} ${p.nic}` : p.who}`, [v.cluster, p.dev], [vmR(v.id), p.vm ? vmR(p.vm) : null]); }
+    if (p) { n.addr = n.addr ?? 'duplicate'; add('error', T`VM ${vmT(v.id)} ${n.name}: ${ipT(n.ip)} is also used by ${p.vm ? `VM ${vmT(p.vm)} ${p.nic}` : p.who}`, [v.cluster, p.dev], [vmR(v.id), p.vm ? vmR(p.vm) : null]); }
     else seen.set(n.ip, { vm: v.id, nic: n.name });
   }
 
@@ -384,24 +385,24 @@ function tracePath(V, nets0, v, nic) {
   let up = null;
   const hop = (kind, title, sub, status, note, refs) => hops.push({ kind, title, sub: sub || '', status: status || '', note: note || '', refs: (refs || []).filter(Boolean) });
   const hosts = v.host && !v.hostBad ? [v.host] : s ? s.hosts : c.hosts;
-  hop('vm', v.name, [v.role, v.host ? `on ${v.host} (last seen)` : `any host of ${c.label}`].filter(Boolean).join(' · '),
-    v.hostBad ? 'bad' : '', v.hostBad ? `${v.host} is not a host of ${c.label}` : '', hosts);
+  hop('vm', v.name, [v.role, v.host ? T`on ${v.host} (last seen)` : T`any host of ${c.label}`].filter(Boolean).join(' · '),
+    v.hostBad ? 'bad' : '', v.hostBad ? T`${v.host} is not a host of ${c.label}` : '', hosts);
   hop('vnic', nic.name, [nic.ip ? nic.ip + (net?.cidr ? prefixOf(net.cidr) : '') : net?.prefix ?? '', nic.mac].filter(Boolean).join(' · '),
-    !pg || nic.addr ? 'bad' : '', !pg ? 'unknown port group' : nic.addr === 'outside' ? `address outside ${net?.name ?? 'its network'}` : nic.addr === 'duplicate' ? 'address used twice' : nic.addr === 'invalid' ? 'not an IP address' : '', hosts);
+    !pg || nic.addr ? 'bad' : '', !pg ? T('unknown port group') : nic.addr === 'outside' ? T`address outside ${net?.name ?? T('its network')}` : nic.addr === 'duplicate' ? T('address used twice') : nic.addr === 'invalid' ? T('not an IP address') : '', hosts);
   if (!pg) return finish();
-  hop('pg', pg.name, [vl != null ? `VLAN ${vl}` : pg.vlans ? `VLANs ${pg.vlans.join(', ')}` : 'untagged', net ? [net.name, range(net)].filter(Boolean).join(' · ') : null, pg.implicit ? 'implicit (VLAN tag on the adapter)' : null].filter(Boolean).join(' · '),
-    pg.vlanBad ? 'bad' : !net && !pg.vlans ? 'undoc' : 'ok', pg.vlanBad ? `VLAN differs from network ${net?.name}` : !net && !pg.vlans ? 'no network recorded' : pg.netInferred ? 'network matched by VLAN' : '', hosts);
-  hop('vswitch', s.name, [s.kind, s.scope === 'cluster' ? 'one for the cluster' : 'per host', s.mtu ? `MTU ${s.mtu}` : null, s.bond ? [s.bond.name, s.bond.mode && `(${s.bond.mode})`].filter(Boolean).join(' ') : null].filter(Boolean).join(' · '), 'ok', '', hosts);
+  hop('pg', pg.name, [vl != null ? `VLAN ${vl}` : pg.vlans ? `VLANs ${pg.vlans.join(', ')}` : T('untagged'), net ? [net.name, range(net)].filter(Boolean).join(' · ') : null, pg.implicit ? T('implicit (VLAN tag on the adapter)') : null].filter(Boolean).join(' · '),
+    pg.vlanBad ? 'bad' : !net && !pg.vlans ? 'undoc' : 'ok', pg.vlanBad ? T`VLAN differs from network ${net?.name}` : !net && !pg.vlans ? T('no network recorded') : pg.netInferred ? T('network matched by VLAN') : '', hosts);
+  hop('vswitch', s.name, [s.kind, s.scope === 'cluster' ? T('one for the cluster') : T('per host'), s.mtu ? `MTU ${s.mtu}` : null, s.bond ? [s.bond.name, s.bond.mode && `(${s.bond.mode})`].filter(Boolean).join(' ') : null].filter(Boolean).join(' · '), 'ok', '', hosts);
   const ups = hosts.flatMap(h => c.nics[h].filter(n => n.switch === s.id).map(n => ({ host: h, ...n })));
   const unpatched = ups.filter(u => !u.port);
   {
-    const names = uniq(ups.map(u => u.name)).join(' + ') || 'none';
+    const names = uniq(ups.map(u => u.name)).join(' + ') || T('none');
     const single = hosts.filter(h => ups.filter(u => u.host === h).length === 1);
     const st = !ups.length ? 'bad' : unpatched.length === ups.length ? 'undoc' : unpatched.length || single.length ? 'warn' : 'ok';
-    const note = !ups.length ? 'no physical NIC on this virtual switch'
-      : unpatched.length ? `${unpatched.map(u => `${u.host} ${u.name}`).join(', ')}: switch port not documented${unpatched.length < ups.length ? ' (redundancy not confirmed)' : ''}`
-        : single.length ? `single uplink on ${single.join(', ')}` : '';
-    hop('uplink', names, [uniq(ups.map(u => u.host)).join(', '), ups[0]?.speed ? `${ups[0].speed} each` : null].filter(Boolean).join(' · '), st, note, hosts);
+    const note = !ups.length ? T('no physical NIC on this virtual switch')
+      : unpatched.length ? T`${unpatched.map(u => `${u.host} ${u.name}`).join(', ')}: switch port not documented${unpatched.length < ups.length ? T(' (redundancy not confirmed)') : ''}`
+        : single.length ? T`single uplink on ${single.join(', ')}` : '';
+    hop('uplink', names, [uniq(ups.map(u => u.host)).join(', '), ups[0]?.speed ? T`${ups[0].speed} each` : null].filter(Boolean).join(' · '), st, note, hosts);
   }
   const ports = ups.filter(u => u.port);
   const swDev = uniq(ports.map(u => u.peer.device));
@@ -412,34 +413,34 @@ function tracePath(V, nets0, v, nic) {
     const others = v.host ? s.hosts.filter(h => !hosts.includes(h)) : [];
     const away = others.filter(h => c.nics[h].some(n => n.switch === s.id && n.port && need.some(x => !n.port.vlans.includes(x))));
     const recs = uniq(ports.map(u => `${u.peer.device} ${u.port.name}`));
-    const title = swDev.map(dv => `${dv} ${uniq(ports.filter(u => u.peer.device === dv).map(u => u.peer.port)).join(', ')}`).join(' · ') || 'not documented';
+    const title = swDev.map(dv => `${dv} ${uniq(ports.filter(u => u.peer.device === dv).map(u => u.peer.port)).join(', ')}`).join(' · ') || T('not documented');
     const sub = uniq(ports.map(u => `${u.port.name}: ${u.port.mode ?? 'port'} ${u.port.vlans.join(', ') || '–'}${u.port.mtu ? ` · MTU ${u.port.mtu}` : ''}`)).join(' · ');
     const st = !ports.length ? 'undoc' : bad.length ? 'bad' : !need.length ? 'undoc' : lowMtu.length || away.length ? 'warn' : 'ok';
-    const note = !ports.length ? 'switch port not documented'
-      : bad.length ? `VLAN ${need.join(', ')} not allowed on ${uniq(bad.map(u => `${u.peer.device} ${u.port.name}`)).join(', ')}`
-        : !need.length ? 'untagged: native VLAN not checked'
-          : lowMtu.length ? `MTU ${uniq(lowMtu.map(u => u.port.mtu)).join(', ')} on the switch, ${s.mtu} on ${s.name}`
-            : away.length ? `VLAN ${need.join(', ')} missing towards ${away.join(', ')} (the VM can move there)` : '';
+    const note = !ports.length ? T('switch port not documented')
+      : bad.length ? T`VLAN ${need.join(', ')} not allowed on ${uniq(bad.map(u => `${u.peer.device} ${u.port.name}`)).join(', ')}`
+        : !need.length ? T('untagged: native VLAN not checked')
+          : lowMtu.length ? T`MTU ${uniq(lowMtu.map(u => u.port.mtu)).join(', ')} on the switch, ${s.mtu} on ${s.name}`
+            : away.length ? T`VLAN ${need.join(', ')} missing towards ${away.join(', ')} (the VM can move there)` : '';
     hop('port', title, sub || recs.join(', '), st, note, swDev);
   }
   up = net ? V.upstream[net.id] ?? null : null;
   if (up && up.gateway) {
     const lost = up.uplinks.filter(u => !u.ok);
-    const t = up.uplinks.length ? `VLAN ${vl ?? '–'} on ${uniq(up.uplinks.map(u => u.device)).join(', ')}` : `VLAN ${vl ?? '–'} towards ${up.gateway.device}`;
+    const t = up.uplinks.length ? T`VLAN ${vl ?? '–'} on ${uniq(up.uplinks.map(u => u.device)).join(', ')}` : T`VLAN ${vl ?? '–'} towards ${up.gateway.device}`;
     hop('vlan', t, up.uplinks.map(u => `${u.name} → ${up.gateway.device}: ${u.mode ?? 'port'} ${u.vlans.join(', ') || '–'}`).join(' · '),
       lost.length ? 'bad' : up.noPort.length || !up.uplinks.length ? 'undoc' : 'ok',
-      lost.length ? `not carried towards ${up.gateway.device}` : up.noPort.length || !up.uplinks.length ? `no switch port towards ${up.gateway.device} recorded` : '', [...up.uplinks.map(u => u.device), ...up.noPort]);
-    hop('gateway', `${up.gateway.device} ${up.gateway.iface}`, up.gateway.ip ? `gateway ${up.gateway.ip}` : 'gateway', 'ok', '', [up.gateway.device]);
-  } else if (up && up.gatewayMissing) hop('gateway', 'not found', 'the gateway address is on no device interface', 'undoc', 'gateway device not documented', swDev);
-  else hop('vlan', vl != null ? `VLAN ${vl}` : 'untagged', net ? 'not routed here (no gateway recorded)' : '', '', '', swDev);
+      lost.length ? T`not carried towards ${up.gateway.device}` : up.noPort.length || !up.uplinks.length ? T`no switch port towards ${up.gateway.device} recorded` : '', [...up.uplinks.map(u => u.device), ...up.noPort]);
+    hop('gateway', `${up.gateway.device} ${up.gateway.iface}`, up.gateway.ip ? T`gateway ${up.gateway.ip}` : T('gateway'), 'ok', '', [up.gateway.device]);
+  } else if (up && up.gatewayMissing) hop('gateway', T('not found'), T('the gateway address is on no device interface'), 'undoc', T('gateway device not documented'), swDev);
+  else hop('vlan', vl != null ? `VLAN ${vl}` : T('untagged'), net ? T('not routed here (no gateway recorded)') : '', '', '', swDev);
   return finish();
   function finish() {
     const bad = hops.filter(h => h.status === 'bad'), soft = hops.filter(h => h.status === 'warn' || h.status === 'undoc');
     const verdict = bad.length ? 'bad' : soft.length ? 'warn' : 'ok';
-    const KIND = { vm: 'the VM', vnic: 'the adapter', pg: 'the port group', vswitch: 'the virtual switch', uplink: 'the uplinks', port: 'the switch ports', vlan: 'the way to the gateway', gateway: 'the gateway' };
-    const text = verdict === 'bad' ? `Path broken at ${uniq(bad.map(h => KIND[h.kind])).join(', ')}.`
-      : verdict === 'warn' ? `Consistent as far as documented: ${uniq(soft.map(h => KIND[h.kind])).join(', ')} ${soft.length > 1 ? 'are' : 'is'} degraded or not documented.`
-        : vl != null ? `Path consistent: VLAN ${vl} is carried from the VM to ${up?.gateway ? 'its gateway' : 'the switch'}.` : 'Path consistent.';
+    const KIND = { vm: T('the VM'), vnic: T('the adapter'), pg: T('the port group'), vswitch: T('the virtual switch'), uplink: T('the uplinks'), port: T('the switch ports'), vlan: T('the way to the gateway'), gateway: T('the gateway') };
+    const text = verdict === 'bad' ? T`Path broken at ${uniq(bad.map(h => KIND[h.kind])).join(', ')}.`
+      : verdict === 'warn' ? T`Consistent as far as documented: ${uniq(soft.map(h => KIND[h.kind])).join(', ')} ${soft.length > 1 ? 'are' : 'is'} degraded or not documented.`
+        : vl != null ? T`Path consistent: VLAN ${vl} is carried from the VM to ${up?.gateway ? T('its gateway') : T('the switch')}.` : T('Path consistent.');
     return { vm: v.id, nic: nic.name, hops, verdict, text };
   }
 }
@@ -451,7 +452,7 @@ function vlanIndex(V, nets) {
     const key = p.net ?? `${p.cluster}/${p.vlan ?? 'untagged'}`;
     if (!out.has(key)) {
       const n = p.net ? nets[p.net] ?? {} : {};
-      out.set(key, { key, net: p.net, name: n.name ?? (p.vlan != null ? `VLAN ${p.vlan}` : 'untagged'), site: n.site ?? V.clusters.find(c => c.id === p.cluster)?.site ?? null,
+      out.set(key, { key, net: p.net, name: n.name ?? (p.vlan != null ? `VLAN ${p.vlan}` : T('untagged')), site: n.site ?? V.clusters.find(c => c.id === p.cluster)?.site ?? null,
         vlan: p.vlan ?? n.vlan ?? null, range: n.cidr ?? n.prefix ?? '', color: vlanColor(p.vlan ?? n.vlan), pgs: [], hosts: [], vms: [], hifs: [], gateway: null, uplinks: [], noPort: [] });
     }
     out.get(key).pgs.push(p.id);

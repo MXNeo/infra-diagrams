@@ -42,6 +42,8 @@ export const DEVICES = {
 // a generic component (engine/generic.mjs) in a rack: rack item "use": "generic" with "height", "color" and "icon".
 // Kept out of DEVICES so the lists of drawn device types (2D looks, Excalidraw library, catalogue) stay as they are.
 export const GENERIC_DEVICE = { h: 1, draw: 'generic' };
+// a horizontal PDU (rack item "use": "pdu" with "feed": "A" | "B", "height" 1 or 2), drawn by engine/rear.mjs; out of DEVICES as well
+export const PDU_DEVICE = { h: 1, draw: 'pdu' };
 
 // colours of cabinet and chassis; designs change them with "components": { "rack": { "palette": { ... } } }
 // (pairs are gradients top -> bottom; equal colours = flat)
@@ -87,7 +89,7 @@ const port = (k, x, y, w, h, i, { led = true, strip = false } = {}) =>
   (led && (i * 7) % 5 > 0 ? k.rect(x + w * 0.14, y + h * (strip ? 0.3 : 0.16), w * 0.18, h * 0.1, LED.active) : '');
 
 // chassis: body, top highlight, rack ears with one screw per U
-function chassis(k, W, H, U, body = k.pal.body) {
+export function chassis(k, W, H, U, body = k.pal.body) {
   const e = 0.45 * U, P = k.pal;
   let s = k.rect(0, 0, W, H, k.grad(...body), 1.5) + k.rect(1, 0.5, W - 2, 1, '#ffffff', 0, ` opacity="${P.shine}"`) + k.rect(0, H - 1, W, 1, '#000000', 0, ' opacity="0.6"');
   for (const x of [0, W - e]) {

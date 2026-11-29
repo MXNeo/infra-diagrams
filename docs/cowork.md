@@ -133,11 +133,14 @@ should be kept lives in B.
  "skill": "1.1.0", "created": "2026-11-25", "updated": "2026-11-25",
  "folders": { "stencils": "<location of A>", "workspace": "<location of B>" },
  "paths": { "library": "library", "stencilIndex": "stencils/stencil-index.json", "brandsLocal": "brands.local.json", "scenes": "scenes", "out": "out" },
- "defaults": { "audience": "extern", "design": null, "colors": null, "links": null, "legend": null, "background": null, "png": "auto", "keepSources": false }
+ "defaults": { "audience": "extern", "design": null, "colors": null, "links": null, "legend": null, "background": null, "language": null, "png": "auto", "keepSources": false }
 }
 ```
 
-- `defaults`: apply to every scene that does not set the key itself (`design`, `colors`, `links`, `legend`,
+- `defaults.language`: `"de"` or `"en"`, the language of everything the tools write (legends, roles, page texts). Read by
+  `render` for scenes and by `model`, `interactive` and `editor` for models without their own `"language"` (`--workspace`,
+  or a model that lies in the workspace).
+- `defaults`: apply to every scene that does not set the key itself (`design`, `colors`, `links`, `legend`, `language`,
   `audience`, `background`; `null` = no default). At the top level: if the scene has `"colors"`, its palette
   applies in full, not mixed. `png` is the default for `render --png`, `keepSources` for `extract`.
 - `paths`: locations inside B (may be changed, never pointing out of B).

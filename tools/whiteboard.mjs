@@ -18,6 +18,8 @@
 //             stencils .vssx/.zip and loose SVG/PNG/JPEG, converted here). Large (≈ 45-70 KB per master, 27 MB for
 //             one 380-master stencil) and a forwardable copy of licensed material: prefer opening the folder in the
 //             page. --views front,rear,other (default all) and --budget-mb N (default 64) limit it.
+//   --language en | de   the language the page opens in and of every picture made from it, stored in the drawing (the
+//             page's menu switches it); without it the drawing's or model's "language", else the default of the workspace
 //   --no-engine  the plain whiteboard (no engine fronts, no Iso / Racks); check list and model still work
 //   --lib <library> | --workspace <B>  the asset library of the fronts the model uses ("lib:<vendor>/<slug>"): that
 //             folder, or the workspace's library/; without them the model's "library" (relative to the model file), else
@@ -33,6 +35,10 @@ import { editorData } from './standalone.mjs';
 import { libraryDir, readIndex } from '../engine/library.mjs';
 import { stencils, stencilFiles, masters, body, mediaFormat, BODY_FORMATS, viewOf, stencilUnits, slug, rasterToSvg } from './vssx.mjs';
 import { emfToSvg } from '../engine/emf.mjs';
+import { languageOf } from '../engine/i18n.mjs';
+import { applyLanguage } from '../engine/workspace.mjs';
+import { translateJs, runtimeSource } from './page-i18n.mjs';
+import { WHITEBOARD_DE, ENGINE_DE } from './i18n-whiteboard.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TEMPLATE = 'tools/whiteboard.html';
@@ -125,7 +131,20 @@ export function whiteboardFile(src, opts = {}) {
   if (dir) process.env[KEY] = dir;
   try { return whiteboardPage(src, opts); } finally { if (dir) { if (before === undefined) delete process.env[KEY]; else process.env[KEY] = before; } }
 }
-function whiteboardPage(src, { audience: audience0, library, embed, views: views0, budgetMb, out, runtime, kit, noEngine = false, keepLibrary = false } = {}) {
+// the texts of the page's own scripts as __t("…") calls and the script that defines them in front (tools/page-i18n.mjs):
+// the German table holds only what this page uses, so a page without the stencil library carries none of its texts
+function withLanguages(tpl, engine) {
+  const used = new Set(), hit = k => used.add(k);
+  const html = tpl.replace(/(<script(?: id="wb-stencils")?>)([\s\S]*?)(<\/script>)/g, (m, a, js, b) => a + translateJs(js, WHITEBOARD_DE, 'runtime', undefined, hit) + b);
+  const dict = { ...(engine ? ENGINE_DE : {}), ...Object.fromEntries(Object.entries(WHITEBOARD_DE).filter(([k]) => used.has(k) || k === 'Architecture Whiteboard' || runtimeTexts.includes(k))) };
+  const MODEL_BLOCK = /(<script type="application\/json" id="wb-model">[\s\S]*?<\/script>\n)/;
+  if (!MODEL_BLOCK.test(html)) throw new Error(`${TEMPLATE}: wb-model block missing`);
+  return html.replace(MODEL_BLOCK, (m, a) => `${a}<script id="wb-i18n">\n${scriptSafe(runtimeSource(dict))}\n</script>\n`);
+}
+// what tools/page-i18n.mjs itself says in the page
+const runtimeTexts = Object.keys(WHITEBOARD_DE).filter(k => k.startsWith('The page is now') || k.startsWith('The drawing is too large') || k.endsWith(' (link type)'));
+
+function whiteboardPage(src, { audience: audience0, language, workspace, library, embed, views: views0, budgetMb, out, runtime, kit, noEngine = false, keepLibrary = false } = {}) {
   const text0 = fs.readFileSync(src, 'utf8'), isHtml = /\.html?$/i.test(src);
   let docData, model = null;
   if (isHtml) {
@@ -139,6 +158,13 @@ function whiteboardPage(src, { audience: audience0, library, embed, views: views
     else { model = o.model ?? o; if (!model.sites && !model.devices) throw new Error(`${src}: neither an environment model nor a whiteboard`); docData = { model }; }
   }
   const savedEng = isHtml ? jsonOf(text0, 'wb-engine-data') : null, savedLib = isHtml ? jsonOf(text0, 'wb-stencil-lib') : null;
+  // language: the flag, the drawing's own, its model's, the workspace's default
+  const was = languageOf(docData.language ?? model?.language, '"language"'), holder = { language: was ?? undefined };
+  const lang = applyLanguage(holder, { flag: language, workspace, file: src });
+  if (lang && lang !== (was ?? null)) {
+    if (model) model = { ...model, language: lang };
+    if (docData.format === 'wb-1') docData = { ...docData, language: lang, ...((was ?? 'en') !== lang ? { relabel: was ?? 'en' } : {}) }; else docData = { ...docData, model };
+  }
   const audience = audience0 ?? savedEng?.audience ?? (library || embed ? 'intern' : 'extern');
   if (!['intern', 'extern'].includes(audience)) throw new Error('--audience must be intern or extern');
   if (library && audience !== 'intern') throw new Error('--library needs --audience intern (vendor stencil images are licensed for internal use)');
@@ -255,6 +281,7 @@ function whiteboardPage(src, { audience: audience0, library, embed, views: views
     tpl = tpl.replace('<script id="wb-stencils">', () => inject + '<script id="wb-stencils">');
     stencilInfo = { kit: true, kitBytes: Buffer.byteLength(kitSrc), ...(embed || entries.length ? { embedded: entries.length, embeddedBytes, ...(skipped.length ? { skipped: skipped.length, skippedFirst: skipped.slice(0, 5) } : {}) } : {}) };
   } else tpl = tpl.replace(STL_RE, '');   // extern (or no engine): no stencil library code at all
+  tpl = withLanguages(tpl, !noEngine);
 
   const html = tpl.replace(blockRe('wb-doc'), (m, a, b) => a + jsonInHtml(docData) + b).replace(blockRe('wb-model'), (m, a, b) => a + jsonInHtml(model ? { model } : {}) + b);
   const target = path.resolve(out ?? (isHtml ? src : src.replace(/(\.model|\.whiteboard)?\.json$/i, '') + '.whiteboard.html'));
@@ -265,14 +292,14 @@ function whiteboardPage(src, { audience: audience0, library, embed, views: views
 
 // CLI: <input> [--out <file>] [--audience intern|extern] [--library <vendors>] [--embed <vendors|folder>] [--views …]
 //      [--budget-mb N] [--keep-library] [--no-engine]; one JSON line; returns the exit code
-export const WB_VALUED = ['--out', '--audience', '--library', '--embed', '--views', '--budget-mb', '--lib', '--workspace'];
+export const WB_VALUED = ['--language', '--out', '--audience', '--library', '--embed', '--views', '--budget-mb', '--lib', '--workspace'];
 export function whiteboardCli(argv, { runtime, kit } = {}) {
   const opt = k => { const i = argv.indexOf(k); return i < 0 ? undefined : argv[i + 1]; };
   const src = argv.find((a, i) => !a.startsWith('--') && !WB_VALUED.includes(argv[i - 1]));
   try {
-    if (!src) throw new Error('usage: <model.json | whiteboard.json | file.whiteboard.html> [--out <file>] [--audience intern|extern] [--lib <library> | --workspace <B>] [--library <vendor,...|all>] [--embed <vendor,...|all|folder>] [--views front,rear,other] [--budget-mb N] [--no-engine]');
+    if (!src) throw new Error('usage: <model.json | whiteboard.json | file.whiteboard.html> [--out <file>] [--audience intern|extern] [--language en|de] [--lib <library> | --workspace <B>] [--library <vendor,...|all>] [--embed <vendor,...|all|folder>] [--views front,rear,other] [--budget-mb N] [--no-engine]');
     const lib = opt('--lib') ?? (opt('--workspace') ? path.join(opt('--workspace'), 'library') : undefined);
-    console.log(JSON.stringify(whiteboardFile(src, { lib, audience: opt('--audience'), library: opt('--library'), embed: opt('--embed'), views: opt('--views'), budgetMb: opt('--budget-mb'),
+    console.log(JSON.stringify(whiteboardFile(src, { lib, language: opt('--language'), workspace: opt('--workspace'), audience: opt('--audience'), library: opt('--library'), embed: opt('--embed'), views: opt('--views'), budgetMb: opt('--budget-mb'),
       out: opt('--out'), noEngine: argv.includes('--no-engine'), keepLibrary: argv.includes('--keep-library'), runtime, kit })));
     return 0;
   } catch (e) {

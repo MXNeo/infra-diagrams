@@ -189,7 +189,7 @@ export function applyMarks(scenes, M, model, refs) {
   const rackScenes = Object.entries(scenes).filter(([k, s]) => k.startsWith('rack-') && s && !(s instanceof Error));
   if (rackScenes.length) {
     const per = rackScenes.map(([, s]) => marksFor('racks', s, M, model, refs));
-    if (scenes.racks && !(scenes.racks instanceof Error)) marksFor('racks', scenes.racks, M, model, refs);
+    for (const k of ['racks', 'racks-rear', 'racks-both']) if (scenes[k] && !(scenes[k] instanceof Error)) marksFor('racks', scenes[k], M, model, refs);
     const placedIds = new Set();
     per.forEach((p, i) => { for (const n of rackScenes[i][1].marks ?? []) placedIds.add(n.id.slice(5)); });
     const skipped = per.flatMap(p => p.skipped).filter((s, i, a) => !placedIds.has(s.id) && a.findIndex(q => q.id === s.id) === i)
@@ -207,7 +207,7 @@ export function applyMarks(scenes, M, model, refs) {
 export function renderScope(input, M, marks = {}) {
   const raw = input.model ?? input, out = { '2d': [], iso: [], racks: [] }, V = { '2d': '2d', iso: 'iso', racks: 'rack' };
   const rawOf = d => (raw.devices ?? []).find(r => r.id === d.id || (r.site === '*' && M.sites.some(s => String(r.id).replaceAll('{site}', s.id).replaceAll('{SITE}', s.id.toUpperCase()) === d.id)));
-  const typeName = d => { const r = (d.t.generic ? d.role : null) ?? d.t.role ?? d.type; return r === r.toUpperCase() ? r : r.toLowerCase(); };
+  const typeName = d => { const r = (d.t.generic ? d.role : null) ?? d.t.roleEn ?? d.t.role ?? d.type; return r === r.toUpperCase() ? r : r.toLowerCase(); };
   for (const d of M.devices) {
     if (d.docked) continue;   // a docked VM: drawn on its host in every view
     const r = rawOf(d), user = !!(r && (r.views || r.rack === false));

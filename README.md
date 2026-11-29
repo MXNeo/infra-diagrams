@@ -178,6 +178,16 @@ Add the style to any of them:
 
 Details: [docs/designs.md](docs/designs.md), [examples/](examples/).
 
+### Language: English or German
+
+`"language": "de"` in a model (or in a scene, or as `defaults.language` of a workspace, or `--language de` on `model`,
+`render`, `interactive` and `editor`) gives everything the tools write themselves in German: legends, device roles,
+titles of pods and racks, rack units (HE), the interactive page, the whiteboard and the labels of the Visio shape data.
+The default is English. Your own texts (labels, titles, names) are never translated; keys, ids and the CLI stay English.
+The whiteboard's menu switches the language of the page and of the drawing, and saves it in the drawing.
+`engine/i18n.mjs` holds the German of the pictures, `tools/i18n-whiteboard.mjs` and `tools/i18n-interactive.mjs` that of the
+pages; `node tools/i18n-check.mjs` lists texts of the pages that have no German yet.
+
 ### 2. Your own device images by upload
 
 > Here is a photo of the front of our `<vendor model>` (attached). Build a component from it and use it for the
@@ -655,8 +665,33 @@ Scene with `"view": "rack"` instead of `nodes`, rendered like any scene with `no
 - `u` = lowest occupied unit (1 = bottom), `height` overrides the device height. Overlaps or overhangs stop with an error.
 - Devices: `patch-24`, `patch-48`, `switch-24`, `switch-48`, `server-1u`, `server-2u`, `storage-2u`, `storage-4u`, `firewall-1u`, `ups-2u`, `ups-3u`, `blank-1u`, `blank-2u`, `cable-1u`, plus the base devices `switch-1u`, `switch-2u`, `backup-server`, `tape-library` (fronts from `engine/fronts.mjs`, the same in iso, rack and 2D). Options per device: `ports`, `sfp`, `bays: [rows, cols]`, `brand` (none = neutral), `status` (active/passive/warn/error).
 - Without `brand` every device is vendor-neutral (drawn front, no name). With `"brand": "<id>"` a device shows the front image of its role from `brands.json` or `brands.local.json` (e.g. `front-2u`, your own file under `assets/local/` or a `lib:` image) if one is registered and allowed for the audience; otherwise the drawn front with the vendor name, or the logo as a plate.
-- Empty units: `"fill": "blank"` (blanking panels, default) or `"empty"` (rails visible). Several racks stand side by side.
+- Empty units: `"fill": "blank"` (blanking panels, default) or `"empty"` (rails visible); in an environment model per rack: `"racks": [{ "name": "R1", "fill": "empty" }]`, or for all racks of a site `"rack": { "fill": "empty" }`. Several racks stand side by side.
 - Appearance (`style` flat/iso, `labels` side/plate, `uh`, …) comes from the approved component `rack`, changeable in the scene with `"rackStyle": { ... }`. Glow only on request: `"glow": "gold"` on a rack (light on the floor) or an entry (behind the device), `"rackStyle": { "glow": "cyan" }` under all racks.
+
+#### Rack from the rear
+
+`"side": "rear"` in the scene (or in one rack) draws the racks from behind, `"both"` front beside rear; default `"front"`.
+
+```json
+{ "view": "rack", "side": "rear", "racks": [
+  { "title": "Rack A1", "units": 42, "pdus": [{ "id": "pdu-a", "label": "PDU A", "feed": "A", "io": { "1-24": "C13", "25-28": "C19" } }], "items": [
+    { "u": 38, "use": "switch-1u", "label": "Leaf-01", "mount": "rear", "io": { "eth1/1-48": "25G SFP28", "mgmt": 1, "psu": 2 } },
+    { "u": 20, "use": "server-2u", "label": "PVE-01", "io": { "nic1": "2x25G SFP28", "fc": "2x32G FC", "bmc": 1, "psu": 2 } },
+    { "u": 1, "use": "pdu", "height": 2, "feed": "B", "label": "PDU B", "io": { "1-14": "C13", "15-18": "C19" } } ] } ] }
+```
+
+- `io`: the port groups of an item, in the notation of `ports` in a model (there `ports` is already the number of ports
+  of the drawn front). Without it the preset of the device type, pale. A switch with `io` also shows these ports from the
+  front; every other front stays as it is.
+- The rears are drawn, vendor-neutral, also for devices with an own or library front image: servers (cards, OCP, onboard,
+  BMC, power supplies with feed A / B), switch and firewall (fans, supplies, management), storage controllers, tape,
+  patch panel, UPS, PDU, generic components, blanking panels from behind. All layouts shrink until everything fits.
+- `pdus` of a rack: vertical PDUs at the rear posts. Only a rack with them is drawn wider, and only from the rear.
+- Beside the rack: name and port summary ("4× 25G · 2× 32G FC · 2× PSU"); under the racks the port colours
+  (`"rackStyle": { "portKey": false }` leaves them out).
+- For pages and exports: `build(scene, { geometry: true })` returns every port with its rectangle (`rackPorts` in
+  `tools/editor-core.mjs`), `ids` tags the drawn ports with `data-port`, `data-group`, `data-kind` inside the `<g data-id>`
+  of their device, and parts of rears with `data-side`.
 
 ### 2D diagram (`"view": "2d"`, `engine/flat.mjs`)
 

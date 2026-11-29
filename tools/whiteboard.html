@@ -33,7 +33,7 @@ button{font:inherit}
 .seg button{border:0;background:transparent;padding:6px 10px;border-radius:6px;cursor:pointer;font:inherit;color:#475467;display:inline-flex;align-items:center;gap:5px}
 .seg button.on{background:#fff;color:var(--accent);box-shadow:0 1px 2px rgba(0,0,0,.12);font-weight:600}
 .seg button[disabled]{opacity:.4;cursor:default}
-.seg.sm button{padding:3px 8px;font-size:12px}
+.seg.sm button{padding:3px 8px;font-size:12px}.row>.seg.sm{flex:0 1 auto;min-width:0}.row>.seg.sm button{min-width:0;padding:3px 7px}
 .seg button svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .txtbtn{border:0;background:transparent;padding:6px 8px;border-radius:7px;cursor:pointer;font:inherit;color:#374151}
 .txtbtn:hover{background:var(--soft)}
@@ -247,7 +247,20 @@ kbd{font:10.5px inherit;font-family:inherit;color:var(--muted);border:1px solid 
 #ev{position:fixed;inset:0;z-index:2;overflow:hidden;cursor:grab;touch-action:none;background:#0B1016;user-select:none;-webkit-user-select:none}
 #ev[hidden]{display:none}#ev.dragging{cursor:grabbing}
 #evwrap{position:absolute;left:0;top:0;transform-origin:0 0}#evwrap svg{display:block}
-#evmsg{position:fixed;left:50%;bottom:calc(16px + var(--sheet));transform:translateX(-50%);color:#E6EDF5;background:rgba(18,26,35,.92);border:1px solid #2A333E;border-radius:8px;padding:6px 12px;font-size:12px;z-index:3;max-width:calc(100vw - 32px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#evwrap [data-uh]{cursor:pointer}#evwrap g[data-u][data-id]{cursor:grab}
+.rvmove{transition:transform .13s ease-out}
+@media (prefers-reduced-motion:reduce){.rvmove{transition:none}}
+.feed{display:inline-block;min-width:13px;text-align:center;border-radius:3px;color:#fff;font-size:10px;font-weight:700;line-height:13px}.feed.fa{background:#E5484D}.feed.fb{background:#3B82F6}
+.pts{margin:4px 0}.ptr{display:grid;grid-template-columns:12px minmax(0,1fr) minmax(0,1.35fr) 18px;gap:3px 5px;align-items:center;padding:4px 5px;border:1px solid var(--line);border-radius:7px;margin:0 0 4px}
+.ptr input{min-width:0;border:1px solid transparent;border-radius:5px;padding:3px 5px;font:inherit;font-size:12px;background:transparent;color:var(--ink)}.ptr input[data-ptf=g]{font-weight:600}
+.ptr input:not([readonly]){border-color:var(--line);background:#fff}.ptr input:focus{outline:none;border-color:var(--accent)}
+.ptr .pk{width:11px;height:11px;border:0;border-radius:3px;padding:0;cursor:pointer}.ptr .px{border:0;background:none;color:var(--muted);cursor:pointer;padding:0;font:inherit;font-size:14px;line-height:1}.ptr .px:hover{color:var(--danger)}
+.ptn,.pte{grid-column:2 / -1;font-size:11px;color:var(--muted);overflow-wrap:anywhere;padding-left:5px}.ptn b{color:var(--accent)}.ptn i{font-style:normal;margin-left:6px;color:var(--accent);background:var(--accent-soft);border-radius:8px;padding:0 5px;white-space:nowrap}
+.pte{color:var(--danger)}.ptr.bad{border-color:var(--danger)}.ptr.bad input:not([readonly]){border-color:#FDA29B}.ptr.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.ptr.st-p input,.row input.pale{color:var(--faint)}.ptr.st-p .pk{opacity:.45}.ptr.st-x input{color:var(--faint);text-decoration:line-through}.ptr.st-p .ptn i,.ptr.st-x .ptn i{color:var(--muted);background:var(--soft)}
+.ptonly{border-top:1px solid var(--line);padding-top:8px;margin-top:8px}.chk .mut{color:var(--muted)}
+.li .rku{flex:none;width:54px;color:var(--muted);font-variant-numeric:tabular-nums}
+#evmsg{position:fixed;left:50%;bottom:calc(16px + var(--sheet));transform:translateX(-50%);color:#E6EDF5;background:rgba(18,26,35,.92);border:1px solid #2A333E;border-radius:8px;padding:6px 12px;font-size:12px;z-index:3;max-width:calc(100vw - 32px);width:max-content;text-align:center}
 #evmsg:empty{display:none}#evmsg.err{color:#FFB4B4;border-color:#F04A4A}
 body.viewing #toolbar,body.viewing #bottombar,body.viewing #hint,body.viewing #pill{visibility:hidden}
 body.dark,body.dark #stage{background:#0B1016}
@@ -262,6 +275,7 @@ body:not(.tiny) .bb-ur{display:none}
 body.tiny .fb-ur{display:none}
 body.tiny #pill{display:none}
 /* annotations: the Annotate bar (3D), colour dots, Show in, the left-out lists (Export, Issues) */
+#rvbar{top:10px;left:50%}#rvbar[hidden]{display:none}
 #mkbar{top:62px;left:50%;transform:translateX(-50%);gap:4px;padding:4px 6px}#mkbar[hidden]{display:none}
 #mkbar .mkl{font-size:11px;color:var(--faint);text-transform:uppercase;letter-spacing:.05em;padding:0 4px 0 2px}
 #mkbar .btn.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
@@ -816,6 +830,7 @@ const DT = {
   wan:{name:'WAN',color:'#667085',sym:'cloud'},
   patch:{name:'Patch panel',color:'#475467',sym:'patch'},
   ups:{name:'UPS',color:'#A16207',sym:'ups'},
+  pdu:{name:'PDU',color:'#475467',sym:'pdu'},
   generic:{name:'Generic component',color:'#475467',sym:'generic'},
   vm:{name:'Virtual machine',color:'#3E63DD',sym:'vm'}
 };
@@ -850,6 +865,9 @@ const SYMBOLS = `
 <symbol id="sym-generic" viewBox="0 0 120 48"><rect x="2" y="6" width="116" height="36" rx="3" fill="#F2F4F7" stroke="#475467" stroke-width="1.5"/><g stroke="#98A2B3" stroke-width="2" stroke-linecap="round"><path d="M14 17h50M14 24h40M14 31h46"/></g><circle cx="104" cy="24" r="3" fill="#12B76A"/></symbol>
 <symbol id="sym-vm" viewBox="0 0 120 48"><rect x="14" y="10" width="92" height="28" rx="8" fill="#EEF2FF" stroke="#3E63DD" stroke-width="1.5" stroke-dasharray="5 3"/><path d="M26 18h16v11H26zM26 21h16" fill="none" stroke="#3E63DD" stroke-width="1.6"/><path d="M50 24h44" stroke="#98A2B3" stroke-width="2.4" stroke-linecap="round"/></symbol>
 <symbol id="sym-cloud" viewBox="0 0 120 72" preserveAspectRatio="none"><path d="M30 64C13 64 4 53 7 42c2-9 11-14 20-12 2-14 16-23 30-19 7-9 26-9 32 6 15-2 26 10 22 23 9 4 8 24-8 24z" fill="#F2F4F7" stroke="#667085" stroke-width="1.5" vector-effect="non-scaling-stroke"/></symbol>`;
+
+// only in drawings that have one (the exported picture of every other one stays as it is)
+const SYMBOL_PDU = `<symbol id="sym-pdu" viewBox="0 0 120 48"><rect x="2" y="13" width="116" height="22" rx="2.5" fill="#F2F4F7" stroke="#475467" stroke-width="1.5"/><rect x="6" y="17" width="12" height="14" rx="1.5" fill="#98A2B3"/><g fill="#fff" stroke="#667085">${[0,1,2,3,4,5,6,7].map(i=>`<rect x="${24+i*11.4}" y="18" width="9" height="12" rx="1"/>`).join('')}</g></symbol>`;
 
 const ICON = {
   select:'<path d="M6 3v16l4.3-4.3 3 6.3 2.4-1.1-3-6.2H19z" fill="currentColor" stroke="none"/>',
@@ -1135,6 +1153,7 @@ function rDevice(e, ex){
   const ih=Math.max(10,e.h-46); s+=useSym(t.sym, e.x+12, e.y+8, e.w-24, ih, ex);
   if(!hideText(e,'label')) s+=textLines(e.label||'', cx, e.y+e.h-22, 13, '#1D2939', 'middle', 600);
   if(e.sub) s+=textLines(e.sub, cx, e.y+e.h-8, 11, '#667085', 'middle');
+  if(!ex && (MT[e.type]||{}).rackOnly) s+=textLines('Racks only', e.x+e.w-8, e.y+14, 9.5, '#98A2B3', 'end');
   return s;
 }
 function rGroup(g){
@@ -1458,7 +1477,7 @@ function zoomBy(f){ const a=freeArea(); zoomAt({x:a.x+a.w/2,y:a.y+a.h/2}, f); us
 function freeArea(){
   const W=innerWidth, H=innerHeight, P=$('#panel'), narrow=isNarrow(), col=P.classList.contains('collapsed');
   const pr=narrow||col ? 0 : P.getBoundingClientRect().width+20;
-  const top=Math.max(0, ...['#toolbar','#filebar','#viewbar'].map(q=>{ const el=$(q); if(!el || getComputedStyle(el).visibility==='hidden') return 0; return el.getBoundingClientRect().bottom; }))+14;
+  const top=Math.max(0, ...['#toolbar','#filebar','#viewbar','#rvbar'].map(q=>{ const el=$(q); if(!el || el.hidden || getComputedStyle(el).visibility==='hidden') return 0; return el.getBoundingClientRect().bottom; }))+14;
   const bottom=(narrow ? P.getBoundingClientRect().height+10 : 0)+58;
   return {x:16, y:top, w:Math.max(80, W-pr-32), h:Math.max(80, H-top-bottom)};
 }
@@ -1543,7 +1562,9 @@ function placeDevice(type, p){
   if(arm){ if(arm.look) e.look=arm.look; if(arm.name) e.sub=arm.name; if(arm.asset) e.asset=arm.asset; if(arm.uh && arm.uh!==(MT[type]||{}).u) e.sem={uh:arm.uh}; }
   if(doc.settings.snap){ e.x=Math.round(e.x/GRID)*GRID; e.y=Math.round(e.y/GRID)*GRID; }
   const g=dropTargetAt(p,'device'); if(g){ e.parent=g.id; if(g.layout==='row'){ const kids=(CH[g.id]||[]).sort((a,b)=>(a.ord||0)-(b.ord||0)); const i=kids.filter(k=>k.x+k.w/2<p.x).length; kids.splice(i,0,e); kids.forEach((k,j)=>k.ord=j+1); } }
+  if(type==='pdu'){ e.sub=DT.pdu.name; e.label=`PDU-${n}`; }
   addEl(e); ensureOrder(); sel=new Set([e.id]); if(!placeDevice.keep) setTool('select'); commit(); render(); refreshPanel();
+  if(type==='pdu') toast('A PDU appears in Racks only: it is not drawn in 3D', 3200);
 }
 function createText(p){ const e={id:uid('tx'), kind:'text', x:p.x, y:p.y-12, w:20, h:26, text:'', fontSize:20, color:'#1F2937', rot:0, parent:null}; addEl(e); sel=new Set([e.id]); setTool('select'); layout(); startEdit(e,'text',true); }
 
@@ -1579,7 +1600,7 @@ function deleteSel(){ if(!sel.size) return; const ids=[...sel].filter(id=>idx[id
 function collectForCopy(){
   const roots=[...sel].map(id=>idx[id]).filter(e=>e && selectable(e) && e.kind!=='link'); const set=new Set(); roots.forEach(r=>{ set.add(r.id); descendants(r).forEach(d=>set.add(d.id)); });
   for(const l of doc.elements) if(l.kind==='link' && (sel.has(l.id) || (l.from.el && set.has(l.from.el) && l.to.el && set.has(l.to.el)))) set.add(l.id);
-  const out=doc.elements.filter(e=>set.has(e.id) && e.kind!=='legend').map(e=>{ const c=clone(e); if(e.kind==='link'){ const g=linkGeom(e); c._fs={x:g.start.x,y:g.start.y}; c._fe={x:g.end.x,y:g.end.y}; } return c; });
+  const out=doc.elements.filter(e=>set.has(e.id) && e.kind!=='legend').map(e=>{ const c=clone(e), cl=e.kind==='device' && e.parent && idx[e.parent]; if(cl && cl.role==='cluster' && !set.has(cl.id) && Object.keys(hwOf(cl)).length) c._hw=hwOf(cl); if(e.kind==='link'){ const g=linkGeom(e); c._fs={x:g.start.x,y:g.start.y}; c._fe={x:g.end.x,y:g.end.y}; } return c; });
   return out;
 }
 function pasteElements(list, offset){
@@ -1588,8 +1609,8 @@ function pasteElements(list, offset){
   const added=[];
   for(const src of list){ const e=clone(src); e.id=map[src.id];
     if(e.kind==='link'){ for(const [k,fb] of [['from',src._fs],['to',src._fe]]){ const end=e[k]; if(end.el){ if(map[end.el]) end.el=map[end.el]; else if(!idx[end.el]) e[k]={x:(fb?fb.x:0)+ox,y:(fb?fb.y:0)+oy}; } else e[k]={x:end.x+ox,y:end.y+oy}; } e.pts=(e.pts||[]).map(p=>({x:p.x+ox,y:p.y+oy})); delete e._fs; delete e._fe; }
-    else { e.x+=ox; e.y+=oy; if(e.parent){ if(map[e.parent]) e.parent=map[e.parent]; else if(!idx[e.parent]) e.parent=null; else if(idx[e.parent].layout==='row') e.ord=(e.ord||0)+0.5; } }
-    added.push(e); }
+    else { e.x+=ox; e.y+=oy; if(e.parent){ if(map[e.parent]) e.parent=map[e.parent]; else if(!idx[e.parent]){ e.parent=null; if(e._hw) hwTake(e, e._hw); } else if(idx[e.parent].layout==='row') e.ord=(e.ord||0)+0.5; } }
+    delete e._hw; added.push(e); }
   doc.elements.push(...added); reindex(); ensureOrder();
   if(added.some(e=>e.kind==='group' && e.role==='rack' || e.sem && (e.sem.role==='rack' || typeof e.sem.rack==='number' || typeof e.sem.racks==='number'))){ const ml=migrateRacks(); if(ml.length){ rackMigration.push(...ml); toast('Pasted rack frames became racks of their site: '+ml[0], 4500); } }
   sel=new Set(added.filter(e=>!e.parent || !map[Object.keys(map).find(k=>map[k]===e.parent)]).map(e=>e.id)); showInspect(); commit(); render(); refreshPanel(); return added.length;
@@ -1607,7 +1628,7 @@ function groupAsCluster(){
   const devs=[...sel].map(id=>idx[id]).filter(e=>e && e.kind==='device'); if(devs.length<1){ hint('Select devices to group them as a cluster'); return; }
   const b=union(devs.map(bounds)); const parents=new Set(devs.map(d=>d.parent && idx[d.parent] && idx[d.parent].role==='site' ? d.parent : null));
   const g={id:uid('cl'), kind:'group', role:'cluster', layout:'row', label:'Cluster', sub:'', color:'#3E63DD', x:b.x-14, y:b.y-34, w:b.w, h:b.h, parent: parents.size===1?[...parents][0]:null};
-  doc.elements.splice(doc.elements.indexOf(devs[0]),0,g); devs.sort((a,c)=>a.x-c.x).forEach((d,i)=>{ d.parent=g.id; d.ord=i+1; }); reindex(); ensureOrder(); sel=new Set([g.id]); commit(); render(); refreshPanel();
+  doc.elements.splice(doc.elements.indexOf(devs[0]),0,g); devs.sort((a,c)=>a.x-c.x).forEach((d,i)=>{ d.parent=g.id; d.ord=i+1; }); hwLift(g, devs); reindex(); ensureOrder(); sel=new Set([g.id]); commit(); render(); refreshPanel();
 }
 function ungroup(){
   const gs=[...sel].map(id=>idx[id]).filter(e=>e && e.kind==='group'); if(!gs.length) return; const keep=new Set();
@@ -1626,9 +1647,9 @@ function nudge(dx, dy){ const roots=[...sel].map(id=>idx[id]).filter(e=>e && e.k
   render(); clearTimeout(nudge.t); nudge.t=setTimeout(commit,400); }
 
 /* ---------- history ---------- */
-function snapshot(){ return JSON.stringify({e:doc.elements, t:doc.linkTypes, title:doc.title, lo:!!doc.legendOff, mk:doc.marks||[], l3:lay3(), d3:deco3(), lk:doc.look||null}, (k,v)=>k[0]==='_'?undefined:v); }
-function commit(){ autoLegendCheck(); const s=snapshot(); if(s===hist.stack[hist.i]) return; hist.stack.length=hist.i+1; hist.stack.push(s); if(hist.stack.length>300) hist.stack.shift(); hist.i=hist.stack.length-1; if(hist.i>0) setDirty(true); updateUndo(); scheduleDerive(); }
-function restore(s){ const o=JSON.parse(s); doc.elements=o.e; doc.linkTypes=o.t; doc.title=o.title; doc.legendOff=!!o.lo; doc.marks=o.mk||[]; doc.layout3d=o.l3||{}; doc.deco3d=o.d3||[]; if(JSON.stringify(doc.look||null)!==JSON.stringify(o.lk||null)){ if(o.lk) doc.look=o.lk; else delete doc.look; lookChanged(); } if(D3.sel && !decoById(D3.sel)) D3.sel=null; if(MK.sel && !mkById(MK.sel)) MK.sel=null; reindex(); sel=new Set([...sel].filter(id=>idx[id])); setTitleField(); render(); refreshPanel(); updateUndo(); setDirty(true); scheduleDerive(); }
+function snapshot(){ return JSON.stringify({e:doc.elements, t:doc.linkTypes, title:doc.title, lo:!!doc.legendOff, mk:doc.marks||[], l3:lay3(), d3:deco3(), lk:doc.look||null, rs:rackSide()}, (k,v)=>k[0]==='_'?undefined:v); }
+function commit(){ autoLegendCheck(); hwLeave(); const s=snapshot(); hwRemember(); if(s===hist.stack[hist.i]) return; hist.stack.length=hist.i+1; hist.stack.push(s); if(hist.stack.length>300) hist.stack.shift(); hist.i=hist.stack.length-1; if(hist.i>0) setDirty(true); updateUndo(); scheduleDerive(); }
+function restore(s){ const o=JSON.parse(s); doc.elements=o.e; doc.linkTypes=o.t; doc.title=o.title; doc.legendOff=!!o.lo; doc.marks=o.mk||[]; doc.layout3d=o.l3||{}; doc.deco3d=o.d3||[]; if(JSON.stringify(doc.look||null)!==JSON.stringify(o.lk||null)){ if(o.lk) doc.look=o.lk; else delete doc.look; lookChanged(); } if((o.rs||'front')!==rackSide()){ if(o.rs==='front') delete doc.rackSides; else doc.rackSides=o.rs; evView.racks=null; buildViewbar(); } if(D3.sel && !decoById(D3.sel)) D3.sel=null; if(MK.sel && !mkById(MK.sel)) MK.sel=null; reindex(); hwRemember(); sel=new Set([...sel].filter(id=>idx[id])); setTitleField(); render(); refreshPanel(); updateUndo(); setDirty(true); scheduleDerive(); }
 function undo(){ if(editing) endEdit(); if(hist.i>0){ hist.i--; restore(hist.stack[hist.i]); } }
 function redo(){ if(hist.i<hist.stack.length-1){ hist.i++; restore(hist.stack[hist.i]); } }
 function updateUndo(){ document.querySelectorAll('.b-undo').forEach(u=>{ u.style.opacity=hist.i>0?1:.35; u.disabled=!(hist.i>0); }); document.querySelectorAll('.b-redo').forEach(r=>{ r.style.opacity=hist.i<hist.stack.length-1?1:.35; r.disabled=!(hist.i<hist.stack.length-1); }); }
@@ -1644,6 +1665,7 @@ document.addEventListener('keydown', ev => {
     if(pop){ ev.preventDefault(); const a=pop.anchor; closePop(); if(a && a.focus) a.focus({preventScroll:true}); return; }
     if($('#menu')){ ev.preventDefault(); closeMenu(); $('#b-menu').focus({preventScroll:true}); return; }
   }
+  if(ev.key==='Escape' && evDrag && evDrag.mode==='rack'){ ev.preventDefault(); rackCancel(); return; }   // a device dragged in the Racks view goes back
   const tg=ev.target; if(tg && (tg.tagName==='INPUT' || tg.tagName==='TEXTAREA' || tg.tagName==='SELECT')) { if(ev.key==='Escape') tg.blur(); return; }
   if(!$('#help').hidden) return;
   const k=ev.key, mod=ev.ctrlKey||ev.metaKey;
@@ -1655,6 +1677,7 @@ document.addEventListener('keydown', ev => {
     const lk=k.toLowerCase();
     if(mod && (lk==='z' || lk==='y' || lk==='s')){ ev.preventDefault(); if(lk==='s') saveHTML(ev.shiftKey); else if(lk==='y' || ev.shiftKey) redo(); else undo(); }
     else if(k==='!' || (ev.shiftKey && ev.code==='Digit1')){ evView[viewTab]=null; renderEngine(); }
+    else if(k==='Escape' && rackCur()){ RK=null; refreshPanel(); highlightEngine(); }
     else if(k==='Escape') setView('2d');
     return;
   }
@@ -1724,13 +1747,14 @@ function buildViewbar(){
     + `<button class="btn primary" id="b-export" aria-haspopup="true" title="Export the view you are looking at (PNG or SVG), or the model">${svgI('export')}<span class="lbl">Export</span></button>`
     + (ENG && ENG.audience==='intern' ? '<span class="intern-badge" title="This file contains licensed device images (asset library): internal use only">INTERNAL</span>' : '');
   $('#viewseg').onclick = ev => { const b=ev.target.closest('button'); if(b && !b.disabled) setView(b.dataset.v); };
-  const rs=$('#racksel'); if(rs) rs.onchange = ev => { rackSite=ev.target.value; evView.racks=null; renderEngine(); };
+  const rs=$('#racksel'); if(rs) rs.onchange = ev => { rackSite=ev.target.value; evView.racks=null; RK=null; renderEngine(); refreshPanel(); };
   const ar=$('#b-addrack'); if(ar) ar.onclick = ev => { ev.stopPropagation(); addRackFromView(ar); };
   const as=$('#arrsel'); if(as) as.onchange = ev => l3Arrange(ev.target.value);
   $('#b-export').onclick = ev => { ev.stopPropagation(); togglePop(ev.currentTarget, openExport); };
   $('#lookseg').onclick = ev => { const b=ev.target.closest('[data-look]'); if(b && b.dataset.look!==lookDesign()){ setLook({design:b.dataset.look}); toast(`${b.dataset.look==='classic'?'Classic':'Modern'} design: 2D, 3D, Racks and exports`); } };
   $('#b-colors').onclick = ev => { ev.stopPropagation(); togglePop(ev.currentTarget, openColors); };
   mkBar();   // the Annotate bar (3D)
+  sideBar();   // Front | Rear | Both (Racks)
   placeBars();
 }
 // "+ Rack" in the Racks view: into the site shown, or (all sites) the site picked from a menu
@@ -1748,6 +1772,7 @@ function openMenu(){
   const lg=doc.elements.some(e=>e.kind==='legend');
   const items=[['Open…','open','Ctrl+O'],['Save','save','Ctrl+S'],['Save as…','saveas','Ctrl+Shift+S'],null,'Export',['Picture of this view…','picture',''],['Visio (.vsdx): 2D, 3D and racks','vsdx',''],['Environment model (.model.json)','model',''],['Whiteboard JSON','json',''],null,['Merge a model into the drawing…','merge',''],[lg?'Show legend':'Insert legend','legend',''],['Insert image…','image',''],null,['Keyboard shortcuts','help','?'],['Load sample','sample',''],['New blank','new','']];
   m.innerHTML=items.map(i=>!i?'<hr>':typeof i==='string'?`<div class="mh">${i}</div>`:`<button role="menuitem" data-m="${i[1]}"><span>${i[0]}</span><kbd>${K(i[2])}</kbd></button>`).join('');
+  if(window.wbLang) wbLang.menu(m);   // Deutsch / English (tools/page-i18n.mjs)
   m.onclick=ev=>{ const b=ev.target.closest('button'); if(!b) return; closeMenu(); menuCmd(b.dataset.m); };
   m.onkeydown=ev=>{ const bs=[...m.querySelectorAll('button')], i=bs.indexOf(document.activeElement); if(ev.key==='ArrowDown'||ev.key==='ArrowUp'){ ev.preventDefault(); bs[(i+(ev.key==='ArrowDown'?1:-1)+bs.length)%bs.length].focus(); } };
   document.body.appendChild(m); setTimeout(()=>document.addEventListener('click', closeMenu, {once:true}),0);
@@ -1858,9 +1883,11 @@ function placeBars(){
   const L=fb.getBoundingClientRect().right+10, R=vb.getBoundingClientRect().left-10, w=tb.scrollWidth+2, cx=(W-(narrow||col?0:pw))/2;
   if(!narrow && R-L>=w){ tb.style.left=clamp(cx-w/2, L, R-w)+'px'; tb.style.top='10px'; tb.style.right=''; }
   else { tb.style.left='10px'; tb.style.top=(Math.max(fb.getBoundingClientRect().bottom, vb.getBoundingClientRect().bottom)+6)+'px'; }
+  { const rv=$('#rvbar'); if(rv && !rv.hidden){ const n=rv.offsetWidth, m=clamp(cx-n/2, 10, Math.max(10, W-n-10)), room=R-L-10>=n; rv.style.left=(room ? clamp(cx-n/2, L, R-n) : m)+'px'; rv.style.top=room ? '10px' : (Math.max(fb.getBoundingClientRect().bottom, vb.getBoundingClientRect().bottom)+6)+'px'; } }   // Front | Rear | Both
   // status pill: centred under the drawing, clear of the bottom bar
   const pl=$('#pill'), bb=$('#bottombar').getBoundingClientRect(), pwid=pl.offsetWidth;
   if(pwid){ let x=Math.max(cx, bb.right+12+pwid/2); pl.style.left=x+'px'; pl.style.visibility = x+pwid/2 > W-(narrow?10:pw+10) ? 'hidden' : ''; }
+  { const m=$('#evmsg'); if(m){ m.style.left=cx+'px'; m.style.maxWidth=(2*cx-32)+'px'; } }   // the line at the bottom: beside the panel
   if(pop) placePop();
 }
 const TOOL_HINT = {select:'Click to select, drag to move, Shift for multi-select, drag on empty canvas for a marquee', hand:'Drag to pan; Ctrl+wheel zooms',
@@ -1887,7 +1914,7 @@ const inp = (prop, v, type, extra) => `<input data-prop="${prop}" type="${type||
 const selbox = (prop, v, opts, extra) => `<select data-prop="${prop}" ${extra||''}>${opts.map(([a,b,dis])=>`<option value="${esc(a)}" ${String(a)===String(v==null?'':v)?'selected':''}${dis?' disabled hidden':''}>${esc(b)}</option>`).join('')}</select>`;
 const chk = (prop, v, label) => `<label class="chk"><input data-prop="${prop}" type="checkbox" ${v?'checked':''}>${label}</label>`;
 const swatches = (prop, list) => `<div class="swrow">${list.map(c=>`<span class="sw" data-sw="${prop}" data-v="${c}" title="${c}" role="button" aria-label="Colour ${c}" style="background:${c==='none'?'linear-gradient(135deg,#fff 45%,#D92D20 45%,#D92D20 55%,#fff 55%)':c}"></span>`).join('')}</div>`;
-const SEC_OPEN={l3:true, stencils:true, devices:true, front:true, general:true, connections:true, members:true, siteracks:true, make:true, image:true, arrange:true, legend:true, checklist:true, racks:false, appearance:false, technical:false, ltypes:false, model:false, notes:false, ignored:false, contains:true};
+const SEC_OPEN={l3:true, stencils:true, devices:true, front:true, general:true, connections:true, members:true, siteracks:true, rack:true, rackdevs:true, make:true, image:true, arrange:true, legend:true, checklist:true, racks:false, appearance:false, technical:false, ltypes:false, model:false, notes:false, ignored:false, contains:true};
 function sec(id, title, sum, body, extra){ return `<details class="sec" data-sec="${id}"${SEC_OPEN[id]?' open':''}><summary>${svgI('right','chev')}<span>${title}</span>${extra||''}<span class="sum">${sum||''}</span></summary><div class="sb">${body}</div></details>`; }
 const TAG3D='<span class="tag3d">3D &amp; racks</span>';
 function headHTML(icon, color, name, meta, more){ return `<div class="head"><div class="ic" style="background:${color}">${svgI(icon)}</div><div class="nm">${name}<div class="meta">${meta}</div></div>${more===false?'':`<button class="more" data-cmd="more" title="More actions" aria-label="More actions">${svgI('more')}</button>`}</div>`; }
@@ -1921,14 +1948,14 @@ function showInspect(){ if(panelTab!=='props'){ panelTab='props'; buildTabs(); }
 function openTypes(id){ $('#panel').classList.remove('collapsed'); panelTab='types'; typeFocus=id; buildTabs(); refreshPanel(); placeBars(); }
 let typeFocus=null, panelKey='';
 // a stable key for a panel field, to keep the focused field across a re-render
-function ctlKey(el){ const d=el.dataset||{}; let k=['prop','sem','k','lgk','lgi','rkop','f','mk','set','gen','mkf','l3','l3pf','d3f','pff'].map(n=>d[n]!=null?n+'='+d[n]:'').join('|'); const c=el.closest('[data-lt],[data-rk],[data-lgrow]'); if(c) k+='|'+(c.dataset.lt||'')+'/'+(c.dataset.rk||'')+'/'+(c.dataset.lgrow||''); return k+'|'+el.tagName+(el.type||'')+(el.id&&!/^f\d+$/.test(el.id)?el.id:''); }
+function ctlKey(el){ const d=el.dataset||{}; let k=['prop','sem','k','lgk','lgi','rkop','ptf','f','mk','set','gen','mkf','l3','l3pf','d3f','pff'].map(n=>d[n]!=null?n+'='+d[n]:'').join('|'); const c=el.closest('[data-lt],[data-rk],[data-lgrow],[data-ptr]'); if(c) k+='|'+(c.dataset.lt||'')+'/'+(c.dataset.rk||'')+'/'+(c.dataset.lgrow||'')+(c.dataset.ptr ? '/'+c.dataset.ptr : ''); return k+'|'+el.tagName+(el.type||'')+(el.id&&!/^f\d+$/.test(el.id)?el.id:''); }
 const textLike = el => el.tagName==='TEXTAREA' || (el.tagName==='INPUT' && !/^(checkbox|radio|range|color|file|button|submit|reset)$/i.test(el.type||''));
 function refreshPanel(){
   syncLinkTypePicker(); updatePill(); if(isNarrow()) buildTabs();
   if(drag) return;
   const body=$('#pbody'), act=document.activeElement, keep=act && body.contains(act) && /^(INPUT|TEXTAREA|SELECT)$/.test(act.tagName) ? act : null;
   const key=keep && ctlKey(keep); let range=null; try{ if(keep && keep.selectionStart!=null) range=[keep.selectionStart, keep.selectionEnd]; }catch(_){}
-  const pk=panelTab+':'+[...sel].join(','), st=pk===panelKey ? body.scrollTop : 0; panelKey=pk;
+  const pk=panelTab+':'+(RK && !sel.size ? 'rack '+RK.el+'/'+RK.i+(RK.pdu||'') : [...sel].join(',')), st=pk===panelKey ? body.scrollTop : 0; panelKey=pk;
   fid=0; body.innerHTML = panelTab==='types' ? typesView() : panelTab==='lib' ? libPanel() : panelTab==='check' ? checkPanel() : (D3.sel && viewTab==='iso' && decoPanel()) || (PF3.sel && viewTab==='iso' && platPanel()) || l3Panel()+propsPanel();
   // text-like fields: the old element goes back in (caret, selection, IME composition); a select, checkbox or slider
   // keeps the fresh element (its options and value may have changed) and only gets the focus
@@ -1954,6 +1981,7 @@ function statusHTML(e){
     const hid=['2d','iso','rack'].filter(k=>!((e.sem&&e.sem.views)||['2d','iso','rack']).includes(k)).map(k=>k==='2d'?'2D diagram':k==='iso'?'3D':'Racks');
     if(hid.length && !(MT[d.type] && MT[d.type].cloud)) return `<div class="st off" role="status">${svgI('info')}<div>Left out of ${hid.join(' and ')} (Show in)</div></div>`;
     if(MT[d.type] && MT[d.type].cloud) return ok('Shows up in 3D, outside the sites');
+    if(MT[d.type] && MT[d.type].rackOnly) return ok(d.uh ? 'Shows up in Racks only (a PDU is not drawn in 3D)' : 'Shows up in Racks only, at the rear: Rear and Both (a PDU is not drawn in 3D)');
     const c=d.memberOf && r.elOf[d.memberOf] && idx[r.elOf[d.memberOf]];
     return ok(`Shows up in 3D and Racks${c?` as part of cluster ${esc(nameOfEl(c))}`:''}`); }
   if(isSiteEl(e) && v && v.as==='site'){ const n=r.devs.filter(d=>d.site && d.site.f && d.site.f.el===e).length; return ok(`Shows up in 3D and Racks · ${n} device${n===1?'':'s'}`); }
@@ -1968,7 +1996,8 @@ function statusHTML(e){
 function propsPanel(){
   const els=[...sel].map(id=>idx[id]).filter(Boolean);
   if(MK.sel && !els.length){ const h=mkPanel(); if(h) return h; MK.sel=null; }   // a selected annotation
-  if(!els.length) return docPanel();
+  if(!els.length) return rackPanel() || docPanel();   // a rack selected in the Racks view
+  RK=null;
   if(els.length>1) return multiPanel(els);
   const e=els[0];
   if(isGen(e)) return genPanel(e);   // generic component / VM
@@ -2009,7 +2038,7 @@ function devicePanel(e){
   let g=row('Description', inp('sub', e.sub, 'text', 'placeholder="What it does"'));
   g+=row('Type', `<span class="tdot" style="background:${col}"></span>`+selbox('dtype', e.type, Object.keys(DT).map(k=>[k, DT[k].name])));
   // the device's front in 2D, 3D and Racks: neutral, a built-in library front, a stencil front (Browse… = pick it in the Add tab)
-  if(!e.img && ENG && !mt.cloud && (canReplace() || e.asset)){
+  if(!e.img && ENG && !mt.cloud && !mt.rackOnly && (canReplace() || e.asset)){
     g+=row('Front', frontSelect(e.asset||'')+(canReplace()?`<button class="btn sm" data-libcmd="browse" title="Pick the front in the Add tab; also: drop a front tile on the device">Browse…</button>`:''));
     const w=STL && e.asset && STL.whereFrom(libKeyOf(e.asset)); if(w) g+=`<div class="fhint">${esc(w)}</div>`; }
   g+=row('Site', `<select data-f="site">${[['','None (outside every site)'], ...sites.map(x=>[x.id, siteName(x)])].map(([v,l])=>`<option value="${esc(v)}" ${v===(se?se.id:'')?'selected':''}>${esc(l)}</option>`).join('')}</select>`);
@@ -2024,6 +2053,7 @@ function devicePanel(e){
   { const dk=genDocked(e); if(dk.length) h+=sec('docked', 'Docked VMs', String(dk.length), `<div class="list">${dk.map(k=>`<button class="li" data-go="${esc(k.id)}"><span class="grow"><b>${esc(nameOfEl(k))}</b> <span class="mut">VM</span></span></button>`).join('')}</div><div class="note">They move with this device. Right-click › Undock, or drag one away.</div>`); }
   // 3D & racks
   h+=sec('racks', 'Rack placement', rackSummary(e, d), rackBody(e, d), TAG3D);
+  h+=portsSection(e);
   // Appearance
   h+=sec('appearance', 'Appearance', `${e.color?'Own colour':'Type colour'} · ${Math.round(e.w)} × ${Math.round(e.h)}`,
     row('Colour', `<input data-prop="color" type="color" value="${col}" aria-label="Colour"> <button class="btn sm" data-cmd="resetcolor">Type colour</button>`)
@@ -2044,11 +2074,13 @@ function rackSummary(e, d){
   if(MT[d.type] && MT[d.type].cloud) return 'Outside the sites';
   if(!d.site) return 'Not in a site';
   const s=e.sem||{}, mid=DV.last.idOf[e.id], p=mid && rackPlaces()[mid];
+  if(MT[d.type].rackOnly && !d.uh) return `${esc(d.rack||defaultRack(d.site.racks).name)} · ${pduFeed(mid)||''} · vertical`;
   return `${esc(p ? p.rackName : (d.rack||defaultRack(d.site.racks).name))} · ${s.at ? 'U'+s.at : 'auto'}`;
 }
 function rackBody(e, d){
   const s=e.sem||{}, mt=MT[e.type]||MT[s.type]||{};
   if(s.role==='none') return `<label class="chk"><input data-sem="ignore" type="checkbox" checked>Hide from 3D and Racks</label>`;
+  if(mt.rackOnly && e.kind==='device') return pduBody(e, d);
   const st=d && d.site, L=st ? st.racks : [], ki=s.rack!=null ? rackIdx(L, s.rack) : -1, cur=s.rack==null ? '' : ki>=0 ? L[ki].name : String(s.rack);
   const ropts=[['', st ? `${defaultRack(L).name} · default of ${st.name} (auto)` : 'auto (no site)'], ...L.map(k=>[k.name, k.name])]; if(cur && ki<0) ropts.push([cur, `${cur} (not in ${st?st.name:'a site'})`]);
   const mid=DV.last && DV.last.idOf[e.id], p=mid && rackPlaces()[mid];
@@ -2095,6 +2127,7 @@ function clusterPanel(e){
   h+=sec('appearance', 'Appearance', 'Colour', row('Colour', `<input data-prop="color" type="color" value="${e.color||'#3E63DD'}" aria-label="Colour">`));
   { const dk=genDocked(e); h+=sec('racks', '3D &amp; racks', dk.length ? `${dk.length} docked VM${dk.length===1?'':'s'}` : '', tierRow(e)+showInRow(e)
     + (dk.length ? `<div class="list">${dk.map(k=>`<button class="li" data-go="${esc(k.id)}"><span class="grow"><b>${esc(nameOfEl(k))}</b> <span class="mut">VM of the cluster</span></span></button>`).join('')}</div>` : '<div class="note">Drop a VM on the cluster to dock it to the whole cluster (a member: drop it on that member).</div>'), TAG3D); }
+  h+=portsSection(e);
   h+=marksSection(e);
   h+=sec('technical', 'Technical', `ID ${esc((DV.last&&DV.last.idOf[e.id])||e.mid||e.id)}`, `<label class="chk"><input data-sem="ignore" type="checkbox" ${s.role==='none'?'checked':''}>Hide from 3D and Racks</label><div class="note">Arrange</div>`+arrangeHTML());
   return h+`<div class="foot"><button class="btn" data-cmd="ungroup">Ungroup, keep devices</button><button class="btn danger" data-cmd="del" title="Delete the cluster with its devices">${svgI('trash')}Delete</button></div>`;
@@ -2291,9 +2324,9 @@ function runCmd(c, btn){
    guessing): element ids and "mid" = model ids, cluster members by id and label ("members" or "count"), site ids,
    rack number, height in units, fixed units (layout.rack), front (brand / asset), views, tier. Positions come from
    a tier layout (or layout["2d"]); later re-imports merge by id (mergeModel) and keep the drawing as it is. */
-const TIER={internet:0,wan:0,firewall:1,router:1,switch:2,hypervisor:3,server:3,generic:3,vm:3,storage:4,backup:4,tape:4,patch:5,ups:5};
+const TIER={internet:0,wan:0,firewall:1,router:1,switch:2,hypervisor:3,server:3,generic:3,vm:3,storage:4,backup:4,tape:4,patch:5,ups:5,pdu:5};
 const nz=o=>Object.keys(o).length?o:undefined;
-function devSize(type){ if(type==='generic' || type==='vm') return genSize(type); const t=DT[type]||DT.generic; if(t.sym==='cloud') return {w:170, h:100}; return ENG && MT[type] ? {w:190, h:84} : {w:150, h:96}; }
+function devSize(type){ if(type==='generic' || type==='vm') return genSize(type); const t=DT[type]||DT.generic; if(t.sym==='cloud') return {w:170, h:100}; return ENG && MT[type] && !MT[type].rackOnly ? {w:190, h:84} : {w:150, h:96}; }
 const rackOver=v=>v==null?{}:typeof v==='number'?{u:v}:Array.isArray(v)?{rack:v[0],u:v[1]}:{rack:v.rack,u:v.u};
 function importModel(m){
   const sites=m.sites||[]; const E=[], links=[]; const lts=clone(LT_DEFAULT);
@@ -2314,13 +2347,14 @@ function importModel(m){
       const views=d.views || (d.rack===false ? ['2d','iso'] : undefined);
       // rack references by name (a number names the site's rack at that place)
       const rname=v=>{ if(v==null || v===false || v==='') return undefined; const L=s && siteRk[s.id]; const k=L ? rackIdx(L, v) : -1; return k>=0 ? L[k].name : typeof v==='number' && !L ? v : String(v); };
-      const tags=mid=>{ const o=rackOver(lr[mid]); return nz(clean({uh:d.u, rack:rname(o.rack!=null?o.rack:typeof d.rack==='number'||typeof d.rack==='string'?d.rack:undefined), at:o.u, views, tier:d.tier, placeFromDrawing:d.place?true:undefined})); };
-      const mem = Array.isArray(d.members)&&d.members.length ? d.members.map(x=>typeof x==='string'?{id:exp(x,s)}:{id:exp(x.id,s), label:x.label!=null?exp(x.label,s):undefined})
+      const tags=(mid, hw)=>{ const o=rackOver(lr[mid]); return nz(clean({uh:d.type==='pdu' ? d.u||undefined : d.u, rack:rname(o.rack!=null?o.rack:typeof d.rack==='number'||typeof d.rack==='string'?d.rack:undefined), at:o.u, views, tier:d.tier, placeFromDrawing:d.place?true:undefined, ...hwTags(hw)})); };
+      const mem = Array.isArray(d.members)&&d.members.length ? d.members.map(x=>typeof x==='string'?{id:exp(x,s)}:{id:exp(x.id,s), label:x.label!=null?exp(x.label,s):undefined, hw:x})
         : (d.count||1)>1 ? Array.from({length:d.count},(_,k)=>({id:id+(k+1), label:(d.label?exp(d.label,s):id)+(k+1)})) : null;
-      if(mem && mem.length>1){ const g={id, mid:id, kind:'group', role:'cluster', layout:'row', label:exp(d.group||id,s), sub:'', color:t.color, x:0, y:0, w:0, h:0, parent, msite:s&&s.id, mtype:type};
-        E.push(g); mem.forEach((mb,k)=>E.push({...base, id:mb.id, mid:mb.id, label:mb.label||mb.id, parent:id, ord:k+1, sem:tags(mb.id)}));
+      if(mem && mem.length>1){ const g={id, mid:id, kind:'group', role:'cluster', layout:'row', label:exp(d.group||id,s), sub:'', color:t.color, x:0, y:0, w:0, h:0, parent, msite:s&&s.id, mtype:type}, ghw=hwTags(d);
+        if(Object.keys(ghw).length) g.sem=ghw;
+        E.push(g); mem.forEach((mb,k)=>E.push({...base, id:mb.id, mid:mb.id, label:mb.label||mb.id, parent:id, ord:k+1, sem:tags(mb.id, mb.hw)}));
         g.w=28+mem.length*sz.w+(mem.length-1)*12; g.h=sz.h+48; tops.push({el:g, site:s, tier:tierOf(id,d,type)}); }
-      else { const one=mem?mem[0]:{id, label:d.label?exp(d.label,s):id}; const el={...base, id:one.id, mid:one.id, label:one.label||one.id, parent, sem:tags(one.id)}; if(!el.sem) delete el.sem; if(d.group) el.group=exp(d.group,s); if(type==='firewall' && s) el.border='top'; E.push(el); if(!el.dock) tops.push({el, site:s, tier:tierOf(id,d,type)}); } } }
+      else { const one=mem?mem[0]:{id, label:d.label?exp(d.label,s):id}; const el={...base, id:one.id, mid:one.id, label:one.label||one.id, parent, sem:tags(one.id, hwMerge(hwPick(d), hwPick(one.hw)))}; if(!el.sem) delete el.sem; if(d.group) el.group=exp(d.group,s); if(type==='firewall' && s) el.border='top'; E.push(el); if(!el.dock) tops.push({el, site:s, tier:tierOf(id,d,type)}); } } }
   genImportFinish(E);   // docked VMs: their host (device, member or cluster) and its site
   const ids=new Set(E.map(e=>e.id));
   const addLink=(l, rel)=>{ const list=(String(l.from)+String(l.to)).includes('{site}') ? sites : [null];
@@ -2339,7 +2373,7 @@ function importModel(m){
       if(w>12) g.w=28+kids.reduce((s,k)=>s+k.w,0)+(kids.length-1)*w; } }
   // tier layout: sites side by side, odd sites mirrored, global devices above
   let sx=0; const GAPX=40, ROWGAP=74;
-  sites.forEach((s,i)=>{ const mine=tops.filter(t=>t.site===s); const tiers=[...new Set(mine.map(t=>t.tier))].sort((a,b)=>a-b);
+  sites.forEach((s,i)=>{ const mine=tops.filter(t=>t.site===s); if(!mine.length && siteRk[s.id].some(r=>r.pdus)) siteEl[s.id].x=sx;   /* nothing but the PDUs of its racks: still in its order */ const tiers=[...new Set(mine.map(t=>t.tier))].sort((a,b)=>a-b);
     const rows=tiers.map(tr=>{ let r=mine.filter(t=>t.tier===tr).map(t=>t.el); if(i%2===0) r=r.reverse(); return r; });
     const rw=r=>r.reduce((w,e)=>w+e.w,0)+(r.length-1)*GAPX; const inner=Math.max(...rows.map(rw), 300);
     let y=0; rows.forEach(r=>{ let x=sx+(inner-rw(r))/2; for(const e of r){ e.x=x; e.y=y; x+=e.w+GAPX; } y+=Math.max(...r.map(e=>e.h))+ROWGAP; });
@@ -2361,6 +2395,8 @@ function importModel(m){
      : a.type==='rect'?{id:a.id||uid('rect'),kind:'rect',x:(a.at||[0,0])[0]*GRID,y:(a.at||[0,0])[1]*GRID,w:(a.size||[6,4])[0]*GRID,h:(a.size||[6,4])[1]*GRID,stroke:'#1F2937',fill:'none',sw:2,rot:0} : null).filter(Boolean);
   const d={format:'wb-1', title:m.title||'Untitled', settings:{snap:false,guides:true,showFree:true,showGrid:true}, linkTypes:lts, elements:[...groups, ...links, ...devs, ...ann], source:{model:m}};
   const lk=lookOfModel(m); if(lk) d.look=lk;   // the model's design and company colours: the page's look
+  if(m.language) d.language=m.language;   // the language of the page and of every picture
+  if(m.rackSides==='rear' || m.rackSides==='both') d.rackSides=m.rackSides;   // the Racks view: front | rear | both
   const marks=mkFromModel(m); if(marks.length) d.marks=marks;   // anchored annotations (bound to their elements after the first derive)
   return d;
 }
@@ -2375,7 +2411,8 @@ function loadAny(o, fit){
   if(doc.look===undefined){ const lk=lookOfModel(doc.source && doc.source.model); if(lk) doc.look=lk; }   // older pages: the look of the source model
   LKC=null; frontCache.clear();
   doc.settings=Object.assign({snap:false,guides:true,showFree:true,showGrid:true}, doc.settings||{}); doc.linkTypes=doc.linkTypes||clone(LT_DEFAULT); doc.elements=doc.elements||[]; doc.assets=doc.assets||{}; doc.marks=doc.marks||[]; MK.sel=null; MK.pick=null;
-  reindex(); ensureOrder(); layout(); applyCanvasLook();
+  if(window.wbLang) wbLang.loaded(doc);
+  reindex(); ensureOrder(); layout(); applyCanvasLook(); HWP.clear();
   rackMigration=migrateRacks();
   if(!doc.legendOff && !doc.elements.some(e=>e.kind==='legend') && doc.elements.some(e=>e.kind==='link')){ const b=union(doc.elements.map(bounds)); doc.elements.push({id:'legend',kind:'legend',x:b.x,y:b.y+b.h+48,w:150,h:44,title:'Legend'}); reindex(); }
   sel=new Set(); hist.stack=[]; hist.i=-1; dirty=false; commit(); dirty=false; userView=false; closePop();
@@ -2427,7 +2464,8 @@ function buildSVG(only){
   const b=union([...els.map(e=>{ const bb=bounds(e); return e.kind==='link'&&e.label? union([bb,{x:linkGeom(e).mid.x-tw(e.label,12)/2-8,y:linkGeom(e).mid.y-12,w:tw(e.label,12)+16,h:24}]) : bb; }), mk.bb])||{x:0,y:0,w:100,h:100};
   const pad=32, x=Math.floor(b.x-pad), y=Math.floor(b.y-pad), w=Math.ceil(b.w+2*pad), h=Math.ceil(b.h+2*pad);
   const sv=editing; editing=null; let body=els.map(e=>renderEl(e,true)).join('')+mk.svg; editing=sv; if(darkCanvas()) body=toDark(body);
-  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="${x} ${y} ${w} ${h}" width="${w}" height="${h}" font-family='${FONT}'><title>${esc(doc.title||'')}</title><defs>${darkCanvas()?toDark(SYMBOLS):SYMBOLS}</defs><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${canvasBg()}"/>${body}</svg>`;
+  const syms=SYMBOLS+(els.some(e=>e.type==='pdu') ? SYMBOL_PDU : '');
+  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="${x} ${y} ${w} ${h}" width="${w}" height="${h}" font-family='${FONT}'><title>${esc(doc.title||'')}</title><defs>${darkCanvas()?toDark(syms):syms}</defs><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${canvasBg()}"/>${body}</svg>`;
 }
 /* Export: the view you are looking at (2D drawing, 3D, or the Racks view of the site shown / all sites), as SVG or as
    PNG at 1× or 2× (fronts from stencils and library are inside the SVG as data URIs, so the PNG is drawn from the
@@ -2443,7 +2481,7 @@ function svgToPNGBlob(svg, scale, bg){
     img.onerror=()=>{ URL.revokeObjectURL(url); rej(new Error('the picture could not be drawn')); }; img.src=url; });
 }
 function exportPNG(){ exportView('png'); }
-function engineKey(scope){ return viewTab==='iso' ? 'iso' : (scope==='all' || rackSite==='all') ? 'racks' : 'rack-'+rackSite; }
+function engineKey(scope){ return viewTab==='iso' ? 'iso' : ((scope==='all' || rackSite==='all') ? 'racks' : 'rack-'+rackSite)+sideEnd(); }
 function engineSVG(scope){
   const sc=mkExportScenes(viewTab) || DV.scenes, scene=sc && sc[engineKey(scope)]; if(!scene || scene instanceof Error) return null;   // with "include anyway" ticks
   engLoad(ownImages()); const out=InfraEngine.build(scene, {audience:ENG.audience});
@@ -2452,14 +2490,14 @@ function engineSVG(scope){
   if(!/xmlns="/.test(root)) svg=svg.replace(/<svg\b/, '<svg xmlns="http://www.w3.org/2000/svg"');
   return svg;
 }
-function viewLabel(){ if(viewTab==='2d') return '2D drawing'; if(viewTab==='iso') return '3D view'; const s=DV.last && DV.last.model.sites.find(x=>x.id===rackSite); return s ? `racks of ${s.name}` : 'racks of all sites'; }
+function viewLabel(){ if(viewTab==='2d') return '2D drawing'; if(viewTab==='iso') return '3D view'; const s=DV.last && DV.last.model.sites.find(x=>x.id===rackSite); const t=s ? `racks of ${s.name}` : 'racks of all sites'; return rackSide()==='rear' ? `${t} (rear)` : rackSide()==='both' ? `${t} (front and rear)` : t; }
 // the export of the view shown: {blob, name}; opts: {selOnly, scale: 1 | 2, scope: 'all' (Racks: all sites) | 'site' (the site shown)}
 async function exportBlob(fmt, opts){
   opts=opts||{}; let svg;
   if(viewTab==='2d') svg=buildSVG(opts.selOnly ? sel : null);
   else { if(!DV.scenes) derive(); svg=engineSVG(opts.scope); if(!svg) throw new Error('nothing to export in this view (see Issues)'); }
   const all=opts.scope==='all' || rackSite==='all';
-  const name=slug()+(viewTab==='2d' ? (opts.selOnly&&sel.size?'-selection':'') : viewTab==='iso' ? '-3d' : all ? '-racks' : '-racks-'+sslug(rackSite));
+  const name=slug()+(viewTab==='2d' ? (opts.selOnly&&sel.size?'-selection':'') : viewTab==='iso' ? '-3d' : (all ? '-racks' : '-racks-'+sslug(rackSite))+sideEnd());
   if(fmt==='svg') return {blob:new Blob([svg], {type:'image/svg+xml'}), name:name+'.svg'};
   const sc=opts.scale||2;
   return {blob:await svgToPNGBlob(svg, sc, viewTab==='2d' ? canvasBg() : LOOK().c.bg), name:name+(sc===1?'':`@${sc}x`)+'.png'};
@@ -2471,7 +2509,7 @@ async function exportVisio(){
   if(!ENG || !InfraEngine.vsdxInBrowser){ toast('This file has no engine embedded (built with --no-engine): no Visio export', 4000); return; }
   derive(); if(!DV.scenes){ toast('Nothing to export (see Issues)', 4000); return; }
   const inc=k=>{ const sc=mkExportScenes(k==='iso'?'iso':'racks'); return sc && sc[k] && !(sc[k] instanceof Error) ? sc[k] : DV.scenes[k]; };
-  const pages=['2d','iso','racks'].map(k=>({name:k, scene:inc(k)})).filter(p=>p.scene && !(p.scene instanceof Error));
+  const pages=['2d','iso','racks',...(sideEnd() ? ['racks'+sideEnd()] : [])].map(k=>({name:k, scene:inc(k)})).filter(p=>p.scene && !(p.scene instanceof Error));
   if(!pages.length){ toast('Nothing to export (see Issues)', 4000); return; }
   toast('Building the Visio file…', 8000);
   try{ engLoad(ownImages());
@@ -2939,9 +2977,11 @@ canvas.addEventListener('wheel', closeCtxMenu, {passive:true});
        type   model type of a shape tagged as device       rack   the site rack a device is pinned to (its name)
        uh     height in rack units                          at     fixed rack unit (layout.rack)
        site   site id for a device outside every site frame id     site id of a site frame
-       racks  the racks of a site: [{ name, units?, title?, default? }] (site properties; none = one "Rack 1")
+       racks  the racks of a site: [{ name, units?, title?, default?, fill?, pdus? }] (site properties; none = one "Rack 1")
        share  own image may go into files for outside       views, tier  passed on to the model
        nokw   keyword suggestion dismissed
+       ports, mount, feed, power, watts   the hardware of a device or a cluster (its members: what they have of their
+              own), as in the model; ports as rows, see "I/O ports" below
      Racks are a property of the site, not drawn: every device of a site goes into its default rack (auto units,
      overflow into the next rack) unless it is pinned to one (Rack in its properties, or dragged in the Racks view).
      Older drawings with rack frames are converted when opened (migrateRacks).
@@ -2964,6 +3004,8 @@ const MT = {
   hypervisor:{look:'server-2u', color:'#3CC98A', u:2, tier:3, role:'Hypervisor host'}, storage:{look:'storage-2u', color:'#3CC98A', u:2, tier:4, role:'Storage'},
   backup:{look:'backup-server', color:'#8E6CF0', u:4, tier:4, role:'Backup server'}, tape:{look:'tape-library', color:'#F06BA8', u:4, tier:4, role:'Tape library'},
   patch:{look:'patch-24', color:'#8A94A3', u:1, tier:5, role:'Patch panel'}, ups:{look:'ups-2u', color:'#8A94A3', u:2, tier:5, role:'UPS'},
+  // a power strip: in the racks only (u 0: vertical at the rear posts)
+  pdu:{color:'#8A94A3', u:0, tier:5, role:'PDU', rackOnly:true},
   // generic components and VMs: no front, in the racks only with a height (u: none of its own)
   generic:{color:'#667085', u:0, tier:3, role:'Component', generic:true}, vm:{color:'#3E63DD', u:0, tier:3, role:'Virtual machine', generic:true},
 };
@@ -3011,7 +3053,7 @@ function libImg(key){   // an embedded asset-library image: {url, aspect, u, nam
     if(url) r={url, aspect:e.aspect||((e.size||[3,1])[0]/(e.size||[3,1])[1]), u:e.u||null, name:e.name||key, vendor:e.vendor||key.split('/')[0]}; }
   libCache.set(key, r); return r;
 }
-function isEngineCard(e){ if(!ENG || e.kind!=='device' || doc.settings.engineLook===false || isGen(e)) return false; const mt=MT[e.type]; if(mt && mt.cloud) return false; return !!(mt || libKeyOf(e.asset) || e.img); }
+function isEngineCard(e){ if(!ENG || e.kind!=='device' || doc.settings.engineLook===false || isGen(e)) return false; const mt=MT[e.type]; if(mt && (mt.cloud || mt.rackOnly)) return false; return !!(mt || libKeyOf(e.asset) || e.img); }
 // a device as the engine draws it: dark card, colour bar, name and sub, the front (engine, library or own image)
 function engineCard(e, ex){
   if(!isEngineCard(e)) return null;
@@ -3042,7 +3084,7 @@ function toDark(s){ for(const [a,b] of DARK) s=s.replace(a,b); return s; }
 // the canvas colour: the design's page colour (Modern dark, Classic light), white for Modern with a light canvas
 const canvasBg = () => darkCanvas() || lookDesign()==='classic' ? LOOK().c.bg : '#FFFFFF';
 function applyCanvasLook(){ document.body.classList.toggle('dark', darkCanvas()); const c=$('#gridpat circle'); if(c) c.setAttribute('fill', darkCanvas()?'#1E2A36':'#D0D5DD');
-  const sy=$('#wbsyms'); if(sy) sy.innerHTML=darkCanvas()?toDark(SYMBOLS):SYMBOLS;
+  const sy=$('#wbsyms'); if(sy) sy.innerHTML=darkCanvas()?toDark(SYMBOLS+SYMBOL_PDU):SYMBOLS+SYMBOL_PDU;
   const st=$('#stage'); if(st) st.style.background=canvasBg(); document.body.style.background=canvasBg(); const ev=$('#ev'); if(ev) ev.style.background=LOOK().c.bg; }
 
 /* ---------- the look: ONE design (Modern = hypermodern, Classic) and the company colours for the whole page ----------
@@ -3101,27 +3143,27 @@ function openColors(anchor){
 }
 
 /* ---------- racks: a property of the site (site properties), not drawn ----------
-   A site's racks are its tag "racks": [{ name, units?, title?, default? }] in order; without it the site has one
+   A site's racks are its tag "racks": [{ name, units?, title?, default?, fill?, pdus? }] in order; without it the site has one
    rack "Rack 1" of 42 U. Devices of the site go into the default rack (the first unless marked) with automatic
    units and overflow into the next rack, as the engine places them (tools/model.mjs toSiteRacks); a device tag
    "rack" (a rack name; older drawings: a 1-based number) pins it to a rack. */
 const RACK_U=42, SHAPES=['rect','ellipse','diamond'];
 const isSiteEl=e=>!!e && (e.kind==='group' && e.role==='site' || SHAPES.includes(e.kind) && !!e.sem && e.sem.role==='site');
-function rackList(raw, units){   // -> [{name, units, title?, default}], never empty, exactly one default
+function rackList(raw, units, fill, pdus){   // -> [{name, units, title?, default, fill?: "empty", pdus?: n}], never empty, exactly one default
   const list=Array.isArray(raw) && raw.length ? raw : Array.from({length:Math.max(1, Math.min(12, Math.round(+raw||1)))}, ()=>({}));
   let def=list.findIndex(r=>r && r.default); if(def<0) def=0;
-  return list.map((r,i)=>({name:(r && r.name!=null && String(r.name).trim()) || `Rack ${i+1}`, units:(r && +r.units)||+units||RACK_U, ...(r && r.title ? {title:r.title} : {}), default:i===def}));
+  return list.map((r,i)=>({name:(r && r.name!=null && String(r.name).trim()) || `Rack ${i+1}`, units:(r && +r.units)||+units||RACK_U, ...(r && r.title ? {title:r.title} : {}), default:i===def, ...(((r && r.fill)||fill)==='empty' ? {fill:'empty'} : {}), ...((r && r.pdus!=null ? r.pdus : pdus)>0 ? {pdus:r && r.pdus!=null ? r.pdus : pdus} : {})}));
 }
 const siteRackList=el=>rackList(el && el.sem && el.sem.racks, el && el.sem && el.sem.units);   // older drawings: racks n, units
 // the racks of a model site (tools/model.mjs siteRacks); a title that only repeats "<site> · <name>" is dropped
 function modelRackList(site){
-  return rackList(site.racks, site.rack && site.rack.units).map((r,i)=>{ const t=r.title || (i===0 && site.rack && site.rack.title) || null, o={...r}; delete o.title;
+  return rackList(site.racks, site.rack && site.rack.units, site.rack && site.rack.fill, site.rack && site.rack.pdus).map((r,i)=>{ const t=r.title || (i===0 && site.rack && site.rack.title) || null, o={...r}; delete o.title;
     return t && t!==`${site.name||site.id} · ${r.name}` ? {...o, title:t} : o; });
 }
 function setSiteRacks(el, list){   // stores only what differs from one "Rack 1" of 42 U
   const s=el.sem=Object.assign({}, el.sem); delete s.units;
   const def=Math.max(0, list.findIndex(r=>r.default));
-  const out=list.map((r,i)=>clean({name:r.name, units:r.units && r.units!==RACK_U ? r.units : undefined, title:r.title, default:i===def && def>0 ? true : undefined}));
+  const out=list.map((r,i)=>clean({name:r.name, units:r.units && r.units!==RACK_U ? r.units : undefined, title:r.title, default:i===def && def>0 ? true : undefined, fill:r.fill, pdus:r.pdus||undefined}));
   if(out.length===1 && out[0].name==='Rack 1' && Object.keys(out[0]).length===1) delete s.racks; else s.racks=out;
   if(!Object.keys(s).length) delete el.sem;
 }
@@ -3150,20 +3192,47 @@ function rackOp(siteEl, op, i, v){
     L.push({name, units:L[L.length-1].units||RACK_U, default:false}); msg=`Rack "${name}" added to ${sname}`; }
   else if(op==='name'){ const name=String(v||'').trim(), old=L[i].name; if(!name || name===old){ refreshPanel(); return false; }
     if(taken(name, i)){ toast(`${sname} already has a rack "${name}"`); refreshPanel(); return false; }
-    const pins=pinnedTo(i); L[i].name=name; delete L[i].title; for(const e of pins) e.sem.rack=name;
-    msg=`Rack "${old}" renamed to "${name}"${pins.length?` (${pins.length} pinned device${pins.length===1?'':'s'} follow)`:''}`; }
-  else if(op==='units'){ const u=Math.round(+v); if(!(u>=4 && u<=60)){ toast('Rack height: 4 … 60 U'); refreshPanel(); return false; } L[i].units=u; msg=`${L[i].name}: ${u} U`; }
+    const pins=pinnedTo(i), t=L[i].title; L[i].name=name; delete L[i].title; for(const e of pins) e.sem.rack=name;
+    if(RK && RK.el===siteEl.id && RK.name===old) RK.name=name;
+    msg=`Rack "${old}" renamed to "${name}"${pins.length?` (${pins.length} pinned device${pins.length===1?'':'s'} follow)`:''}${t?` · its own title "${t}" is gone`:''}`; }
+  else if(op==='title'){ const t=String(v||'').trim(); if(!t || t===`${sname} · ${L[i].name}`) delete L[i].title; else L[i].title=t; msg=`${L[i].name}: title "${L[i].title||`${sname} · ${L[i].name}`}"`; }
+  else if(op==='fill'){ if(v==='empty') L[i].fill='empty'; else delete L[i].fill; msg=`${L[i].name}: ${v==='empty'?'empty units without blanking panels':'blanking panels in the empty units'}`; }
+  else if(op==='pdus'){ const n=Math.round(+v)||0; if(n===(L[i].pdus||0)) return true; if(n>0) L[i].pdus=n; else delete L[i].pdus; msg=n ? `${L[i].name}: ${n===1?'a vertical PDU (feed A)':n===2?'vertical PDUs, feeds A and B':`${n} vertical PDUs`}${rackSide()==='front'?' (seen in Rear and Both)':''}` : `${L[i].name}: no vertical PDUs`; if(rackSide()!=='front') evView.racks=null; }
+  else if(op==='units'){ const u=Math.round(+v); if(!(u>=4 && u<=60)){ toast('Rack height: 4 … 60 U'); refreshPanel(); return false; }
+    const was=L[i].units; if(u===was) return true; L[i].units=u;
+    const no=rackRefusal(()=>setSiteRacks(idx[siteEl.id], L)); if(no){ toast(`${L[i].name} stays at ${was} U: ${no}`, 5000); refreshPanel(); return false; }
+    const over=DV.last ? DV.last.devs.filter(d=>d.site && d.site.f && d.site.f.el===siteEl && (d.rack||defaultRack(L).name)===L[i].name && d.el.sem && d.el.sem.at && d.el.sem.at+(d.uh||MT[d.type].u||1)-1>u) : [];
+    msg=`${L[i].name}: ${u} U${over.length ? ` · ${over.map(d=>`${nameOfEl(d.el)} (U${d.el.sem.at})`).join(', ')} no longer fit${over.length===1?'s':''} there: placed automatically, the fixed unit is kept (Issues)` : ''}`; }
   else if(op==='default'){ L.forEach((r,k)=>r.default=k===i); msg=`Default rack of ${sname}: ${L[i].name} (devices without a rack choice go here)`; }
   else if(op==='up' || op==='down'){ const j=op==='up'?i-1:i+1; if(j<0 || j>=L.length) return false; [L[i], L[j]]=[L[j], L[i]]; msg=`Racks of ${sname}: ${L.map(r=>r.name).join(', ')}`; }
   else if(op==='del'){ if(L.length<2){ toast('A site has at least one rack'); return false; }
     const pins=pinnedTo(i), name=L[i].name, wasDef=L[i].default, fixed=pins.filter(e=>e.sem.at!=null).length;
     L.splice(i,1); if(wasDef) L[0].default=true;
+    const no=rackRefusal(()=>{ setSiteRacks(idx[siteEl.id], L); for(const e of pins){ const c=idx[e.id]; delete c.sem.rack; delete c.sem.at; } });
+    if(no){ toast(`Rack "${name}" stays: ${no}`, 5000); return false; }
+    if(RK && RK.el===siteEl.id && RK.name===name) RK=null;
     for(const e of pins){ delete e.sem.rack; delete e.sem.at; if(!Object.keys(e.sem).length) delete e.sem; }
     msg=`Rack "${name}" removed from ${sname}${pins.length ? `: ${pins.map(mid).join(', ')} ${pins.length===1?'goes':'go'} back to auto (${defaultRack(L).name}${fixed?', fixed units cleared':''})` : ''}`; }
   else return false;
   if(viewTab==='racks' && ['add','del','units'].includes(op)) evView.racks=null;   // refit: the picture changed size
   setSiteRacks(siteEl, L); commit(); render(); derive(); refreshPanel(); if(msg) toast(msg, 3600);
   return true;
+}
+// a change of the racks or of a device's place, tried out on a copy of the drawing: what the engine would make of it
+// ({ r: the derived model, scenes: its rack scenes }). The drawing itself stays as it is.
+function rackTrial(fn){
+  const copy=v=>Array.isArray(v) ? v.map(copy) : v && typeof v==='object' ? Object.fromEntries(Object.entries(v).filter(([k])=>k[0]!=='_').map(([k,x])=>[k, copy(x)])) : v;
+  const keep=doc, hwp=HWP; doc={...keep, elements:copy(keep.elements), marks:copy(keep.marks||[])}; HWP=new Map(hwp); reindex();
+  try{ fn(); const r=inferModel(); return {r, scenes:InfraEngine.editorRacks({model:r.model})}; }
+  finally{ doc=keep; HWP=hwp; reindex(); }
+}
+// why a change is not possible: the devices would have no room left (null = possible, or there was no room before)
+const rackError=sc=>{ const e=sc && sc.racks; return e instanceof Error ? e.message : null; };
+function rackWhy(msg, r){ const m=/^rack ([^:]+): (?:no room for|kein Platz f.r) (.+)$/i.exec(msg); if(!m) return msg;
+  const st=r && r.sites.find(s=>s.id===m[1]), el=r && r.elOf[m[2]] && idx[r.elOf[m[2]]]; return `no room for ${el?nameOfEl(el):m[2]} in the racks of ${st?st.name:m[1]}`; }
+function rackRefusal(fn){
+  if(!ENG || rackError(DV.scenes)) return null;
+  const t=rackTrial(fn), e=rackError(t.scenes); return e ? rackWhy(e, t.r) : null;
 }
 // "Rack" submenu of a device (context menu): auto or one of its site's racks
 function rackMenu(e){
@@ -3231,9 +3300,312 @@ function racksSection(e){
   return h+`<div class="btns"><button data-rkop="add">+ Rack</button>${ENG?'<button data-rkop="show">Show in Racks</button>':''}</div><div class="note">New devices in this site go into the default rack (&#9679;) and overflow into the next one. Pin a device to a rack in its properties, its context menu or by dragging it in the Racks view.</div>`;
 }
 function showSiteRacks(e){ derive(); const st=DV.last && DV.last.sites.find(x=>x.f && x.f.el===e); rackSite=st?st.id:'all'; evView.racks=null; setView('racks'); }
-pbody.addEventListener('change', ev=>{ const t=ev.target, op=t.dataset && t.dataset.rkop; if(!op || t.tagName==='BUTTON') return; const rw=t.closest('[data-rk]'), e=idx[[...sel][0]]; if(rw && e) rackOp(e, op, +rw.dataset.rk, t.value); });
-pbody.addEventListener('click', ev=>{ const b=ev.target.closest('button[data-rkop]'); if(!b || b.disabled) return; const e=idx[[...sel][0]]; if(!e) return; const rw=b.closest('[data-rk]');
-  if(b.dataset.rkop==='show') showSiteRacks(e); else rackOp(e, b.dataset.rkop, rw?+rw.dataset.rk:-1); });
+pbody.addEventListener('change', ev=>{ const t=ev.target, op=t.dataset && t.dataset.rkop; if(!op || t.tagName==='BUTTON') return; const rw=t.closest('[data-rk]'), e=rackOpEl(); if(!rw || !e) return; const i=+rw.dataset.rk;
+  if(!rackOp(e, op, i, t.value)){ const k=siteRackList(e)[i]; if(k && (op==='name' || op==='units')) t.value=k[op]; } });
+pbody.addEventListener('click', ev=>{ const m=ev.target.closest('[data-rkm]'); if(m){ selectFromView(m.dataset.rkm); return; }
+  const b=ev.target.closest('button[data-rkop]'); if(!b || b.disabled) return; const e=rackOpEl(); if(!e) return; const rw=b.closest('[data-rk]');
+  if(b.dataset.rkop==='show') showSiteRacks(e); else rackOp(e, b.dataset.rkop, rw?+rw.dataset.rk:-1, b.dataset.v); });
+/* ---------- a rack selected in the Racks view (a click on its frame, rails or blanking panels): Inspect shows its
+   settings (the site's rack list, through rackOp) and what is in it, top to bottom ---------- */
+let RK=null;   // { el: the site frame's element (null: the site of a drawing without a frame), i, name, pdu?: a PDU of the rack }
+function rackCur(){
+  if(!RK || viewTab!=='racks' || !DV.last || sel.size || MK.sel) return null;
+  const e=RK.el ? idx[RK.el] : null, st=DV.last.sites.find(s=>(s.f ? s.f.el.id : null)===RK.el);
+  if(!st || RK.el && !e){ RK=null; return null; }
+  const L=siteRackList(e); let i=L.findIndex(r=>r.name===RK.name); if(i<0) i=RK.i;   // undone renames: by place
+  if(i>=L.length){ RK=null; return null; }
+  RK.i=i; RK.name=L[i].name; return {e, st, L, i, k:L[i]};
+}
+const rackOpEl=()=>{ const c=rackCur(); return c ? c.e : idx[[...sel][0]]; };
+function selectRack(ri, pdu){
+  const c=cabs[ri], st=c && DV.last && DV.last.sites.find(s=>s.id===c.site); if(!st) return;
+  RK={el:st.f ? st.f.el.id : null, i:c.rack-1, name:c.name, ...(pdu ? {pdu} : {})}; sel=new Set(); MK.sel=null; D3.sel=null; PF3.sel=null;
+  showInspect(); $('#panel').classList.remove('collapsed'); buildTabs(); placeBars(); refreshPanel(); highlightEngine();
+}
+function rackPanel(){
+  const c=rackCur(); if(!c) return null;
+  if(RK.pdu){ const h=pduPanel(c); if(h) return h; }
+  const {e, st, L, i, k}=c, pl=rackPlaces(), r=DV.last, auto=`${st.name} · ${k.name}`;
+  const its=Object.entries(pl).filter(([,p])=>p.site===st.id && p.rack===i+1).sort((a,b)=>b[1].u-a[1].u), used=its.reduce((n,[,p])=>n+p.h,0), pdus=rackPdus(st.id, i);
+  let h=`<div data-rk="${i}">`+headHTML('rack', '#667085', e ? `<input data-rkop="name" value="${esc(k.name)}" aria-label="Rack name">` : `<div class="nmt">${esc(k.name)}</div>`, `Rack of ${esc(st.name)} · ${used} / ${k.units} U`, false);
+  // devices fixed to a unit of this rack that it does not have, or that is taken
+  const warn=r.items.filter(x=>x.level==='warn' && x.el && x.fixes.some(f=>String(f[1]).startsWith('clearat:')) && r.devs.some(d=>d.el.id===x.el && d.site===st && (d.rack||defaultRack(L).name)===k.name));
+  for(const x of warn.slice(0,3)) h+=`<div class="st warn" role="status">${svgI('warn')}<div><b>${esc(x.text)}</b><p>${esc(x.why)}</p>${fixBtns(x.fixes)}</div></div>`;
+  if(warn.length>3) h+=`<div class="pad note"><button class="lnk" data-tab-go="check">${warn.length-3} more in Issues</button></div>`;
+  if(e) h+=sec('rack', 'Rack', '', row('Title', `<input type="text" data-rkop="title" value="${esc(k.title||'')}" placeholder="${esc(auto)}" title="Drawn on top of the rack; empty = site and rack name">`)
+    + row('Height', `<input type="number" data-rkop="units" value="${k.units}" min="4" max="60" style="width:64px;flex:none"><span class="u">rack units</span>`)
+    + row('Empty units', `<span class="seg sm" role="group" aria-label="Empty units"><button type="button" data-rkop="fill" data-v="blank" class="${k.fill?'':'on'}" title="Blanking panels in the empty units">Blanking panels</button><button type="button" data-rkop="fill" data-v="empty" class="${k.fill?'on':''}" title="The empty units show the rails">No panels</button></span>`)
+    + row('Vertical PDUs', `<span class="seg sm" role="group" aria-label="Vertical PDUs">${[[0,'None'],[1,'A'],[2,'A + B'],...(k.pdus>2?[[k.pdus, `${k.pdus} PDUs`]]:[])].map(([n,l])=>`<button type="button" data-rkop="pdus" data-v="${n}" class="${(k.pdus||0)===n?'on':''}" title="${n===0?'No power strips at the rear posts':n===1?'One power strip at the left rear post (feed A)':'A power strip at each rear post (feeds A and B)'}">${l}</button>`).join('')}</span>`)
+    + (pdus.length && rackSide()==='front' ? '<div class="fhint">Vertical PDUs are at the rear: the front view does not show them.</div>' : '')
+    + `<label class="chk"><input data-rkop="default" type="checkbox" ${k.default?'checked disabled':''}>Default rack: devices without a rack choice go here</label>`
+    + (L.length>1 ? row('Order', `<span class="btns" style="margin:0"><button data-rkop="up" ${i?'':'disabled'} title="Further left">&#8592; Left</button><button data-rkop="down" ${i<L.length-1?'':'disabled'} title="Further right">Right &#8594;</button></span>`) : ''), TAG3D);
+  else h+='<div class="pad note">Draw a site frame (S) around the devices to set the name, height and blanking panels of its racks.</div>';
+  h+=sec('rackdevs', 'Devices', `${its.length} · ${k.units-used} U free`, its.length || pdus.length ? `<div class="list">${pduList(st, i)}${its.map(([mid,p])=>{ const d=idx[r.elOf[mid]], at=d && d.sem && d.sem.at;
+    return `<button class="li" data-rkm="${esc(mid)}"><span class="rku">U${p.u}${p.h>1?'–'+(p.u+p.h-1):''}</span><span class="grow"><b>${esc(d?nameOfEl(d):mid)}</b></span><span class="mut" title="${at?'Fixed to this unit':'Placed automatically'}">${p.h} U · ${at===p.u?'fixed':'auto'}</span></button>`; }).join('')}</div>` : '<div class="note">Empty: drag a device here.</div>');
+  return h+`<div class="foot"><button class="btn" data-rkm="site:${esc(st.id)}"${e?'':' disabled'} title="The site's properties (its other racks)">Site properties</button>${e?`<button class="btn danger" data-rkop="del" ${L.length>1?'':'disabled'} title="Remove the rack (devices pinned to it go back to auto)">${svgI('trash')}Remove rack</button>`:''}</div></div>`;
+}
+
+/* ---------- I/O ports, PDUs and the side of the racks ----------
+   doc.rackSides "rear" | "both" (none: front): what the Racks view and its exports show; model "rackSides".
+   The hardware of a device or a cluster is in its tags, named as in the model (tools/model.mjs): ports, mount, feed, power,
+   watts; a cluster's members have only what they have of their own. ports = rows in their order: [{ g, v }] a group and
+   its value (a number, a text, { spec, face }, null = this member has it not); d: [name, text] = typed and not understood:
+   kept with the drawing and shown in its row, while the model gets g / v (a row without g: nothing).
+   Vertical PDUs of a rack are either its property (racks: [{ pdus: n }], no element of their own: pdu-<site><no>-a …) or
+   devices of type "pdu" without a height. The texts are read by engine/ports.mjs (parsePorts). */
+const RACK_VIEWS=[['front','Front','The racks from the front'],['rear','Rear','The racks from the rear: ports, power supplies, PDUs'],['both','Both','Front and rear of every rack side by side']];
+const rackSide=()=>doc && (doc.rackSides==='rear' || doc.rackSides==='both') ? doc.rackSides : 'front';
+const sideEnd=()=>rackSide()==='front' ? '' : '-'+rackSide();
+function setRackSides(v){
+  if(v===rackSide()) return;
+  if(v==='front') delete doc.rackSides; else { doc.rackSides=v; SEC_OPEN.ports=true; }
+  evView.racks=null; commit(); derive(); buildViewbar(); refreshPanel();
+}
+function sideBar(){
+  let b=$('#rvbar');
+  if(!b){ b=document.createElement('div'); b.id='rvbar'; b.className='bar'; document.body.appendChild(b); b.addEventListener('click', ev=>{ const x=ev.target.closest('[data-side]'); if(x) setRackSides(x.dataset.side); }); }
+  b.hidden=viewTab!=='racks' || !ENG || !doc; if(b.hidden) return;
+  b.innerHTML=`<span class="seg" role="group" aria-label="Side of the racks">${RACK_VIEWS.map(([v,l,tip])=>`<button data-side="${v}" class="${rackSide()===v?'on':''}" aria-pressed="${rackSide()===v}" title="${esc(tip)}">${l}</button>`).join('')}</span>`;
+}
+const HW=['ports','mount','feed','power','watts'];
+const portTextOf=v=>v==null ? '' : isPlain(v) ? portTextOf(v.spec) : String(v);
+const portObj=rows=>{ const o={}; for(const r of rows) if(r.g!=null) o[r.g]=r.v; return o; };
+// what is wrong with a ports text: null, or { group, why }
+function portBad(o){ if(!window.InfraEngine) return null; try{ InfraEngine.parsePorts(o, ''); return null; }catch(err){ return {group:err.group, why:err.why||err.message}; } }
+// a ports text as rows; groups that are not understood become rows to correct
+function portRows(o){ const rows=[];
+  for(const [g,v] of Object.entries(o)){ const r={g, v:v==null ? null : clone(v)}; rows.push(portBad(portObj([...rows, r])) ? {d:[g, v==null ? '' : isPlain(v) || typeof v==='string' || typeof v==='number' ? portTextOf(v) : JSON.stringify(v)]} : r); }
+  return rows; }
+// the hardware of a model device (or member) -> its tags, and back (own: what a cluster member has of its own)
+const hwPick=o=>{ const r={}; for(const k of HW) if(o && o[k]!=null) r[k]=o[k]; return r; };
+function hwTags(o){ const r=hwPick(o); if(r.ports){ if(isPlain(r.ports)) r.ports=portRows(r.ports); else delete r.ports; }
+  if(r.mount && !['front','rear'].includes(r.mount)) delete r.mount; if(r.feed && !['A','B'].includes(r.feed)) delete r.feed;
+  return r; }
+function hwOf(e, own){ const s=(e && e.sem)||{}, o=hwPick(s);
+  if(Array.isArray(o.ports) && !(own && o.ports.length && o.ports.every(r=>r.g==null))) o.ports=portObj(o.ports); else delete o.ports;
+  return o; }
+// ports that can be written: groups that collide (with the cluster's or with each other) are left out -> [ports, left out]
+function portsSafe(o, base){ const all=x=>base ? hwMerge({ports:base}, {ports:x}).ports : x; if(!portBad(all(o))) return [o, []];
+  const ok={}, off=[]; for(const [g,v] of Object.entries(o)){ if(portBad(all({...ok, [g]:v}))) off.push(g); else ok[g]=v; } return [ok, off]; }
+function hwMerge(a, b){ const o={...a, ...b};
+  if(a.ports && b.ports){ try{ o.ports=InfraEngine.mergePorts(a.ports, b.ports); }catch(_){ o.ports={...a.ports, ...b.ports}; } }
+  return o; }
+function hwSet(e, k, v){ const s=Object.assign({}, e.sem); if(v==null || v==='') delete s[k]; else s[k]=v; e.sem=nz(s); if(!e.sem) delete e.sem; }
+// a device that leaves its cluster takes the hardware it had there along. HWP: element id -> { c: cluster, hw }, as of the
+// last step of the undo history
+let HWP=new Map();
+function hwRemember(){ HWP.clear();
+  for(const g of doc.elements) if(g.kind==='group' && g.role==='cluster' && g.sem){ const hw=hwOf(g); if(Object.keys(hw).length) for(const k of CH[g.id]||[]) if(k.kind==='device') HWP.set(k.id, {c:g.id, hw:clone(hw)}); } }
+function hwTake(e, hw){ const bad=((e.sem && Array.isArray(e.sem.ports) && e.sem.ports)||[]).filter(r=>r.d), o=hwMerge(hw, hwOf(e, true));
+  for(const k of HW) if(o[k]!=null) hwSet(e, k, k==='ports' ? [...portRows(o.ports), ...bad.map(r=>({d:r.d}))] : o[k]); }
+function hwLeave(){ for(const [id,h] of [...HWP]){ const e=idx[id]; if(e && e.parent!==h.c){ hwTake(e, h.hw); HWP.delete(id); } } }
+// devices with equal hardware grouped as a cluster: it belongs to the cluster
+function hwLift(g, devs){ const own=devs.map(d=>{ const s=d.sem||{}; return JSON.stringify([s.ports, s.mount, s.watts]); });
+  if(devs.length<2 || own.some(x=>x!==own[0]) || own[0]==='[null,null,null]') return;
+  for(const k of ['ports','mount','watts']){ const v=(devs[0].sem||{})[k]; if(v==null) continue; hwSet(g, k, clone(v)); for(const d of devs) hwSet(d, k, null); } }
+// devices of a model with hardware keep the model's order: their automatic places and feeds depend on it. New ones follow
+function hwOrder(out, src){
+  const D=src.devices||[], S=src.sites||[], has=o=>!!o && HW.some(k=>o[k]!=null);
+  if(!(src.rackSides || D.some(d=>has(d) || d.type==='pdu' || (Array.isArray(d.members)?d.members:[]).some(x=>isPlain(x) && has(x))) || S.some(s=>s.rack && s.rack.pdus || Array.isArray(s.racks) && s.racks.some(r=>r && r.pdus)))) return;
+  const at={}; let n=0; for(const d of D) for(const s of d.site==='*' ? S : [S.find(x=>x.id===d.site)||null]){ const id=s ? String(d.id).replace(/\{site\}/g, s.id).replace(/\{SITE\}/g, s.id.toUpperCase()) : d.id; at[id]=n++; }
+  const of=o=>at[o.id]==null ? n : at[o.id], l=out.map((o,i)=>[o,i]).sort((a,b)=>of(a[0])-of(b[0]) || a[1]-b[1]); l.forEach(([o],i)=>{ out[i]=o; });
+}
+// ---------- vertical PDUs ----------
+const pduIds=(sid, i, n)=>Array.from({length:Math.min(4, n||0)}, (_,j)=>`pdu-${sid}${i+1}-${'ab'[j%2]}${n>2 ? Math.floor(j/2)+1 : ''}`);
+// the vertical PDUs of rack i (0-based) of a site, as the engine places them: [{ id, label, feed, io? }]
+function rackPdus(sid, i){ const v=DV.scenes && DV.scenes['rack-'+sid]; return (v && !(v instanceof Error) && v.racks[i] && v.racks[i].pdus)||[]; }
+function pduPlace(mid){ for(const s of (DV.last && DV.last.model.sites)||[]){ const v=DV.scenes && DV.scenes['rack-'+s.id]; if(!v || v instanceof Error) continue;
+  for(let i=0;i<v.racks.length;i++){ const p=(v.racks[i].pdus||[]).find(x=>x.id===mid); if(p) return {site:s.id, siteName:s.name, rack:i+1, rackName:rackNameOf(s.id, i), feed:p.feed}; } }
+  return null; }
+// the feed a PDU has in the racks (given, or in turn)
+function pduFeed(mid){ const p=pduPlace(mid); if(p) return p.feed; for(const s of (DV.last && DV.last.model.sites)||[]){ const v=DV.scenes && DV.scenes['rack-'+s.id]; if(v && !(v instanceof Error)) for(const r of v.racks){ const it=r.items.find(x=>x.id===mid); if(it) return it.feed||null; } } return null; }
+const feedTag=f=>f ? `<span class="feed ${f==='A'?'fa':'fb'}">${f}</span>` : '';
+// the rows of a rack's vertical PDUs in the rack panel
+function pduList(st, i){ const l=rackPdus(st.id, i); return l.map(p=>`<button class="li" data-rkm="${esc(p.id)}"><span class="rku">${feedTag(p.feed)} 0 U</span><span class="grow"><b>${esc(p.label)}</b></span><span class="mut">${DV.last.elOf[p.id] ? 'vertical' : 'of the rack'}</span></button>`).join(''); }
+// a PDU that is a property of its rack ("pdus"), selected in the Racks view
+function pduPanel(c){
+  const p=rackPdus(c.st.id, c.i).find(x=>x.id===RK.pdu); if(!p || DV.last.elOf[p.id]){ RK.pdu=null; return null; }
+  let h=headHTML('rack', p.feed==='A'?'#E5484D':'#3B82F6', `<div class="nmt">${esc(p.label)}</div>`, `Vertical PDU of ${esc(c.k.name)} · feed ${p.feed}`, false);
+  h+=sec('ports', 'Outlets', 'assumed', portHTML(Object.entries(presetFor('pdu')).map(([g,v])=>({k:'', g, t:portTextOf(v), st:'p'})), 'pdu')
+    +'<div class="note">This PDU belongs to the rack (Vertical PDUs). As a device of the drawing it can have its own name and outlets.</div>'
+    +(c.e ? '<div class="btns"><button class="btn sm" data-pt="pduown">Make it a device</button></div>' : ''), TAGR);
+  return h+`<div class="foot"><button class="btn" data-pt="pduback">Rack properties</button></div>`;
+}
+// the PDUs of a rack become devices of the drawing (same ids, names and feeds)
+function pduToDevices(c, mid){
+  const gen=rackPdus(c.st.id, c.i).filter(p=>!DV.last.elOf[p.id]), L=siteRackList(c.e), z=devSize('pdu'); let pick=null;
+  delete L[c.i].pdus; setSiteRacks(c.e, L);
+  for(const p of gen){ const b=bounds(c.e), n={id:idx[p.id]?uid('pdu'):p.id, mid:p.id, kind:'device', type:'pdu', label:p.label, sub:DT.pdu.name, x:b.x+30, y:b.y+b.h-z.h-30, w:z.w, h:z.h, parent:c.e.kind==='group'?c.e.id:null, sem:{rack:c.k.name, feed:p.feed}};
+    addEl(n); if(c.e.kind==='group') placeInGroup(c.e, n); if(p.id===mid) pick=n; }
+  RK=null; sel=new Set(pick ? [pick.id] : []); reindex(); ensureOrder(); commit(); render(); derive(); refreshPanel();
+  toast(`${gen.map(p=>p.label).join(', ')}: now ${gen.length===1?'a device':'devices'} of the drawing`, 2600);
+}
+// ---------- the ports in the properties ----------
+/* PT: el = the element the section shows; only = "change only this device" (a cluster member); add = the empty row of a
+   new group; mid / group / port = the port (or group) marked in the picture and in its row */
+let PT={el:null, only:false, add:false, mid:null, group:null, port:null};
+const TAGR='<span class="tag3d">Racks</span>';
+const PORT_COL={lan:'#49C3F0', san:'#3CC98A', sas:'#F29A3A', mgmt:'#9AA6B5', power:'#8A94A3', outlet:'#8A94A3'};
+const PORT_KIND=()=>({lan:'LAN', san:'SAN / FC', sas:'SAS', mgmt:'Management', power:'Power supply', outlet:'Outlet'});
+const PORT_DRAW={patch:'patch', ups:'ups', pdu:'pdu', switch:'switch', router:'switch', firewall:'firewall'};
+const hasPorts=e=>!!MT[e.type] && !MT[e.type].cloud && e.type!=='vm';
+let PRESETS={};
+function presetFor(type, u){ const k=type+'/'+(u||''); if(!PRESETS[k]){ try{ PRESETS[k]=InfraEngine.editorPresets({model:{sites:[{id:'x'}], devices:[clean({id:'x', site:'x', type, u:u||undefined})]}}).x; }catch(_){ PRESETS[k]={}; } } return PRESETS[k]; }
+// where the edits of a device go: base = its cluster (if it inherits from one) or itself, own = the member itself
+function portScope(e){ const d=e.kind==='device' ? derivedDev(e) : null, b=d && d.hwBase && idx[d.hwBase]; return b && b!==e ? {base:b, own:e} : {base:e, own:null}; }
+const portMembers=base=>DV.last ? DV.last.devs.filter(d=>d.hwBase===base.id).map(d=>d.el) : [];
+const rowsOf=e=>(e && e.sem && Array.isArray(e.sem.ports) && e.sem.ports)||null;
+const groupsOf=g=>{ try{ return InfraEngine.portGroups(g); }catch(_){ return [g]; } };
+// what would be wrong with these rows of a scope (w: "b" base, "o" own): null or { why }; a cluster's are tried with every member
+function portFault(sc, w, rows){
+  const seen=new Set(); for(const r of rows) if(r.g!=null){ if(seen.has(r.g)) return {why:`there is already a group "${r.g}"`}; seen.add(r.g); }
+  const o=portObj(rows);
+  if(w==='o'){ const b=hwOf(sc.base).ports; return portBad(b ? hwMerge({ports:b}, {ports:o}).ports : o); }
+  const bad=portBad(o); if(bad) return bad;
+  for(const m of portMembers(sc.base)){ const mo=hwOf(m, true).ports; if(!mo) continue; const x=portBad(hwMerge({ports:o}, {ports:mo}).ports); if(x) return {why:`${nameOfEl(m)}: ${x.why}`}; }
+  return null;
+}
+const portValue=(t, old)=>{ t=String(t).trim(); if(old!=null && portTextOf(old)===t) return old; const v=/^\d+$/.test(t) ? +t : t; return isPlain(old) ? {...old, spec:v} : v; };
+// the fault of row i as typed (d), or null
+function rowFault(sc, w, rows, i){ const r=rows[i], g=String(r.d[0]||'').trim(), x={g, v:portValue(r.d[1], r.v)}; return portFault(sc, w, rows.map((q,j)=>j===i ? x : q)); }
+// what is typed and now understood takes effect
+function portSettle(sc, w, rows){ for(let again=true; again;){ again=false;
+  rows.forEach((r,i)=>{ if(!r.d || rowFault(sc, w, rows, i)) return; const v=portValue(r.d[1], r.v); r.g=String(r.d[0]).trim(); r.v=v; delete r.d; again=true; }); } }
+const portTarget=sc=>sc.own && PT.only ? 'o' : 'b';
+const portEl=(sc, w)=>w==='o' ? sc.own : sc.base;
+// the rows of a scope to change (copied); none yet: the assumed ones are taken over (a member of its own: none)
+function portEditRows(sc, w, e){ const el=portEl(sc, w), r=rowsOf(el); if(r) return clone(r);
+  if(w==='o' && rowsOf(sc.base)) return [];
+  return portRows(presetFor(portType(e), portU(e))); }
+const portType=e=>e.kind==='group' ? (portMembers(e)[0]||(CH[e.id]||[]).find(k=>k.kind==='device')||{}).type : e.type;
+const portU=e=>{ const x=e.kind==='group' ? portMembers(e)[0]||(CH[e.id]||[])[0] : e, d=x && derivedDev(x); return d ? d.uh : x && x.sem && x.sem.uh; };
+function portStore(sc, w, rows){ hwSet(portEl(sc, w), 'ports', w==='o' && !rows.length ? null : rows); }
+function portDone(msg){
+  const a=document.activeElement, r=a && a.dataset && a.dataset.pt && a.closest('[data-ptr]'), k=r && [r.dataset.ptr, a.dataset.pt];   // a button of a row that has the focus (Tab) keeps it
+  commit(); render(); derive(); refreshPanel(); if(msg) toast(msg, 2600);
+  const b=k && pbody.querySelector(`[data-ptr="${k[0]}"] [data-pt="${k[1]}"]`); if(b) b.focus({preventScroll:true});
+}
+function portEdit(e, key, field, text){
+  const sc=portScope(e), [w0, i0]=key.split(':'), i=+i0, assumed=!rowsOf(sc.base) && !(sc.own && rowsOf(sc.own));
+  if(field==='psu'){ const n=Math.max(0, Math.min(64, Math.round(+text))); if(text==='' || isNaN(n)){ refreshPanel(); return; }
+    const w=sc.own && (PT.only || (rowsOf(sc.own)||[]).some(r=>r.g==='psu')) ? 'o' : 'b', rows=portEditRows(sc, w, e), r=rows.find(x=>x.g==='psu'); if(r) r.d=['psu', String(n)]; else rows.push({d:['psu', String(n)]}); portSettle(sc, w, rows);
+    portStore(sc, w, rows); portDone(assumed ? 'The assumed ports are taken over as given' : ''); return; }
+  if(w0==='n'){ const f=pbody.querySelector('.ptr[data-ptr="n"]'), g=f.querySelector('[data-ptf=g]').value.trim(), v=f.querySelector('[data-ptf=v]').value.trim();
+    if(!g || !v) return;   // one of the two fields is still empty: the row stays
+    const w=portTarget(sc), rows=portEditRows(sc, w, e); rows.push({d:[g, v]}); portSettle(sc, w, rows); PT.add=false; portStore(sc, w, rows); portDone(assumed && w==='b' ? 'The assumed ports are taken over as given' : ''); return; }
+  if(w0==='b' && sc.own && PT.only){ const r=rowsOf(sc.base)[i], rows=portEditRows(sc, 'o', e); if(!r || text.trim()===portTextOf(r.v)){ refreshPanel(); return; }
+    rows.push({d:[r.g, text]}); portSettle(sc, 'o', rows); portStore(sc, 'o', rows); portDone(); return; }
+  const rows=portEditRows(sc, w0, e), r=rows[i]; if(!r) return;
+  const d=r.d ? [...r.d] : [r.g, portTextOf(r.v)]; d[field==='g'?0:1]=text; r.d=d;
+  if(r.g!=null && d[0].trim()===r.g && d[1].trim()===portTextOf(r.v)) delete r.d;   // as it was
+  portSettle(sc, w0, rows); portStore(sc, w0, rows); portDone();
+}
+function portCmd(e, c, key){
+  if(c==='pduback'){ RK.pdu=null; refreshPanel(); highlightEngine(); return; }
+  if(c==='pduown'){ const x=rackCur(); if(x && x.e && RK.pdu) pduToDevices(x, RK.pdu); return; }
+  if(!e) return;
+  const sc=portScope(e), [w, i0]=String(key||'').split(':'), i=+i0;
+  if(c==='take'){ const t=portTarget(sc); portStore(sc, t, portRows(presetFor(portType(e), portU(e)))); portDone('The assumed ports are taken over as given'); }
+  else if(c==='typical'){ const t=portTarget(sc); hwSet(portEl(sc, t), 'ports', null); portDone('Back to the ports assumed for this type'); }
+  else if(c==='add'){ PT.add=true; refreshPanel(); const f=pbody.querySelector('.ptr[data-ptr="n"] [data-ptf=g]'); if(f){ f.focus(); f.scrollIntoView({block:'nearest'}); } }
+  else if(c==='del'){
+    if(w==='n'){ PT.add=false; refreshPanel(); return; }
+    if(w==='b' && sc.own && PT.only){ const r=rowsOf(sc.base)[i], rows=portEditRows(sc, 'o', e); rows.push({g:r.g, v:null}); portStore(sc, 'o', rows); portDone(); return; }
+    const rows=portEditRows(sc, w, e); rows.splice(i, 1); portSettle(sc, w, rows); portStore(sc, w, rows); portDone(); }
+  else if(c==='back'){ const rows=portEditRows(sc, w, e); if(rows[i] && rows[i].g!=null) delete rows[i].d; else rows.splice(i, 1); portStore(sc, w, rows); portDone(); }
+  else if(c==='mark'){ const g=groupsOf(key)[0], mid=(DV.last && DV.last.idsOfEl[e.id]||[])[0]; if(PT.group===g && !PT.port){ PT.group=null; } else { PT.mid=mid; PT.group=g; PT.port=null; } refreshPanel(); highlightEngine(); }
+}
+// the rows: [{ k: key of the row, g, t, st: "" given | p assumed | h inherited | o its own | x not on this member, bad?, ro? }]
+function portHTML(list, draw){
+  return `<div class="pts">${list.map(r=>{
+    let gs=[]; if(r.st!=='x'){ try{ gs=InfraEngine.parsePorts({[r.g]:r.v!==undefined ? r.v : /^\d+$/.test(r.t) ? +r.t : r.t}, '', draw); }catch(_){ /* shown as bad */ } }
+    const all=gs.flatMap(x=>x.names), kind=gs[0] && gs[0].kind, on=PT.group!=null && (gs.length ? gs.some(x=>x.group===PT.group) : groupsOf(r.g||'').includes(PT.group)), ro=r.ro || r.st==='p' || r.st==='x';
+    const short=x=>x.names.length>2 ? `${x.names[0]} … ${x.names[x.names.length-1]}` : x.names.join(', '), nm=gs.map(short).join(' · ');
+    const tag=r.st==='p' ? 'assumed' : r.st==='h' ? 'from the cluster' : r.st==='o' ? (r.was!=null ? 'instead of the cluster value' : 'only this device') : r.st==='x' ? 'not on this device' : '';
+    return `<div class="ptr${r.st?' st-'+r.st:''}${r.bad?' bad':''}${on?' sel':''}" data-ptr="${esc(r.k)}"><button class="pk" data-pt="mark" data-ptg="${esc(r.g||'')}" style="background:${PORT_COL[kind]||'#D0D5DD'}" title="${esc(PORT_KIND()[kind]||'')}" aria-label="Show in the picture"></button>`
+      + `<input data-ptf="g" value="${esc(r.g||'')}" ${ro || r.fixg ? 'readonly' : ''} placeholder="nic1" aria-label="Port group" spellcheck="false"><input data-ptf="v" value="${esc(r.t)}" ${ro?'readonly':''} placeholder="2x25G SFP28" aria-label="What it is" spellcheck="false">`
+      + (r.k && r.st!=='p' ? (r.st==='x' || r.st==='o' && r.was!=null ? `<button class="px" data-pt="del" title="Back to the cluster value" aria-label="Back to the cluster value">↶</button>` : `<button class="px" data-pt="del" title="Remove" aria-label="Remove the group">×</button>`) : '<span></span>')
+      + (r.bad ? `<div class="pte" role="alert">${esc(r.bad)}${r.last!=null ? ` <button class="lnk" data-pt="back">Back to ${esc(r.last)}</button>` : ''}</div>` : '')
+      + (nm || tag || r.face ? `<div class="ptn">${on && PT.port ? `<b>${esc(PT.port)}</b> · ` : ''}${esc(nm)}${all.length>2?` (${all.length})`:''}${r.face?` · ${r.face==='front'?'at the front':'at the rear'}`:''}${tag ? `<i>${tag}</i>` : ''}</div>` : '')+`</div>`; }).join('')}</div>`;
+}
+Object.assign(SEC_OPEN, {ports:false});
+function portsSection(e){
+  if(!ENG || !DV.last) return '';
+  const grp=e.kind==='group', type=portType(e); if(!type || !hasPorts({type})) return '';
+  if(PT.el!==e.id){ const keep=PT.mid && (DV.last.idsOfEl[e.id]||[]).includes(PT.mid); PT={el:e.id, only:false, add:false, mid:keep?PT.mid:null, group:keep?PT.group:null, port:keep?PT.port:null}; }
+  const sc=portScope(e), B=rowsOf(sc.base), O=sc.own ? rowsOf(sc.own)||[] : [], draw=PORT_DRAW[type], pdu=type==='pdu', u=portU(e);
+  const given=!!B || hwOf(sc.own||{}, true).ports!=null, list=[], isPsu=r=>r.g==='psu' && !r.d && /^\d*$/.test(portTextOf(r.v)) && !isPlain(r.v), npsu=['patch','ups','pdu'].includes(type);
+  let psu=null, psuOwn=null;
+  const face=r=>isPlain(r.v) && r.v.face;
+  const b0=hwOf(sc.base).ports, off={b:b0 ? portsSafe(b0)[1] : [], o:sc.own && O.length ? portsSafe(portObj(O), B ? b0 : null)[1] : []};   // collisions
+  const line=(r, w, i, st)=>{ let bad=null; if(!r.d && off[w].includes(r.g)) bad='not applied: a port of it has the same name as another one'; if(r.d){ const rows=w==='o'?O:B, f=rowFault(sc, w, rows, i); bad=f ? f.why : `not applied`; }
+    return {k:`${w}:${i}`, g:r.d ? r.d[0] : r.g, t:r.d ? r.d[1] : portTextOf(r.v), v:r.d ? undefined : r.v, st, bad, last:r.d && r.g!=null ? `${r.g}: ${portTextOf(r.v)}` : null, face:face(r)}; };
+  const mine=new Map(); O.forEach((r,i)=>{ if(r.g!=null) for(const g of groupsOf(r.g)) mine.set(g, i); });
+  const usedOwn=new Set();
+  if(B) B.forEach((r,i)=>{
+    const gs=r.g!=null ? groupsOf(r.g) : [], over=gs.filter(g=>mine.has(g));
+    if(!npsu && isPsu(r) && !over.length){ psu={n:+portTextOf(r.v)}; return; }
+    // replaced or taken away by this member
+    if(sc.own && gs.length && over.length===gs.length){ for(const oi of new Set(over.map(g=>mine.get(g)))){ if(usedOwn.has(oi)) continue; usedOwn.add(oi); const o=O[oi];
+      if(!npsu && isPsu(o) && o.v!=null){ psu={n:+portTextOf(o.v)}; psuOwn=oi; continue; }
+      list.push(o.v===null && !o.d ? {k:`o:${oi}`, g:o.g, t:portTextOf(r.v), st:'x'} : {...line(o, 'o', oi, 'o'), was:portTextOf(r.v)}); } return; }
+    list.push({...line(r, 'b', i, sc.own ? 'h' : ''), fixg:!!sc.own && PT.only}); });
+  if(sc.own) O.forEach((r,i)=>{ if(usedOwn.has(i)) return; if(!npsu && isPsu(r) && r.v!=null){ psu={n:+portTextOf(r.v)}; psuOwn=i; return; }
+    list.push(r.v===null && !r.d ? {k:`o:${i}`, g:r.g, t:'', st:'x'} : line(r, 'o', i, 'o')); });
+  if(!given) for(const [g,v] of Object.entries(presetFor(type, u))){ if(!npsu && g==='psu'){ psu={n:+v}; continue; } list.push({k:'', g, t:portTextOf(v), st:'p'}); }
+  if(PT.add) list.push({k:'n', g:'', t:'', st:''});
+  const n=portMembers(sc.base).length, none=!list.length;
+  let h='';
+  if(sc.own) h+=`<div class="note">${B ? 'Inherited from cluster' : 'A member of cluster'} <button class="lnk" data-ptgo="${esc(sc.base.id)}">${esc(nameOfEl(sc.base))}</button> (${n} devices).</div>`;
+  if(!given && !none) h+=pdu ? '<div class="note">Nothing is said about its outlets: the usual ones are assumed and drawn pale.</div>' : `<div class="note">Nothing is said about its ports: what a ${esc((MT[type].role||type).toLowerCase())} usually has is assumed and drawn pale.</div>`;
+  h+=none ? `<div class="note">${pdu?'No outlets.':'No ports.'}</div>` : portHTML(list, draw);
+  h+=`<div class="btns"><button class="btn sm" data-pt="add"${PT.add?' disabled':''}>+ ${pdu?'Outlet group':'Port group'}</button>${!given && Object.keys(presetFor(type, u)).length ? '<button class="btn sm" data-pt="take" title="The assumed ports become given ones: drawn in full, editable">Take over as given</button>' : ''}${given && !sc.own && B && !grp ? '<button class="btn sm" data-pt="typical" title="Remove these groups; what is usual for this type is assumed again">Assume again</button>' : ''}${grp && B ? '<button class="btn sm" data-pt="typical" title="Remove these groups; what is usual for this type is assumed again">Assume again</button>' : ''}</div>`;
+  if(!npsu && (psu || given || MT[type].generic)) h+=row('Power supplies', `<input data-ptf="psu" type="number" min="0" max="64" style="width:64px;flex:none" value="${psu?psu.n:0}"${!given?' class="pale"':''}>${!given?'<span class="u">assumed</span>':psuOwn!=null?`<span class="u">only this device</span><button class="lnk" data-pt="del" data-ptk="o:${psuOwn}" title="Back to the cluster value">↶</button>`:sc.own && B?'<span class="u">from the cluster</span>':''}`);
+  if(['switch','router','firewall'].includes(type)){ const m0=(sc.base.sem||{}).mount, m1=sc.own && (sc.own.sem||{}).mount, m=m1||m0||'front';
+    h+=`<label class="chk"><input data-ptf="mount" type="checkbox" ${m==='rear'?'checked':''}>Ports at the rear of the rack${m1?' <span class="mut">(only this device)</span>':''}</label>`; }
+  if(sc.own) h+=`<label class="chk ptonly"><input data-ptf="only" type="checkbox" ${PT.only?'checked':''}>Change only this device</label><div class="fhint full">${PT.only ? 'Changes here are for this device only; the other devices of the cluster stay as they are.' : `Changes here are for the whole cluster (${n} devices).`}</div>`;
+  if(grp){ const diff=portMembers(e).filter(m=>rowsOf(m) || (m.sem||{}).mount); if(diff.length) h+=`<div class="note">With ports of their own:</div><div class="list">${diff.map(m=>`<button class="li" data-ptgo="${esc(m.id)}"><span class="grow"><b>${esc(nameOfEl(m))}</b></span><span class="mut">${esc((rowsOf(m)||[]).map(r=>r.v===null?'− '+r.g:r.d?r.d[0]:r.g).join(', '))}</span></button>`).join('')}</div>`; }
+  h+=`<div class="fhint full">${pdu ? 'A group is a range and its socket: 1-24 is C13.' : 'A group is a name and what it is, e.g. nic1 is 2x25G SFP28, eth1/1-48 is 25G SFP28, {a,b}.fc is 4x32G FC, bmc is 1.'}</div>`;
+  const pg=grp ? null : (portMap()[(DV.last.idsOfEl[e.id]||[])[0]]||{}).groups;
+  let sum=''; try{ sum=given ? InfraEngine.portSummary(pg || InfraEngine.parsePorts(hwOf(sc.base).ports||{}, '', draw), {psu:'PSU', more:'+ {0}'}) : 'assumed'; }catch(_){ /* none */ }
+  return sec('ports', pdu?'Outlets':'Ports', esc(sum), h, TAGR);
+}
+// the resolved ports of every device, once per derive
+let portCache={};
+function portMap(){ if(portCache.r!==DV.last){ let m={}; try{ m=DV.last && ENG ? InfraEngine.editorPorts({model:DV.last.model}) : {}; }catch(_){ /* the model is not valid: see Issues */ } portCache={r:DV.last, m}; } return portCache.m; }
+pbody.addEventListener('change', ev=>{ const t=ev.target, f=t.dataset && t.dataset.ptf; if(!f) return; const e=idx[[...sel][0]], rw=t.closest('[data-ptr]'), v=t.type==='checkbox'?t.checked:t.value; if(!e) return;
+  setTimeout(()=>{
+    if(f==='only'){ PT.only=v; refreshPanel(); }
+    else if(f==='mount'){ const sc=portScope(e), w=sc.own && (PT.only || (sc.own.sem||{}).mount) ? 'o' : 'b', el=portEl(sc, w), want=v?'rear':'front', base=w==='o' ? (sc.base.sem||{}).mount||'front' : 'front'; hwSet(el, 'mount', want===base ? null : want); portDone(); }
+    else portEdit(e, rw ? rw.dataset.ptr : '', f, v); }, 0); });
+pbody.addEventListener('click', ev=>{ const go=ev.target.closest('[data-ptgo]'), b=ev.target.closest('[data-pt]'), hw=ev.target.closest('[data-hw]');
+  if(go){ if(viewTab==='2d') goTo(go.dataset.ptgo); else { sel=new Set([go.dataset.ptgo]); refreshPanel(); highlightEngine(); } return; }
+  if(hw){ const e=idx[[...sel][0]], [k,v]=hw.dataset.hw.split(':'); if(!e) return; hwSet(e, k, k==='uh' ? +v||null : v); if(k==='uh' && !+v) hwSet(e, 'at', null); evView.racks=rackSide()==='front' ? evView.racks : null; portDone(); return; }
+  if(b && !b.disabled){ const rw=b.closest('[data-ptr]'); portCmd(idx[[...sel][0]], b.dataset.pt, b.dataset.pt==='mark' ? b.dataset.ptg : b.dataset.ptk || (rw ? rw.dataset.ptr : '')); } });
+// Rack placement of a PDU: rack, height (0 = vertical at the rear posts), feed, unit
+function pduBody(e, d){
+  const s=e.sem||{}, st=d && d.site, L=st ? st.racks : [], ki=s.rack!=null ? rackIdx(L, s.rack) : -1, cur=s.rack==null ? '' : ki>=0 ? L[ki].name : String(s.rack), mid=DV.last && DV.last.idOf[e.id], u=d ? d.uh||0 : s.uh||0, feed=mid && pduFeed(mid), p=mid && rackPlaces()[mid];
+  const ropts=[['', st ? `${defaultRack(L).name} · default of ${st.name} (auto)` : 'auto (no site)'], ...L.map(k=>[k.name, k.name])]; if(cur && ki<0) ropts.push([cur, `${cur} (not in ${st?st.name:'a site'})`]);
+  let h=row('Rack', semSel('rack', cur, ropts))
+    + row('Height', seg('data-hw', 'uh:'+u, [['uh:0','Vertical','0 U: at the rear posts of the rack'],['uh:1','1 U'],['uh:2','2 U']]))
+    + row('Feed', seg('data-hw', 'feed:'+(s.feed||''), [['feed:',`Auto${!s.feed && feed ? ` (${feed})` : ''}`,'In turn: A, then B'],['feed:A','A'],['feed:B','B']]));
+  if(u){ const fixed=!!s.at;
+    h+=row('Position', `<span class="seg sm" role="group" aria-label="Position"><button type="button" data-semset="at:" class="${fixed?'':'on'}" title="Placed automatically in its rack">Auto</button><button type="button" data-semset="at:${s.at||(p?p.u:1)}" class="${fixed?'on':''}" title="Pinned to a fixed rack unit">Fixed</button></span>${fixed?semInp('at', s.at, 'number', 'min="1" max="60" style="width:64px;flex:1" aria-label="Rack unit"'):''}`);
+    if(p) h+=`<div class="fhint">Now: ${esc(p.siteName)} · ${esc(p.rackName)} · U${p.u}${p.h>1?'–'+(p.u+p.h-1):''}</div>`; }
+  else h+=`<div class="fhint">At the rear post (${feed==='B'?'B: right':'A: left'}, seen from behind): it takes no rack unit and is shown in Rear and Both only.</div>`;
+  if(ENG) h+=`<div class="fhint"><button class="lnk" data-cmd="showracks">Show in Racks</button></div>`;
+  return h+`<label class="chk"><input data-sem="ignore" type="checkbox">Hide from 3D and Racks</label>`;
+}
+// a port under the pointer, for the line at the bottom of the Racks view
+function portTip(t){
+  const p=t && t.closest && t.closest('[data-port]'), g=p && p.closest('[data-id]'); if(!g) return null;
+  const mid=g.getAttribute('data-id'), name=p.getAttribute('data-port'), P=portMap()[mid], x=P && P.groups.find(q=>q.group===p.getAttribute('data-group')), e=DV.last && idx[DV.last.elOf[mid]], pd=!e && pduGen(mid);
+  return `${e ? nameOfEl(e) : pd ? pd.label : mid} · ${name}${x ? ` · ${[x.speed, x.type].filter(Boolean).join(' ')||PORT_KIND()[x.kind]||''}${x.speed||x.type ? ` · ${PORT_KIND()[x.kind]||''}` : ''}` : ''}${P && P.assumed ? ' · assumed' : ''}`;
+}
+// a PDU of a rack without an element of its own: { label, feed, ri: index in the picture } or null
+function pduGen(mid){ if(!DV.last || DV.last.elOf[mid]) return null; for(let ri=0; ri<cabs.length; ri++){ const p=rackPdus(cabs[ri].site, cabs[ri].rack-1).find(x=>x.id===mid); if(p) return {...p, ri}; } return null; }
+const rackHint=()=>rackSide()==='front' ? 'Racks: click a device or a rack to edit it · drag a device to another unit or rack (pins it there, the others make room) · + Rack adds one'
+  : 'Racks: click a device, a port, a PDU or a rack to edit it · drag a device, by its front or rear, to another unit or rack';
 
 /* ---------- Add tab and Device ▾: searchable device tiles that look like the placed devices ----------
    Click a tile, then click on the canvas (into a site or cluster), or drag it onto a site. Inserted devices carry
@@ -3243,11 +3615,11 @@ const NEUTRAL=[   // [type, name, look, units, category, key]
   ['firewall','Firewall','',0,'Network','1'],['router','Router','',0,'Network','2'],['switch','Switch','',0,'Network','3'],['switch','Switch 48 port','switch-48',0,'Network',''],
   ['server','Server','',0,'Compute & storage','4'],['server','Server 1U','server-1u',1,'Compute & storage',''],['hypervisor','Hypervisor','',0,'Compute & storage',''],
   ['storage','Storage','',0,'Compute & storage','5'],['storage','Storage 4U','storage-4u',4,'Compute & storage',''],['backup','Backup server','',0,'Compute & storage','6'],['tape','Tape library','',0,'Compute & storage',''],
-  ['ups','UPS','',0,'Power & cabling',''],['patch','Patch panel','',0,'Power & cabling',''],
+  ['ups','UPS','',0,'Power & cabling',''],['patch','Patch panel','',0,'Power & cabling',''],['pdu','PDU, vertical','',0,'Power & cabling',''],['pdu','PDU 1U','',1,'Power & cabling',''],['pdu','PDU 2U','',2,'Power & cabling',''],
   ['internet','Internet','',0,'Outside the sites','7'],['wan','WAN','',0,'Outside the sites','']];
 let ARM=null;   // the library entry the device tool places next: {name, look?, asset?, uh?}
 function tileHTML(key, type, name, meta, img, on, kbd){
-  const mt=MT[type]||{}, dt=DT[type]||DT.generic, col=mt.color||dt.color, cloud=mt.cloud||dt.sym==='cloud', dark=!!ENG && !cloud && !!MT[type];
+  const mt=MT[type]||{}, dt=DT[type]||DT.generic, col=mt.color||dt.color, cloud=mt.cloud||dt.sym==='cloud', dark=!!ENG && !cloud && !!MT[type] && !mt.rackOnly;
   const th = cloud ? `<svg viewBox="0 0 120 72" width="54" height="30" aria-hidden="true"><use href="#sym-cloud" width="120" height="72"/></svg>`
     : dark ? `<b style="background:${col}"></b>${img?`<img src="${img}" alt="">`:''}`
     : `<svg viewBox="0 0 120 48" width="78" height="28" aria-hidden="true"><use href="#sym-${dt.sym}" width="120" height="48"/></svg>`;
@@ -3257,9 +3629,9 @@ function deviceTiles(q, byCat){
   q=String(q||'').trim().toLowerCase(); const words=q.split(/\s+/).filter(Boolean);
   const match=s=>words.every(w=>s.toLowerCase().includes(w));
   const groups=new Map(), add=(cat, html)=>{ if(!groups.has(cat)) groups.set(cat, []); groups.get(cat).push(html); };
-  if(!REPL) NEUTRAL.forEach(([t,name,look,uh,cat,k],i)=>{ const mt=MT[t]||{}, meta=mt.cloud?'outside the sites':MT[t]?`${uh||mt.u} U${t==='switch'&&!look?' · 24 port':''}`:'no 3D type';   // replacing a front: fronts only
+  if(!REPL) NEUTRAL.forEach(([t,name,look,uh,cat,k],i)=>{ const mt=MT[t]||{}, meta=mt.cloud?'outside the sites':mt.rackOnly?(uh ? `${uh} U · Racks only` : 'at the rear · Racks only'):MT[t]?`${uh||mt.u} U${t==='switch'&&!look?' · 24 port':''}`:'no 3D type';   // replacing a front: fronts only
     if(words.length && !match([name,t,meta,(DT[t]||{}).name||'',mt.role||'',byCat?cat:''].join(' '))) return;
-    const f=ENG && MT[t] && !mt.cloud ? frontImg(look||mt.look) : null;
+    const f=ENG && MT[t] && !mt.cloud && !mt.rackOnly ? frontImg(look||mt.look) : null;
     add(cat, tileHTML('n:'+i, t, name, meta, f&&f.url, ARM && ARM.name===name && tool==='dev:'+t, k)); });
   catalogue().forEach((c,i)=>{ if(words.length && !match([c.name,c.vendor,c.key,'library'].join(' '))) return; const im=libImg(c.key);
     add('Library fronts', tileHTML('l:'+i, c.u>=4?'storage':'server', c.name, `${c.u||'?'} U · ${c.vendor}`, im&&im.url, ARM && ARM.asset==='lib:'+c.key)); });
@@ -3422,7 +3794,7 @@ const genHex=c=>{ const s=String(c||'#667085').replace('#',''); const v=s.length
 const genMix=(a,b,t)=>{ const p=genHex(a), q=genHex(b); return '#'+p.map((v,i)=>Math.round(v+(q[i]-v)*t).toString(16).padStart(2,'0')).join(''); };
 // only VMs dock (the model's "on"); hosts: devices (not clouds, VMs, chips, switches, patch panels, docked items) and clusters
 const genCanDock=e=>isGen(e) && e.type==='vm';
-const genCanHost=h=>!!h && (h.kind==='group' && h.role==='cluster' || h.kind==='device' && !(MT[h.type]||{}).cloud && h.type!=='vm' && !h.dock && (!isGen(h) || genShape(h)!=='chip') && h.type!=='switch' && h.type!=='patch') && !(h.sem && h.sem.role==='none');
+const genCanHost=h=>!!h && (h.kind==='group' && h.role==='cluster' || h.kind==='device' && !(MT[h.type]||{}).cloud && h.type!=='vm' && !h.dock && (!isGen(h) || genShape(h)!=='chip') && h.type!=='switch' && h.type!=='patch' && h.type!=='pdu') && !(h.sem && h.sem.role==='none');
 const genDocked=h=>doc.elements.filter(e=>isGen(e) && e.dock===h.id);
 const genIconSvg=(name, x, y, s, col, sw)=>{ const d=name && GEN_ICONS()[name]; return d ? `<g transform="translate(${r1(x-s/2)} ${r1(y-s/2)}) scale(${(s/24).toFixed(3)})"><path d="${d}" fill="none" stroke="${col}" stroke-width="${sw||2}" stroke-linecap="round" stroke-linejoin="round"/></g>` : ''; };
 function genSize(type, shape){ const s=GEN_SHAPES[shape] || GEN_SHAPES[type==='vm'?'chip':'box']; return {w:s.w, h:s.h}; }
@@ -3568,6 +3940,7 @@ function genPanel(e){
     t+=showInRow(e);
   }
   h+=sec('racks', '3D &amp; racks', host ? 'Docked' : `${s.tier||'compute'} row${s.uh?` · ${s.uh} U`:''}`, t, TAG3D);
+  if(!host && (s.uh || rowsOf(e))) h+=portsSection(e);
   h+=sec('appearance', 'Appearance', e.color?'Own colour':'Default colour', row('Colour', `<input data-prop="color" type="color" value="${c}" aria-label="Colour">`)+swatches('color', SWATCHES));
   h+=marksSection(e);
   const mid=(r && r.idOf[e.id]) || e.mid || e.id;
@@ -4008,7 +4381,7 @@ function inferModel(){
   for(const t of rackMigration) note('info', t, null);
   const clusterFr=frames.filter(f=>f.kind==='cluster');
   // 5. devices: id, site, rack (pinned by name, else the site's default rack), cluster, height, front
-  const ids=new Set();
+  const ids=new Set(sites.flatMap(s=>s.racks.flatMap((k,i)=>pduIds(s.id, i, k.pdus))));   // the PDUs of the racks (no element of their own)
   const devId=(e,type)=>{ const base=e.mid || sslug(nameOf(e)) || sslug(type); let id=base, n=2; while(ids.has(id)) id=`${base}-${n++}`; ids.add(id); return id; };
   for(const d of devs){
     const e=d.el, mt=MT[d.type];
@@ -4029,10 +4402,15 @@ function inferModel(){
     const lk=libKeyOf(e.asset), li=lk && libImg(lk);
     d.uh=(e.sem && e.sem.uh) || (li && li.u) || (lk && (catalogue().find(c=>c.key===lk)||{}).u) || (e.img && e.nw && e.nh ? uOfAspect(e.nw/e.nh) : null) || null;
     if(lk && ENG && !li) note('warn', `${label(e)}: its library front is not in this file`, e.id, [], `Front ${lk} is missing: rebuild with --audience intern --library.`);
+    if(mt.rackOnly){ const u=(e.sem && e.sem.uh)||0; d.uh=u>0 ? Math.min(u, 2) : null; }   // a PDU: vertical, 1 or 2 U
     d.front=vendorOf(e);
     const where=mt.cloud?'outside world':s?`${s.name}, ${d.rack||defaultRack(s.racks).name}${d.rack?'':' (auto)'}`:'no site';
     mark(e, 'device', `${d.type}${s?' · '+s.id:''}${d.rack && s.racks.length>1?' · '+d.rack:''}`, d.why!=='device'&&d.why!=='tagged shape' || (!s && !mt.cloud) ? 'warn' : 'ok', `${d.type} "${d.id}" in ${where}`);
   }
+  // the hardware of an element; port groups that cannot be there together are left out and named
+  const hw=(e, own, base)=>{ const h=hwOf(e, own); if(!h.ports) return h; const [o, off]=portsSafe(h.ports, base); if(!off.length) return h;
+    if(own && !Object.keys(o).length) delete h.ports; else h.ports=o;
+    note('warn', `${label(e)}: the port group "${off.join('", "')}" is not applied`, e.id, [], 'A port of it has the same name as another one of the device or of its cluster. Correct it under Ports in its properties.'); return h; };
   // 6. clusters: the devices of one kind (type, site, height, front) form the cluster entry with "members" (names kept);
   //    a device of another kind in the frame stays a single device (warning)
   const memberOf={}, out=[], done=new Set(), rackPos={};
@@ -4044,6 +4422,7 @@ function inferModel(){
     const counts={}; for(const m of mem){ const k=kindOf(m); counts[k]=(counts[k]||0)+1; }
     const main=Object.keys(counts).sort((a,b)=>counts[b]-counts[a] || mem.findIndex(m=>kindOf(m)===a)-mem.findIndex(m=>kindOf(m)===b))[0];
     const ok=mem.filter(m=>kindOf(m)===main), odd=mem.filter(m=>kindOf(m)!==main), m0=ok[0];
+    for(const m of [...ok, ...odd]) if(m.type===m0.type) m.hwBase=cf.el.id;   // whose hardware they inherit
     for(const m of odd){
       const why=m.type!==m0.type?`a ${m.type} in a cluster of ${m0.type}s`:m.site!==m0.site?'in another site':m.uh!==m0.uh?`${m.uh||MT[m.type].u} U, the cluster ${m0.uh||MT[m0.type].u} U`:'another front';
       m.group=lbl; note('warn', `${label(m.el)} does not fit cluster "${lbl||cf.el.id}"`, m.el.id, [...(m.type!==m0.type&&m.el.kind==='device'?[[`Make it a ${m0.type}`,`type:${m.el.id}:${m0.type}`]]:[]), ['Take it out of the cluster',`leave:${m.el.id}`]], `It is ${why}, so 3D shows it as a single device.`);
@@ -4054,11 +4433,11 @@ function inferModel(){
     for(const m of ok) ids.add(m.id);
     const racks={}; for(const m of ok){ const k=m.rack||''; racks[k]=(racks[k]||0)+1; }
     const rack=Object.keys(racks).sort((a,b)=>racks[b]-racks[a] || (a===''?-1:b===''?1:0))[0] || undefined;   // most members; a tie: auto
-    const members=ok.map(m=>{ const nm=nameOf(m.el); return nm && nm!==m.id ? {id:m.id, label:nm} : m.id; });
+    const hw0=hw(cf.el), members=ok.map(m=>{ const nm=nameOf(m.el), lb=nm && nm!==m.id ? {label:nm} : null, h=hw(m.el, true, hw0.ports); return lb || Object.keys(h).length ? {id:m.id, ...lb, ...h} : m.id; });
     const plain=members.every((x,k)=>x===cid+(k+1));   // the default naming of "count": no member names to keep
     out.push(clean({site:m0.site.id, id:cid, type:m0.type, group:lbl && lbl!==cid ? lbl : undefined, sub:ownSub(m0.el, m0.type),
       ...(plain ? {count:members.length} : {members}),
-      rack, u:m0.uh && m0.uh!==MT[m0.type].u ? m0.uh : undefined, views:m0.el.sem&&m0.el.sem.views, tier:m0.el.sem&&m0.el.sem.tier, ...m0.front}));
+      rack, u:m0.uh && m0.uh!==MT[m0.type].u ? m0.uh : undefined, views:m0.el.sem&&m0.el.sem.views, tier:m0.el.sem&&m0.el.sem.tier, ...m0.front, ...hw0}));
     for(const m of ok){ done.add(m); memberOf[m.el.id]=m; m.memberOf=cid; elOf[m.id]=m.el.id; idOf[m.el.id]=m.id; idsOfEl[m.el.id]=[m.id];
       const at=m.el.sem&&m.el.sem.at; if((m.rack||'')!==(rack||'')) rackPos[m.id]=clean({rack:m.rack||defaultRack(m.site.racks).name, u:at}); else if(at) rackPos[m.id]=at; }
     memberOf[cf.el.id]={id:cid, isCluster:true}; elOf[cid]=cf.el.id; idOf[cf.el.id]=cid; idsOfEl[cf.el.id]=ok.map(m=>m.id);
@@ -4070,16 +4449,19 @@ function inferModel(){
     const e=d.el, nm=nameOf(e);
     out.push(clean({site:d.site?d.site.id:undefined, id:d.id, type:d.type, label:nm && nm!==d.id ? nm : undefined, sub:ownSub(e, d.type),
       group:d.group || (e.group && e.kind==='device' ? e.group : undefined), rack:d.rack, u:d.uh && d.uh!==MT[d.type].u ? d.uh : undefined,
-      views:e.sem&&e.sem.views, tier:e.sem&&e.sem.tier, ...d.front}));
+      views:e.sem&&e.sem.views, tier:e.sem&&e.sem.tier, ...d.front, ...(d.hwBase ? (b=>hwMerge(b, hw(e, true, b.ports)))(hw(idx[d.hwBase])) : hw(e))}));
     if(!memberOf[e.id]) memberOf[e.id]=d;
     elOf[d.id]=e.id; idOf[e.id]=d.id; idsOfEl[e.id]=[d.id];
     if(e.sem && e.sem.at) rackPos[d.id]=e.sem.at;
   }
   // 6b. generic components and VMs: shape, colour, icon, kind, docking ("on"), place in the site
   genInfer({out, elOf, idOf, memberOf, note, mark, label, sites});
+  hwOrder(out, src);   // a model with ports or PDUs: its own order of the devices (places and feeds stay as they are there)
+  for(const e of els) for(const r of (e.sem && Array.isArray(e.sem.ports) && e.sem.ports)||[]) if(r.d && (r.d[0]||r.d[1])) note('warn', `${label(e)}: the port group "${r.d[0]||r.g||r.d[1]}" is not applied`, e.id, [], r.g!=null ? 'What was typed is not understood, so its last valid value is used. Correct it under Ports in its properties.' : 'What was typed is not understood, so it is left out. Correct it under Ports in its properties.');
   // 7. fixed rack units: overhangs and overlaps are warnings; the later one is placed automatically in 3D
   const occ={};
   for(const d of devs){ const mid=d.id, v=rackPos[mid]; if(v==null || !d.site) continue;
+    if(MT[d.type].rackOnly && !d.uh){ if(typeof v==='number') delete rackPos[mid]; else { delete v.u; if(!Object.keys(v).length) delete rackPos[mid]; } continue; }   // a vertical PDU takes no unit
     const u=typeof v==='number'?v:v.u; if(u==null) continue;
     const rk=d.site.racks.find(x=>x.name===d.rack) || defaultRack(d.site.racks), h=d.uh || MT[d.type].u || 1, units=rk.units, key=d.site.id+'/'+rk.name, list=occ[key]=occ[key]||[];
     const drop=why=>{ if(typeof v==='number') delete rackPos[mid]; else { delete v.u; if(!Object.keys(v).length) delete rackPos[mid]; } note('warn', `${label(d.el)} at U${u} ${why}`, d.el.id, [['Place automatically',`clearat:${d.el.id}`]], 'It is placed automatically in Racks until this is fixed.'); };
@@ -4126,10 +4508,12 @@ function inferModel(){
   // 9. the model (racks: the site's named racks, left out for one plain "Rack 1"); carried over from the model the
   //    drawing came from: iso mode, iso notes
   const model={title:doc.title||'Untitled', ...lookScene(), ...(src.isoMode?{isoMode:src.isoMode}:{}),
-    sites:sites.map(s=>{ const rk=s.racks, plain=rk.length===1 && rk[0].name==='Rack 1' && rk[0].units===RACK_U && !rk[0].title;
+    sites:sites.map(s=>{ const rk=s.racks, plain=rk.length===1 && rk[0].name==='Rack 1' && rk[0].units===RACK_U && !rk[0].title && !rk[0].fill && !rk[0].pdus;
       return clean({id:s.id, name:s.name, sub:s.sub||undefined,
-        racks:plain ? undefined : rk.map((r,i)=>clean({name:r.name, units:r.units!==RACK_U?r.units:undefined, title:r.title, default:r.default && i>0 ? true : undefined}))}); }),
+        racks:plain ? undefined : rk.map((r,i)=>clean({name:r.name, units:r.units!==RACK_U?r.units:undefined, title:r.title, default:r.default && i>0 ? true : undefined, fill:r.fill, pdus:r.pdus||undefined}))}); }),
     devices:out, links, relations};
+  if(doc.language) model.language=doc.language;
+  if(rackSide()!=='front') model.rackSides=rackSide();
   if(Object.keys(linkTypes).length) model.linkTypes=linkTypes;
   if(Object.keys(rackPos).length) model.layout={rack:rackPos};
   l3ToModel(model);   // the 3D layout layer (layout.iso, layout.sites[id].iso, layout.isoLinks, layout.isoStyle)
@@ -4288,7 +4672,7 @@ function checkCmd(c){
 function updatePill(){
   const p=$('#pill'); if(!p || !doc) return; const r=DV.last;
   if(!r){ p.innerHTML=''; return; }
-  const n=checkCount(), nd=r.devs.filter(d=>(d.site || MT[d.type].cloud) && !(d.el.sem && d.el.sem.role==='none')).length;
+  const n=checkCount(), nd=r.devs.filter(d=>(d.site || MT[d.type].cloud) && !(d.el.sem && d.el.sem.role==='none') && !MT[d.type].rackOnly).length;
   p.innerHTML = n ? `<span class="wr">⚠ ${n} issue${n===1?'':'s'}</span><span class="mut">in 3D and Racks</span><span class="go">Show</span>`
     : nd ? `<span class="ok">✓ All ${nd} device${nd===1?'':'s'} show up in 3D and Racks</span><span class="go">Issues</span>` : `<span class="mut">Add devices (D) to see them in 3D and Racks</span>`;
   p.title='Open the Issues tab'; placeBars();
@@ -4302,6 +4686,7 @@ const evView={iso:null, racks:null};
 let cabs=[], evDrag=null, placesKey='', places={};
 function setView(t){
   if(t!=='2d' && !ENG){ toast('This file has no engine embedded (built with --no-engine)'); return; }
+  if(t!=='racks') RK=null;
   viewTab=t; const two=t==='2d'; if(t!=='iso'){ D3.pick=null; D3.first=null; D3.sel=null; PF3.sel=null; }   // 3D decorations: only in the 3D view
   evEl.hidden=two; document.body.classList.toggle('viewing', !two);
   if(!two && editing) endEdit();
@@ -4320,17 +4705,18 @@ function rackPlaces(){
   return places;
 }
 function renderEngine(){
+  if(evDrag && evDrag.mode==='rack') evDrag=null;   // the picture under a drag is replaced (an undo)
   if(viewTab==='2d' || !ENG) return;
   const sc=DV.scenes; if(!sc){ showErr('Not rendered (see Issues)'); return; }
   const sites=DV.last.model.sites; if(rackSite!=='all' && !sites.some(s=>s.id===rackSite)) rackSite='all';
-  const key=viewTab==='iso' ? 'iso' : rackSite==='all' ? 'racks' : 'rack-'+rackSite, scene=sc[key];
+  const base=viewTab==='iso' ? 'iso' : rackSite==='all' ? 'racks' : 'rack-'+rackSite, key=base+(viewTab==='racks' ? sideEnd() : ''), scene=sc[key] || (sc[base] instanceof Error ? sc[base] : null);
   if(!sites.length && viewTab==='racks'){ showErr('No site yet: draw a site frame (S) and put devices into it'); return; }
   if(!scene){ showErr('No such view: '+key); return; }
   if(scene instanceof Error){ showErr(scene.message+' (see Issues)'); return; }
   cabs=[];
   if(viewTab==='racks') for(const s of sites) if(rackSite==='all' || rackSite===s.id){ const v=sc['rack-'+s.id]; if(v && !(v instanceof Error)) v.racks.forEach((rk,i)=>cabs.push({site:s.id, rack:i+1, name:rackNameOf(s.id, i)})); }
   let out;
-  try{ engLoad(ownImages()); out=InfraEngine.build(scene, {audience:ENG.audience, ids:true}); }catch(err){ showErr(err.message); return; }
+  try{ engLoad(ownImages()); out=InfraEngine.build(scene, {audience:ENG.audience, ids:viewTab==='racks'?'edit':true}); }catch(err){ showErr(err.message); return; }
   evwrap.innerHTML=out.svg;
   const svg=evwrap.querySelector('svg'); svg.setAttribute('width', out.width); svg.setAttribute('height', out.height);
   // a device's glow lies over the platform it stands on (and its neighbours): it lets clicks through to them; a free glow
@@ -4338,7 +4724,7 @@ function renderEngine(){
   const I=viewTab==='iso' && iso3d();
   if(I) I.key.nodes.forEach((n, i)=>{ if(n.use==='glow' && !(typeof n.id==='string' && n.id.startsWith('deco:'))) for(const g of svg.querySelectorAll(`[data-n="${i}"]`)) g.setAttribute('pointer-events', 'none'); });
   evmsg.className=''; evmsg.textContent=viewTab==='iso' ? (D3.pick ? (D3.pick==='text'?'Click the floor in 3D to place the text':D3.pick==='span'?(D3.first?'Click the end point of the dimension arrow':'Click the start point of the dimension arrow on the floor'):D3.pick==='glow'?'Click the floor for a free glow, or a device for a glow under it':'Click a link in 3D for the air gap')+' (Esc cancels)' : MK.pick ? `Click a device, link or site in 3D to add the ${mkTypeName(MK.pick).toLowerCase()} (Esc cancels)` : '3D: generated live from the drawing · drag a device to place it · select a site to shape its zone, a link to route it · drag an annotation or decoration to move it · wheel pans, Ctrl+wheel zooms, Shift+1 fits')
-    : 'Racks: the racks of each site (site properties) · drag a device to another unit or rack (pins it there) · + Rack adds one · click to select';
+    : rackHint();
   if(!evView[viewTab]) fitEngine(out.width, out.height); else applyEv();
   highlightEngine();
 }
@@ -4352,6 +4738,7 @@ function highlightEngine(){
   const svg=evwrap.querySelector('svg'); if(!svg || !DV.last) return;
   svg.querySelectorAll('.wb-hl').forEach(x=>x.remove());
   const want=new Set(); for(const id of sel) for(const m of DV.last.idsOfEl[id]||[]) want.add(m);
+  if(viewTab==='racks' && RK && RK.pdu && !sel.size) want.add(RK.pdu);
   // one outline per drawn thing; in 3D the boxes of one device (a cluster's members) get one outline around them all,
   // in the last of their groups (drawn on top, moves along when the device is dragged)
   const I=viewTab==='iso' && iso3d(), groups=new Map();
@@ -4364,6 +4751,9 @@ function highlightEngine(){
       continue; }
     for(const g of gs){ try{ hl(g, g.getBBox()); }catch(_){} }
   }
+  { const c=rackCur(), ri=c && !RK.pdu ? cabs.findIndex(x=>x.site===c.st.id && x.rack===c.i+1) : -1; if(ri>=0) for(const g of svg.querySelectorAll(`[data-rack="${ri}"][data-uh]`)) hl(g, g.getBBox()); }   // the selected rack (its front and rear)
+  if(viewTab==='racks' && PT.group!=null && want.has(PT.mid)) for(const g of svg.querySelectorAll(`[data-id="${CSS.escape(PT.mid)}"] [data-port]`)) if(g.getAttribute('data-group')===PT.group && (PT.port==null || g.getAttribute('data-port')===PT.port)){ const b=g.getBBox();   // the marked port or group
+    g.insertAdjacentHTML('beforeend', `<rect class="wb-hl" x="${b.x-1}" y="${b.y-1}" width="${b.width+2}" height="${b.height+2}" rx="1.5" fill="#F2C230" fill-opacity="0.3" stroke="#F2C230" stroke-width="1.4" pointer-events="none"/>`); }
   mkHighlight(svg);   // the selected annotation (its label, not the leader)
   l3Handles(svg);     // the selected site's zone corners and move handle (3D layout)
 }
@@ -4380,35 +4770,96 @@ evEl.addEventListener('pointerdown', e=>{
     evDrag={mode:'mark', m, g:tg, sx:e.clientX, sy:e.clientY, base:mkViewOff(m, tg, u), u, moved:false}; if(MK.sel!==m.id){ MK.sel=m.id; sel=new Set(); showInspect(); buildTabs(); refreshPanel(); highlightEngine(); } return; } }
   { const d3=l3Down(e, svg, tg, id); if(d3){ e.preventDefault(); try{ getSelection().removeAllRanges(); }catch(_){} evDrag=d3; return; } }   // 3D layout: a device, a zone corner, a site
   if(viewTab==='racks' && tg && tg.hasAttribute('data-u') && svg){
-    const ri=+tg.getAttribute('data-rack'), cab=svg.querySelector(`[data-rack="${ri}"][data-uh]`);
-    const boxes=[...svg.querySelectorAll('[data-rack][data-uh]')].map(c=>{ const b=c.getBBox(); return {ri:+c.getAttribute('data-rack'), x:b.x, w:b.width, units:+c.getAttribute('data-units')}; });
-    evDrag={mode:'rack', g:tg, id, u0:+tg.getAttribute('data-u'), h:+tg.getAttribute('data-h'), ri, uh:+cab.getAttribute('data-uh'), p0:userPt(svg, e.clientX, e.clientY), moved:false, boxes};
+    const ri=+tg.getAttribute('data-rack'), cab=svg.querySelector(`[data-rack="${ri}"][data-uh]`), port=e.target.closest('[data-port]');
+    const boxes=[...svg.querySelectorAll('[data-rack][data-uh]')].map(c=>{ const b=c.getBBox(); return {ri:+c.getAttribute('data-rack'), side:sideOf(c), x:b.x, w:b.width, units:+c.getAttribute('data-units')}; });
+    evDrag={mode:'rack', g:tg, id, port, u0:+tg.getAttribute('data-u'), h:+tg.getAttribute('data-h'), ri, uh:+cab.getAttribute('data-uh'), p0:userPt(svg, e.clientX, e.clientY), moved:false, boxes, svg, seen:new Map()};
     return;
   }
   evDrag={mode:'pan', sx:e.clientX, sy:e.clientY, v:{...evView[viewTab]}, id, moved:false, tgt:e.target}; evEl.classList.add('dragging');
 });
+// the drawn side a part of the Racks view belongs to; with front and rear side by side every rack is there twice
+const sideOf=g=>g.getAttribute('data-side')||'front';
+/* A device dragged in the Racks view, live: at every new unit the drop is tried out on a copy of the drawing
+   (rackTrial with the code of the real drop, rackDrop), and the drawn fronts and blanking panels move to where the
+   engine puts them, so the drop shows nothing new. They are moved (not drawn again: a 42 U rack is some 2000 SVG nodes);
+   only the labels beside the racks are drawn anew, because they push each other apart. Front and rear side by side: both
+   drawings of a device move, each in its own cabinet ("key" = rack index + side). */
+function rackLift(d){
+  const svg=d.svg, NS='http://www.w3.org/2000/svg', g=cls=>{ const x=document.createElementNS(NS,'g'); if(cls) x.setAttribute('class', cls); return x; };
+  svg.querySelectorAll('.wb-hl').forEach(x=>x.remove());
+  // above all cabinets: a front keeps its place but may move over another cabinet
+  const top=g(), blanks=g(), devs=g(), over=g(); top.append(blanks, devs, over); svg.appendChild(top);
+  d.x={}; for(const c of svg.querySelectorAll('[data-rack][data-uh]')) d.x[c.getAttribute('data-rack')+sideOf(c)]={x:+c.getAttribute('data-x')+(+c.getAttribute('data-bay')||0), tr:(c.querySelector('g[transform]')||c).getAttribute('transform')||''};
+  const layer=(to, key)=>{ const l=g(); l.setAttribute('transform', d.x[key].tr); to.appendChild(l); return l; };
+  const take=(to, sel0, f)=>{ for(const b of d.boxes){ const key=b.ri+b.side, l=layer(to, key); for(const n of [...svg.querySelectorAll(`[data-rack="${b.ri}"]${sel0}`)]){ if(sideOf(n)!==b.side) continue; const o={g:n, key, ri:b.ri, side:b.side, u:+n.getAttribute('data-u'), h:+n.getAttribute('data-h')||1}; l.appendChild(n); f(o); } } };
+  d.blanks=[]; d.spare={}; d.devs=new Map(); d.own=[];
+  take(blanks, '[data-blank]', o=>{ if(o.g.getAttribute('data-blank')==='spare') d.spare[o.key]=o; else { o.g.classList.add('rvmove'); d.blanks.push(o); } });
+  take(devs, '[data-id][data-u]', o=>{ const id=o.g.getAttribute('data-id'), el=DV.last.elOf[id]; if(id===d.id) d.own.push(o); else o.g.classList.add('rvmove'); if(!d.devs.has(el)) d.devs.set(el, []); d.devs.get(el).push(o); });
+  // the dragged front on top, with the outline of a selection; the labels and annotations over the fronts
+  for(const n of [...svg.querySelectorAll('[data-callouts],[data-id^="note:"]')]) over.appendChild(n);
+  for(const o of d.own){ layer(top, o.key).appendChild(o.g); const b=o.g.getBBox(); o.g.insertAdjacentHTML('beforeend', `<rect class="wb-hl" x="${b.x-3}" y="${b.y-3}" width="${b.width+6}" height="${b.height+6}" rx="4" fill="none" stroke="#F2C230" stroke-width="2.5" pointer-events="none"/>`); }
+  d.labels=over; d.notes=[...over.querySelectorAll('[data-id^="note:"]')]; d.calls=[...over.querySelectorAll('[data-callouts]')]; d.drawn='start';
+  void svg.getBoundingClientRect();   // styles known before the first move: it is animated, too
+}
+// the drop at a unit, tried out once: { at: where each device goes, free: the empty units of each rack, labels, error }
+function rackPreview(d, t){
+  const key=cabs.indexOf(t.info)+':'+t.u; if(d.seen.has(key)) return d.seen.get(key);
+  let p;
+  try{
+    const x=rackTrial(()=>rackDrop(d.id, {site:t.info.site, rack:t.info.rack, name:t.info.name, u:t.u}, t.hits)), err=rackError(x.scenes);
+    if(err) p={error:`Not here: ${rackWhy(err, x.r)}`};
+    else {
+      const scene=x.scenes[(rackSite==='all' ? 'racks' : 'rack-'+rackSite)+sideEnd()], svg=InfraEngine.build(scene, {audience:ENG.audience, ids:'edit'}).svg;
+      p={at:new Map(), free:[], labels:[]};
+      const X={}; for(const m of svg.matchAll(/<g data-rack="(\d+)" data-uh="[^"]*"[^>]*? data-x="([^"]*)"(?: data-bay="([^"]*)")?(?: data-side="(\w+)")?/g)) X[m[1]+(m[4]||'front')]=+m[2]+(+m[3]||0);
+      for(const m of svg.matchAll(/<g data-callouts="(\d+)"(?: data-side="(\w+)")?>([\s\S]*?)<\/g>/g)){ const key=m[1]+(m[2]||'front'); p.labels.push(`<g transform="translate(${r1(d.x[key].x-X[key])} 0)">${m[3]}</g>`); }
+      scene.racks.forEach((rk,ri)=>{ const used=new Set();
+        for(const it of rk.items){ const h=it.height||(InfraEngine.MODEL_UNITS||{})[it.use]||1; p.at.set(x.r.elOf[it.id], {ri, u:it.u, id:it.id}); for(let u=it.u; u<it.u+h; u++) used.add(u); }
+        p.free[ri]=rk.fill==='empty' ? [] : Array.from({length:rk.units}, (_,k)=>k+1).filter(u=>!used.has(u)); });
+    }
+  }catch(err){ console.error(err); p={error:err.message}; }
+  d.seen.set(key, p); return p;
+}
+// the fronts, blanking panels and labels at their places of a preview (null: as they are)
+function rackShow(d, p){
+  if(d.drawn===p) return; d.drawn=p;
+  const move=(o, ri, u)=>{ const dx=d.x[ri+o.side].x-d.x[o.key].x, dy=(o.u-u)*d.uh; o.g.style.transform=dx||dy ? `translate(${dx}px,${dy}px)` : ''; };
+  for(const [el,l] of d.devs) for(const o of l){ if(d.own.includes(o)) continue; const a=p && p.at.get(el); move(o, a?a.ri:o.ri, a?a.u:o.u); }
+  d.boxes.forEach(b=>{   // a blanking panel whose unit stays empty stays; the others go, in their order, to the units that become empty
+    const key=b.ri+b.side, mine=d.blanks.filter(o=>o.key===key), free=p ? p.free[b.ri]||[] : mine.filter(o=>!o.extra).map(o=>o.u), need=new Set(free), stay=mine.filter(o=>!o.extra && need.delete(o.u));
+    const rest=mine.filter(o=>!stay.includes(o)), to=[...need].sort((x,y)=>x-y);
+    while(rest.length<to.length && d.spare[key]){ const s=d.spare[key], n=s.g.cloneNode(true); n.setAttribute('data-blank',''); n.style.display=''; s.g.parentNode.appendChild(n); const o={g:n, key, ri:b.ri, side:b.side, u:1, h:1, extra:true}; d.blanks.push(o); rest.push(o); }
+    for(const o of stay){ o.g.style.display=''; move(o, o.ri, o.u); }
+    rest.forEach((o,k)=>{ o.g.style.display=k<to.length ? '' : 'none'; if(k<to.length) move(o, o.ri, to[k]); }); });
+  for(const n of d.notes){ const m=mkById(n.getAttribute('data-id').slice(5)), f=m && m.on, l=f && d.devs.get(m.el), o=l && (l.find(x=>x.side==='front') || l[0]), a=o && p && p.at.get(m.el); n.style.transform=a ? `translate(${d.x[a.ri+o.side].x-d.x[o.key].x}px,${(o.u-a.u)*d.uh}px)` : ''; }
+  d.labels.querySelectorAll('.rvl').forEach(x=>x.remove()); for(const c of d.calls) c.style.display=p ? 'none' : '';
+  if(p) d.labels.insertAdjacentHTML('afterbegin', `<g class="rvl">${p.labels.join('')}</g>`);
+}
+// Esc, or a drop that is not possible: everything where it was
+function rackCancel(){ const d=evDrag; evDrag=null; evEl.classList.remove('dragging'); if(d && d.moved) renderEngine(); }
 function rackTarget(e, d){
   const svg=evwrap.querySelector('svg'), p=userPt(svg, e.clientX, e.clientY);
-  const du=Math.round((d.p0.y-p.y)/d.uh), src=d.boxes.find(b=>b.ri===d.ri), c=d.boxes.find(b=>p.x>=b.x && p.x<=b.x+b.w) || src;
+  const du=Math.round((d.p0.y-p.y)/d.uh), src=d.boxes.find(b=>b.ri===d.ri && b.side===sideOf(d.g)), c=d.boxes.find(b=>p.x>=b.x && p.x<=b.x+b.w) || src;
   const u=d.u0+du, info=cabs[c.ri], from=cabs[d.ri];
   let warn=null; const hits=[];
   if(!info || !from) warn='unknown rack';
   else if(u<1 || u+d.h-1>c.units) warn=`${d.id} does not fit at U${u} (${info.name} has ${c.units} U)`;
-  else for(const o of svg.querySelectorAll(`[data-rack="${c.ri}"][data-id][data-u]`)){ if(o===d.g) continue;
-    const ou=+o.getAttribute('data-u'), oh=+o.getAttribute('data-h'); if(u<=ou+oh-1 && ou<=u+d.h-1) hits.push(o.getAttribute('data-id')); }
-  return {du, dx:c.x-src.x, u, info, from, warn, hits};
+  else for(const o of svg.querySelectorAll(`[data-rack="${c.ri}"][data-id][data-u]`)){ if(o.getAttribute('data-id')===d.id) continue;
+    const ou=+o.getAttribute('data-u'), oh=+o.getAttribute('data-h'); if(u<=ou+oh-1 && ou<=u+d.h-1 && !hits.includes(o.getAttribute('data-id'))) hits.push(o.getAttribute('data-id')); }
+  return {du, moved:c.ri!==d.ri, ri:c.ri, u, info, from, warn, hits};
 }
 evEl.addEventListener('pointermove', e=>{
-  const d=evDrag; if(!d) return;
+  const d=evDrag; if(!d){ if(viewTab==='racks' && !evmsg.classList.contains('err')){ const t=portTip(e.target)||rackHint(); if(evmsg.textContent!==t) evmsg.textContent=t; } return; }   // a port: its name in the line at the bottom
   if(d.mode==='mark'){ const z=(evView.iso||{z:1}).z, dx=(e.clientX-d.sx)/z, dy=(e.clientY-d.sy)/z; if(Math.hypot(e.clientX-d.sx, e.clientY-d.sy)>3) d.moved=true;
     d.g.setAttribute('transform', `translate(${r1(dx)} ${r1(dy)})`); const o=[d.base[0]+dx/d.u, d.base[1]+dy/d.u], def=mkDefOff(d.m,'iso'), near=Math.hypot(o[0]-def[0], o[1]-def[1])<0.45;
     evmsg.className=''; evmsg.textContent=`${mkLabel(d.m)}: ${near?'snaps back to its anchor':`offset ${mkR2(o[0])}, ${mkR2(o[1])}`}`; return; }
   if(d.mode.startsWith('l3-')){ if(d.mode!=='l3-none') l3Move(e, d); return; }
   if(d.mode==='pan'){ const v=evView[viewTab]; v.x=d.v.x+e.clientX-d.sx; v.y=d.v.y+e.clientY-d.sy; if(Math.hypot(e.clientX-d.sx, e.clientY-d.sy)>3) d.moved=true; applyEv(); return; }
-  const t=rackTarget(e, d); if(t.du || t.dx) d.moved=true;
-  d.g.setAttribute('transform', `translate(${t.dx} ${-t.du*d.uh})`); d.g.style.opacity=t.warn?0.45:0.85;
-  const other=t.info && t.from && t.info.site!==t.from.site ? ` · moves it to site ${t.info.site} in the drawing` : '';
-  evmsg.className=t.warn?'err':''; evmsg.textContent=t.warn || `${d.id}: ${t.info?t.info.name:'?'} · U${t.u}${t.hits.length?` · ${t.hits.join(', ')} make room (placed automatically)`:''}${other}`;
+  const t=rackTarget(e, d); if(!d.moved){ if(!t.du && !t.moved) return; d.moved=true; rackLift(d); evEl.classList.add('dragging'); }
+  const back=!t.du && t.info===t.from, p=t.warn || back ? null : rackPreview(d, t), no=t.warn || (p && p.error);   // back at its place: nothing changes
+  rackShow(d, no ? null : p);
+  for(const o of d.own){ o.g.style.transform=`translate(${d.x[t.ri+o.side].x-d.x[o.key].x}px,${-t.du*d.uh}px)`; o.g.style.opacity=no?0.45:''; }
+  evmsg.className=no?'err':''; evmsg.textContent=no || (back ? `${d.id}: ${t.info.name} · U${t.u} (as it was)` : rackDragText(d, t, p))+' · Esc cancels';
 });
 evEl.addEventListener('pointerup', e=>{
   const d=evDrag; evDrag=null; evEl.classList.remove('dragging'); if(!d) return;
@@ -4419,39 +4870,56 @@ evEl.addEventListener('pointerup', e=>{
   if(d.mode==='pan' && !d.moved && MK.pick && viewTab==='iso'){ const el=mkElNear(e.clientX, e.clientY, e.target); if(el) mkAdd(MK.pick, el); else toast('Click a device, link or site'); return; }
   if(d.mode==='pan' && !d.moved && viewTab==='iso' && !(d.id) && MK.sel){ MK.sel=null; refreshPanel(); highlightEngine(); }
   if(d.mode==='pan' && !d.moved && viewTab==='iso' && !d.id){ const el=mkElAtIso(d.tgt || e.target); /* the press target: pointer capture retargets the release */ if(el && idx[el] && (idx[el].kind==='link' || isSiteEl(idx[el]))){ MK.sel=null; sel=new Set([el]); showInspect(); $('#panel').classList.remove('collapsed'); buildTabs(); placeBars(); refreshPanel(); highlightEngine(); return; } }
-  if(d.mode==='rack' && d.moved){ const t=rackTarget(e, d); if(t.warn){ toast(t.warn, 3000); renderEngine(); return; } writeRack(d.id, {site:t.info.site, rack:t.info.rack, name:t.info.name, u:t.u}, t.hits); return; }
+  if(d.mode==='pan' && !d.moved && viewTab==='racks' && !d.id){ const c=d.tgt && d.tgt.closest && d.tgt.closest('[data-rack][data-uh]'); if(c){ selectRack(+c.getAttribute('data-rack')); return; } }   // a rack
+  if(d.mode==='rack' && d.moved){ const t=rackTarget(e, d), back=!t.du && t.info===t.from, no=t.warn || (!back && rackPreview(d, t).error); if(no || back){ if(no) toast(no, 3000); renderEngine(); return; } writeRack(d.id, {site:t.info.site, rack:t.info.rack, name:t.info.name, u:t.u}, t.hits); return; }
   if(d.mode==='pan' && !d.moved && viewTab==='iso' && d.id && !MK.pick && l3PlatSelect(d.id)) return;   // a platform in 3D
-  if(!d.moved) selectFromView(d.id);
+  if(!d.moved) selectFromView(d.id, viewTab==='racks' && (d.port || d.tgt && d.tgt.closest && d.tgt.closest('[data-port]')));
 });
+// what a drag in the Racks view does, in words
+function rackDragText(d, t, p){
+  const moved=[]; for(const [el,[o]] of d.devs){ const a=p.at.get(el); if(!d.own.includes(o) && a && (a.ri!==o.ri || a.u!==o.u)) moved.push(a.id); }
+  const loose=t.hits.filter(h=>{ const e=idx[DV.last.elOf[h]]; return e && e.sem && e.sem.at; }), few=l=>l.slice(0,3).join(', ')+(l.length>3?` +${l.length-3}`:'');
+  return `${d.id}: ${t.info.name} · U${t.u}${moved.length?` · ${few(moved)} move${moved.length===1?'s':''}`:''}${loose.length?` · ${few(loose)} no longer fixed`:''}${t.info.site!==t.from.site?` · moves it to site ${t.info.site} in the drawing`:''}`;
+}
 // a click in Iso / Racks selects the drawing element and opens its properties
-function selectFromView(mid){
-  D3.sel=null; PF3.sel=null;
+evEl.addEventListener('pointercancel', ()=>{ if(evDrag && evDrag.mode==='rack') rackCancel(); });
+function selectFromView(mid, port){
+  D3.sel=null; PF3.sel=null; RK=null; PT.mid=PT.group=PT.port=null;
+  if(port){ PT.mid=mid; PT.group=port.getAttribute('data-group'); PT.port=port.getAttribute('data-port'); SEC_OPEN.ports=true; }   // its row in the panel and the port in the picture are marked
+  if(viewTab==='racks'){ const p=mid && pduGen(mid); if(p){ selectRack(p.ri, mid); return; } }   // a PDU that belongs to its rack
   if(mid && mid.startsWith('note:') && mkById(mid.slice(5))){ mkSelect(mid.slice(5)); return; }   // an annotation (Racks)
   MK.sel=null;
   const eid=mid && DV.last && DV.last.elOf[mid];
   sel = eid && idx[eid] ? new Set([eid]) : new Set();
   if(sel.size){ showInspect(); $('#panel').classList.remove('collapsed'); buildTabs(); placeBars(); }
   refreshPanel(); highlightEngine();
+  if(port){ const r=pbody.querySelector('.ptr.sel'); if(r) r.scrollIntoView({block:'nearest'}); }
 }
 // a device dragged in the Racks view: it is pinned to that rack (by name) at that unit; fixed devices it lands on
 // lose their unit (placed automatically); into another site's rack = the element moves into that site's frame
-function writeRack(mid, to, hits){
-  const r=DV.last, eid=r && r.elOf[mid], e=eid && idx[eid]; if(!e) return false;
-  const d=r.devs.find(x=>x.el===e), moved=[];
+// (also run on a copy of the drawing, rackTrial: elements by id, nothing but the drawing is touched)
+function rackDrop(mid, to, hits){
+  const r=DV.last, eid=r && r.elOf[mid], e=eid && idx[eid]; if(!e) return null;
+  const d=r.devs.find(x=>x.el.id===eid), moved=[];
   if(d && d.site && to.site!==d.site.id){
     const s=r.sites.find(x=>x.id===to.site);
-    if(s && s.f){ const par=e.parent && idx[e.parent]; if(par && par.role==='cluster') moved.push(`out of "${par.label}"`);
-      if(s.f.el.kind==='group'){ e.parent=s.f.el.id; placeInGroup(s.f.el, e); } else { const b=bounds(s.f.el); moveTree(e, b.x+30-e.x, b.y+b.h-e.h-30-e.y); e.parent=null; }
-      if(e.sem) delete e.sem.site; reindex(); ensureOrder(); moved.push(`into ${s.name}`); }
+    const f=s && s.f && idx[s.f.el.id];
+    if(f){ const par=e.parent && idx[e.parent]; if(par && par.role==='cluster') moved.push(`out of "${par.label}"`);
+      if(f.kind==='group'){ e.parent=f.id; placeInGroup(f, e); } else { const b=bounds(f); moveTree(e, b.x+30-e.x, b.y+b.h-e.h-30-e.y); e.parent=null; }
+      if(e.sem) delete e.sem.site; reindex(); ensureOrder(); hwLeave(); moved.push(`into ${s.name}`); }
   }
   const name=to.name || rackNameOf(to.site, (to.rack||1)-1);
   e.sem=Object.assign({}, e.sem, {rack:name, at:to.u});
   for(const hid of hits||[]){ const o=idx[r.elOf[hid]]; if(o && o.sem && o.sem.at){ delete o.sem.at; if(!Object.keys(o.sem).length) delete o.sem; } }
-  sel=new Set([e.id]); commit(); derive(); refreshPanel();
+  return {e, name, moved};
+}
+function writeRack(mid, to, hits){
+  const x=rackDrop(mid, to, hits); if(!x) return false; const {e, name, moved}=x;
+  RK=null; sel=new Set([e.id]); commit(); derive(); refreshPanel();
   toast(`${mid}: ${name} · U${to.u} (pinned)${moved.length?' · moved '+moved.join(' ')+' in the drawing':''}`, 2600);
   return true;
 }
-function showInRacks(e){ derive(); const mid=(DV.last.idsOfEl[e.id]||[])[0], p=mid && rackPlaces()[mid]; rackSite=p?p.site:'all'; evView.racks=null; sel=new Set([e.id]); setView('racks'); }
+function showInRacks(e){ derive(); const mid=(DV.last.idsOfEl[e.id]||[])[0], v=mid && pduPlace(mid), p=mid && rackPlaces()[mid]||v; if(v && rackSide()==='front') toast('Vertical PDUs are at the rear: switch to Rear or Both', 3200); rackSite=p?p.site:'all'; evView.racks=null; sel=new Set([e.id]); setView('racks'); }
 window.addEventListener('resize', ()=>{ if(viewTab!=='2d') applyEv(); });
 
 /* ---------- 3D layout layer: direct editing in the 3D view ----------
@@ -5169,6 +5637,7 @@ function mergeModel(m){
   const update=(el, fe)=>{ for(const k of ['label','sub']) if(fe[k]!=null && fe[k]!=='') el[k]=fe[k];
     if(el.kind==='device'){ if(fe.type && (MT[fe.type] || !MT[el.type])) el.type=fe.type; for(const k of ['asset','brand']) if(fe[k]) el[k]=fe[k]; else if(!el.img) delete el[k];
       const keep=el.sem?{role:el.sem.role, site:el.sem.site, share:el.sem.share, nokw:el.sem.nokw}:{}; el.sem=nz(clean({...keep, ...(fe.sem||{})})); if(!el.sem) delete el.sem; }
+    else if(el.kind==='group'){ const s={...(el.sem||{})}; for(const k of HW) delete s[k]; el.sem=nz({...s, ...(fe.sem||{})}); if(!el.sem) delete el.sem; }   // the hardware of a cluster
     if(isGen(fe)){ for(const k of ['shape','icon','color','role']) if(fe[k]!=null) el[k]=fe[k]; else delete el[k]; if(!fe.dock){ delete el.dock; delete el.dockOrd; } }   // generic: its look; docking below
     if(fe.mid) el.mid=fe.mid; };
   const added=new Map();
@@ -5227,6 +5696,8 @@ function mergeModel(m){
   }
   const dropL=[]; for(const [key, ls] of now) if(!want.has(key)) dropL.push(...ls.map(l=>l.id));
   if(dropL.length) removeIds(dropL);
+  if(m.rackSides!=null){ if(m.rackSides==='front') delete doc.rackSides; else doc.rackSides=m.rackSides; buildViewbar(); }   // a model without it keeps the drawing's
+  HWP.clear();   // what left its cluster has the ports the model says
   doc.source={model:m}; if(!doc.title || doc.title==='Untitled') doc.title=m.title||doc.title;
   reindex(); ensureOrder(); layout(); sel=new Set(); commit(); render(); refreshPanel(); derive();
   const msg=`Model merged: ${stats.kept} kept in place, ${stats.added} added, ${stats.moved} moved, ${stats.removed} removed${dropL.length?`, ${dropL.length} links removed`:''}${stats.links?`, ${stats.links} links added`:''} (Ctrl+Z undoes)`;
@@ -5248,7 +5719,7 @@ window.addEventListener('load', ()=>{
 applyCanvasLook();
 
 /* ---------- init ---------- */
-$('#symdefs').insertAdjacentHTML('beforeend', `<g id="wbsyms">${SYMBOLS}</g>`);   // redrawn dark for a dark canvas (applyCanvasLook)
+$('#symdefs').insertAdjacentHTML('beforeend', `<g id="wbsyms">${SYMBOLS}${SYMBOL_PDU}</g>`);   // redrawn dark for a dark canvas (applyCanvasLook)
 // a resize places the bars again and, until the user zooms or pans, refits the drawing (a small pane at first load)
 let rzT=0; window.addEventListener('resize', ()=>{ placeBars(); render(); clearTimeout(rzT); rzT=setTimeout(()=>{ placeBars(); if(!userView && viewTab==='2d') fitView(); else if(viewTab!=='2d' && evView[viewTab] && !evDrag) { evView[viewTab]=null; renderEngine(); } }, 90); });
 document.addEventListener('pointerdown', ev=>{ if(!ev.target.closest('#menu') && !ev.target.closest('#b-menu')) closeMenu(); });

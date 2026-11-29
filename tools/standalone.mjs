@@ -15,6 +15,7 @@ import { brands } from '../engine/scene.mjs';
 import { libraryDir } from '../engine/library.mjs';
 import { editorRender } from './editor-core.mjs';
 import { slug } from './vssx.mjs';
+import { applyLanguage } from '../engine/workspace.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const toPosix = p => p.split(path.sep).join('/');
@@ -210,8 +211,9 @@ export function editorData(doc, audience, { extraLib = [] } = {}) {
   return { text, base64, images, failed };
 }
 
-export function editorFile(modelFile, { audience: audience0, out, runtime } = {}) {
+export function editorFile(modelFile, { audience: audience0, out, runtime, language, workspace } = {}) {
   const file = path.resolve(modelFile), { doc, name, audience: embedded } = readModel(file);
+  applyLanguage(doc.model ?? doc, { flag: language, workspace, file });   // the language of the pictures (the classic editor's own texts are English)
   const audience = audience0 ?? embedded ?? 'extern';
   if (!['intern', 'extern'].includes(audience)) throw new Error('--audience must be intern or extern');
   const stem = name.replace(/(\.model)?\.json$/i, '');
@@ -245,17 +247,17 @@ ${engine}</script>`);
 //              as input is always rebuilt as a whiteboard page
 export async function editorCli(argv, { runtime, kit } = {}) {
   const opt = k => { const i = argv.indexOf(k); return i < 0 ? undefined : argv[i + 1]; };
-  const valued = ['--out', '--audience', '--library', '--embed', '--views', '--budget-mb', '--stencils', '--lib', '--workspace'];
+  const valued = ['--language', '--out', '--audience', '--library', '--embed', '--views', '--budget-mb', '--stencils', '--lib', '--workspace'];
   const model = argv.find((a, i) => !a.startsWith('--') && !valued.includes(argv[i - 1]));
   try {
-    if (!model) throw new Error('usage: editor <model.json | file.editor.html | file.whiteboard.html> [--out <file>] [--audience intern|extern] [--extract] [--whiteboard]');
+    if (!model) throw new Error('usage: editor <model.json | file.editor.html | file.whiteboard.html> [--out <file>] [--audience intern|extern] [--language en|de] [--extract] [--whiteboard]');
     if (argv.includes('--extract')) { console.log(JSON.stringify(extractModel(model, { out: opt('--out'), stencils: opt('--stencils'), lib: opt('--lib') }))); return 0; }
     const wbInput = /\.html?$/i.test(model) && fs.existsSync(model) && /<script type="application\/json" id="wb-doc">/.test(fs.readFileSync(model, 'utf8'));
     if (argv.includes('--whiteboard') || wbInput) {
       const { whiteboardCli } = await import('./whiteboard.mjs');
       return whiteboardCli(argv.filter(a => a !== '--whiteboard'), { runtime, kit });
     }
-    console.log(JSON.stringify(editorFile(model, { audience: opt('--audience'), out: opt('--out'), runtime })));
+    console.log(JSON.stringify(editorFile(model, { audience: opt('--audience'), out: opt('--out'), language: opt('--language'), workspace: opt('--workspace'), runtime })));
     return 0;
   } catch (e) {
     console.log(JSON.stringify({ ok: false, error: e.message }));

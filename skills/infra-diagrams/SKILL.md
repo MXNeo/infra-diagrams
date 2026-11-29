@@ -9,6 +9,27 @@ Describe the environment in sentences → scene (JSON) → `node infra-diagrams.
 renderer is available). Deterministic: the same scene gives a byte-identical SVG. Only Node.js ≥ 18, no installation.
 Answer the user in the language they write in; labels in the scene follow the user's language too.
 
+## Language of the result: German or English
+
+Everything the tools write themselves (legends, roles such as "Backup server", titles of pods and racks, "U" / "HE",
+the whole interactive page, the whiteboard's menus and panels, the labels of the Visio shape data) exists in English
+(`"en"`, default) and German (`"de"`). **One setting decides for all outputs of a diagram**; decide it before drawing:
+
+1. The user names a language ("auf Deutsch", "in English", "Beschriftung englisch") → that one, also when they write
+   in the other. 2. Else the default of the workspace (`defaults.language` in `infra-diagrams.json`). 3. Else the
+   language the user writes in. 4. Only when it is really unclear (mixed, or for other readers) ask one line:
+   "German or English labels?" / "Beschriftung auf Deutsch oder Englisch?".
+- **Set it** as `"language": "de"` in the model (`"model": { "language": "de", … }`), in a hand-written scene at its top
+  level; once for a team as `"defaults": { "language": "de" }` in `infra-diagrams.json`. For a single run:
+  `--language de` on `model`, `render`, `interactive` and `editor` (with `--whiteboard`). Order: flag, model, workspace.
+  `model`, `interactive` and `editor` read the workspace's default with `--workspace work/B` or when the model lies in it.
+- It applies to 2D, 3D and rack pictures, the whiteboard, the interactive page and Visio (`vsdx export` takes it from
+  the scenes). The whiteboard's menu (☰ › Sprache / Language) switches page and drawing; the choice is saved in the
+  drawing and comes back in the model (`--extract`).
+- **Your own texts are not translated:** labels, site names, `sub`, `group`, link labels, steps and annotations stay as
+  written, so write them in the chosen language (German: "Hauptrechenzentrum", "Nächtliche Backup-Kopie"). Keys, ids,
+  CLI output and file names stay English.
+
 ## Files of this skill
 
 | File | Content |
@@ -139,7 +160,7 @@ Device fronts from stencils only if the user names a stencil folder and its lice
    `stencil index work/A/<download> --stencils work/A --workspace work/B --json`, then search again.
 5. **Write the scene** to `work/B/scenes/<name>.json`: format from `README.md`, building blocks from `catalog.md`,
    template from `examples.md`, rules from `LESSONS.md`. Device fronts with `"asset": "lib:<vendor>/<slug>"`.
-   Design, colours, link types, legend and audience come from `defaults` in `infra-diagrams.json`; set in the scene
+   Design, colours, link types, legend, language and audience come from `defaults` in `infra-diagrams.json`; set in the scene
    only what should differ (the scene wins). To change an existing diagram: fetch `scenes/<name>.json`.
 6. **Render:** `node infra-diagrams.mjs render work/B/scenes/<name>.json --workspace work/B --json`
    (`--audience intern` for internal versions). Library, logo clearances and `out/` come from the workspace; a
@@ -268,6 +289,22 @@ Decide once per request (details and the full vocabulary: `iso-layer.md`):
   <name>.model.json --out <name>.art.iso.json` (a free scene, every node keeps `"model": "<ref>"`), refine it, and
   after later model changes `model diff <art>` / `model apply <art> --out <art2>`. 3D then no longer follows the
   model by itself; say so.
+
+## Racks from the rear (ports, PDUs)
+
+Only when the user asks for the rear, for ports, NICs or PDUs: `"rackSides": "rear"` (or `"both"`) in the model, scenes
+`<name>-racks-rear.json`, `-rack-<site>-rear.json`. Minimal: `"racks": [{ "units": 42, "pdus": 2 }]` and no `ports` (presets,
+drawn pale and labelled "assumed"). Usual: `"ports": { "nic1": "2x25G SFP28", "{a,b}.fc": "4x32G FC", "eth1/1-48": "25G SFP28",
+"bmc": 1, "psu": 2 }` once per device or cluster; a member that differs: `{ "id": "hv-a3", "ports": { "nic2": "2x100G QSFP28",
+"fc": null } }`. `"mount": "rear"` only when the user says a switch has its ports at the rear. Other PDUs: devices of
+type `pdu` (`feed`, `u` 0 | 1 | 2).
+
+- **Never invent port data.** Take it from what the user gave (text, BOM, inventory); write nothing for what you do not
+  know and say which devices are drawn from presets. Presets are assumptions, not facts.
+- Ask once, in one question, when the user wants the rear and gave no ports: "Which cards and ports do the servers,
+  switches and storage have? Without them I draw typical rears, marked as assumed."
+- Cables and power cords are not drawn. Addresses stay in the details, under the same port names (`details.md`).
+- The whiteboard shows and edits all of this (Racks: Front | Rear | Both, Inspect › Ports); a returned page's model has it.
 
 ## Adjusting by hand (standalone editor)
 

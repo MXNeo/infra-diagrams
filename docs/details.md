@@ -65,6 +65,12 @@ export reads them, and only at the level you choose ([export levels](#export-lev
 | `virtual` | the virtual layer: a file name (relative to the details file) or the object, see [Virtual layer](#virtual-layer) |
 | `devices.<id>.ai` | list of the fields above that an assistant filled in and nobody has confirmed yet (`hostname`, `role`, `os`, `mgmt`, `interfaces`, `notes`, `docs`); the page marks them **suggested** |
 
+**Ports and interfaces:** the hardware (which ports a device has, with speed and connector) is in the model, `ports` of
+the device (README, "Ports, PDUs and the racks from the rear"). Addresses, VLANs, modes and bonds are here. There is no
+second description of a port: an entry in `interfaces` uses the **same name** (`nic1/1`, `lom1`, `eth1/49`, `a.fc1`), and
+`speed` only says what the link runs at when that differs from the port. Logical interfaces (a bond, `vmk0`, `vlan20`)
+have no port. Nothing is checked between the two yet.
+
 Addresses are IPv4 or IPv6; the range checks work on IPv4. Keep every field optional except the ids: a device with
 only `role` and `notes` is fine.
 

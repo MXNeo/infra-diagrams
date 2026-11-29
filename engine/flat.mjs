@@ -784,7 +784,7 @@ export function build2d(scene, { candidate, audience, ids, geometry } = {}) {
   if (scene.legend) {
     const style = merge(styleParams('legend', th), isObj(scene.legend) ? scene.legend : {});
     const entries = [...used, ...(scene.legend.items ?? [])];
-    if (style.at) {
+    if (style.at && !entries.length) { /* a model without links: nothing to explain */ } else if (style.at) {
       const F = style.font ?? 15, [x, y] = style.at.map(v => v * u);
       const w = F * 2.2 + F * 2.6 + F * 0.8 + Math.max(...entries.map(e => String(e.text).length)) * F * 0.5 * fw;
       const h = (style.title === '' || style.title === false ? F * 0.6 : F * 2.2) + entries.length * F * 1.9 + F * 0.6;

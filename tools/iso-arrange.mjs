@@ -9,6 +9,7 @@
 //                                device, straight where the two are aligned, else one bend (two at most), parallel
 //                                links side by side; "classic" is the face-scoring router of before.
 // "arrangement": "flow" with "routing": "classic" gives the picture of before (byte-identical).
+import { tr } from '../engine/i18n.mjs';
 
 const r2 = v => Math.round(v * 100) / 100;
 const isObj = v => v != null && typeof v === 'object' && !Array.isArray(v);
@@ -36,6 +37,7 @@ export const straightRouting = style => !(isObj(style) && style.routing === 'cla
 
 const RANK = { outside: 0, edge: 1, network: 2, compute: 3, storage: 4, backend: 5 };
 const POD = { edge: 'net', network: 'net', outside: 'net', compute: 'compute', storage: 'storage', backend: 'storage' };
+// (English; the language of the model: engine/i18n.mjs)
 const POD_TITLE = { net: 'NETWORK', compute: 'COMPUTE', storage: 'STORAGE' };
 
 // the pods of the "pods" arrangement: generated at render time (never in the layer), one platform per pod and site,
@@ -86,7 +88,7 @@ export function arrangedLayer(L3, M) {
       if (Array.isArray(so.levels) && so.levels.length) return base;   // the site's own levels win
       // the perimeter stays on the floor (uplink, VPN between the sites), the switches float on top
       const lv = [['compute', 'SERVERS', d => d.t.tier === 'compute'], ['network', 'NETWORK', d => d.t.tier === 'network']]
-        .map(([k, title, f]) => ({ id: `${id}-${k}`, title, members: ds.filter(f).map(d => d.id), arranged: true })).filter(l => l.members.length);
+        .map(([k, title, f]) => ({ id: `${id}-${k}`, title: tr(M.language)(title), members: ds.filter(f).map(d => d.id), arranged: true })).filter(l => l.members.length);
       // a site whose devices would all float: the lowest group stays on the floor
       if (lv.length && lv.reduce((s, l) => s + l.members.length, 0) === ds.length) lv.shift();
       return lv.length ? { ...base, levels: lv } : base;
@@ -100,7 +102,7 @@ export function arrangedLayer(L3, M) {
     const pods = POD_KEYS.map(k => {
       const pid = `${id}-pod-${k}`, ov = isObj(over[k]) ? over[k] : {};
       const members = ds.filter(d => (w[d.id] === undefined ? POD[d.t.tier] === k && !taken.has(d.id) : w[d.id] === pid)).map(d => d.id);
-      return { id: pid, title: typeof ov.title === 'string' ? ov.title : POD_TITLE[k], pad: num(ov.pad) ? ov.pad : 1, height: num(ov.height) ? ov.height : 0.4, ...(ov.glow ? { glow: ov.glow } : {}), members, generated: true };
+      return { id: pid, title: typeof ov.title === 'string' ? ov.title : tr(M.language)(POD_TITLE[k]), pad: num(ov.pad) ? ov.pad : 1, height: num(ov.height) ? ov.height : 0.4, ...(ov.glow ? { glow: ov.glow } : {}), members, generated: true };
     }).filter(p => p.members.length);
     return { ...so, platforms: [...pods, ...list] };
   };

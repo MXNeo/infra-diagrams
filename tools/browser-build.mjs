@@ -12,12 +12,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collectModules } from './bundler.mjs';
+import { translateJs } from './page-i18n.mjs';
+import { ENGINE_DE } from './i18n-whiteboard.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 // browser stand-ins, evaluated before the modules (inside the bundle's function scope)
 const PRELUDE = String.raw`
 const __ROOT = '/infra';
+// the language of the page (tools/page-i18n.mjs, whiteboard); without it English
+const __t = (typeof window !== 'undefined' && window.__t) || ((k, ...a) => k.replace(/\{(\d)\}/g, (_, i) => a[i]));
 const process = { env: { BRANDS_LOCAL: 'off' }, argv: [], platform: 'browser', versions: {}, cwd: () => '/', execPath: '' };
 // ---- node:path (POSIX) ----
 const __norm = p => {
@@ -136,8 +140,8 @@ ${dyn.map(t => `  ${JSON.stringify(t)}: { ${mods.get(t).exports.map(n => `get ${
 `;
   for (const r of order) {
     const m = mods.get(r), id = `__x_${r.replace(/\W/g, '_')}`;
-    out += `\n// ======== ${r} ========\nfunction ${id}(o) { ({ ${m.exports.join(', ')} } = o); }\n{\n${prologue(m)}\n${m.src.trim()}\n${id}({ ${m.exports.join(', ')} });\n}\n`;
+    out += `\n// ======== ${r} ========\nfunction ${id}(o) { ({ ${m.exports.join(', ')} } = o); }\n{\n${prologue(m)}\n${(r === 'engine/i18n.mjs' ? m.src : translateJs(m.src, ENGINE_DE, 'runtime')).trim()}\n${id}({ ${m.exports.join(', ')} });\n}\n`;
   }
-  out += `\nwindow.InfraEngine = { load: __load, editorRender, editorMeta, editorScenes, editorTheme, build, normalise, to2d, MODEL_TYPES, MODEL_TIERS, MODEL_UNITS,\n  MODEL_REFS, withIncluded, fromIsoEntry, NOTE_TYPES, ICONS, ICON_NAMES, MARK_OFFSETS, markAnchor, SHAPES, isoLayoutIssues, MODEL_SITES, vsdxInBrowser, ARRANGEMENT_OFFER, DEFAULT_ARRANGEMENT, podPlatforms, podKeyOf };\n})();\n`;
+  out += `\nwindow.InfraEngine = { load: __load, editorRender, editorMeta, editorScenes, editorRacks, editorPorts, editorPresets, rackPorts, parsePorts, mergePorts, portGroups, portSummary, portText, editorTheme, build, normalise, to2d, MODEL_TYPES, MODEL_TIERS, MODEL_UNITS,\n  MODEL_REFS, withIncluded, fromIsoEntry, NOTE_TYPES, ICONS, ICON_NAMES, MARK_OFFSETS, markAnchor, SHAPES, isoLayoutIssues, MODEL_SITES, vsdxInBrowser, ARRANGEMENT_OFFER, DEFAULT_ARRANGEMENT, podPlatforms, podKeyOf };\n})();\n`;
   return out;
 }

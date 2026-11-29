@@ -4,30 +4,36 @@
 // <stem>-racks.json in --out (default: next to the input).
 // An editor file saved from the browser (tools/standalone.mjs) is read through its embedded model, a whiteboard page
 // (tools/whiteboard.html) through the model derived from its drawing (own images: extract it first, editor --extract).
+// --rack-sides rear | both: also the racks from the rear ("rackSides" in the model): <stem>-rack-<site>-rear.json, …
 // One JSON line: { ok, scenes: [paths], leftOut: { "2d", iso, racks }, warnings, checks }; render each with
 // "infra-diagrams.mjs render <scene>". leftOut (tools/marks.mjs renderScope): what each view leaves out and why
 // (hidden by the user, rack view only, outside any site, annotation anchor missing), to tell the user before rendering.
 // checks: { "2d"?, iso? } = what is wrong in the picture (elements on each other, lines through devices, labels on each
 // other, texts that do not fit), [] entries { kind, ids, text, at, fix? }.
 // --layout: also the 3D layout report (docs/iso-layer.md) as <stem>-iso-layout.json and "layout" in the JSON line.
+// --language en | de: the language of the pictures (legends, roles, titles; engine/i18n.mjs); without it the model's
+// "language", else the default of the workspace (--workspace <B>, or the one the model lies in).
 // "model detach | diff | apply": the escape hatch for a one-off 3D picture (tools/detach.mjs).
 import fs from 'node:fs';
 import path from 'node:path';
 import { generate, withLibrary, layerWarnings, layoutChecks, layoutJSON, layoutSummary } from './model.mjs';
 import { editorBoot } from './standalone.mjs';
 import { detachCommand } from './detach.mjs';
+import { applyLanguage } from '../engine/workspace.mjs';
 
 const argv = process.argv.slice(2), opt = k => { const i = argv.indexOf(k); return i < 0 ? undefined : argv[i + 1]; };
-const pos = argv.filter((a, i) => !a.startsWith('--') && argv[i - 1] !== '--out' && argv[i - 1] !== '--views');
+const pos = argv.filter((a, i) => !a.startsWith('--') && !['--out', '--views', '--rack-sides', '--language', '--workspace'].includes(argv[i - 1]));
 try {
   if (['detach', 'diff', 'apply'].includes(pos[0])) {
     console.log(JSON.stringify(detachCommand(pos[0], pos[1], pos[2], { out: opt('--out') })));
   } else {
     const input = pos[0];
-    if (!input) throw new Error('usage: model <model.json | file.editor.html> [--out <dir>] [--layout] [--views 2d,iso,racks] | model detach <model.json> --out <file.iso.json> | model diff <file.iso.json> [<model.json>] | model apply <file.iso.json> [<model.json>] [--out <file>]');
+    if (!input) throw new Error('usage: model <model.json | file.editor.html> [--out <dir>] [--layout] [--views 2d,iso,racks] [--rack-sides front|rear|both] [--language en|de] [--workspace <B>] | model detach <model.json> --out <file.iso.json> | model diff <file.iso.json> [<model.json>] | model apply <file.iso.json> [<model.json>] [--out <file>]');
     const file = path.resolve(input), text = fs.readFileSync(file, 'utf8'), html = /\.html?$/i.test(file);
     const boot = html ? editorBoot(text) : null, doc = html ? boot.doc : JSON.parse(text);
     if (opt('--views')) (doc.model ?? doc).views = opt('--views').split(',').filter(Boolean);
+    applyLanguage(doc.model ?? doc, { flag: opt('--language'), workspace: opt('--workspace'), file });
+    if (opt('--rack-sides')) (doc.model ?? doc).rackSides = opt('--rack-sides');
     const stem = (boot?.file ?? path.basename(file)).replace(/(\.editor|\.whiteboard)?\.html?$|(\.model)?\.json$/i, '');
     const dir = path.resolve(opt('--out') ?? path.dirname(file)), g = generate(doc), { scenes, scope, marks } = g;
     withLibrary(scenes, doc, file);

@@ -293,6 +293,7 @@ function paint() {
     if (!t || !t.dev) return;
     const els = (v.byDev[t.dev] || []).filter(e => !t.leaf || !e.leaf || e.leaf === t.leaf).map(e => e.el);
     if (!els.length) return;
+    /*ix-boxes*/
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const el of els) { const b = el.getBBox(); x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + b.width); y1 = Math.max(y1, b.y + b.height); }
     const p = 8, r = document.createElementNS(SVGNS, 'rect');
@@ -398,6 +399,7 @@ function detailHTML(t) {
   if (hasDetails) h += mine ? facts(mine) : `<div class="none">No details recorded${t.leaf || d.members.length === 1 ? '' : ' for the cluster'}.</div>`;
   if (t.leaf && hasDetails && info[d.id]) h += `<div class="d-sec"><h4>Cluster</h4>${esc(info[d.id].role || '')}${info[d.id].notes ? '<br>' + esc(info[d.id].notes) : ''}</div>`;
   if (!t.leaf && d.members.length > 1) h += `<div class="d-sec"><h4>Members</h4><table class="ifs mem">${d.members.map(m => `<tr><td><button data-go="${esc(m)}">${esc(m)}</button></td><td class="mono">${esc((info[m] || {}).hostname || '')}</td><td class="mono">${esc((info[m] || {}).mgmt || '')}</td></tr>`).join('')}</table></div>`;
+  /*ix-ports*/
   const ls = linksAt(d.id, t.leaf);
   if (ls.length) h += `<div class="d-sec"><h4>Connections</h4><div class="conn">${ls.map(([l]) => { const mine = l.from === l.to ? t.leaf === endB(l) : l.to === d.id, o = mine ? endA(l) : endB(l), own = mine ? l.toMember : l.fromMember; return `<button data-go="${esc(o)}"><small>${esc(linkLabel(l))}</small> ${own && !t.leaf ? `${esc(own)} ↔ ` : ''}${esc(name(o))}</button>`; }).join('')}</div></div>`;
   const lv = levels.filter(x => { try { return !!x.has && x.has(t, D); } catch { return false; } });

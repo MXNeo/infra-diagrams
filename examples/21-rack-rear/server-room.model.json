@@ -1,0 +1,35 @@
+{ "model": {
+  "title": "Server room, racks from the front and the rear",
+  "rackSides": "rear",
+  "sites": [{ "id": "a", "name": "Server room", "racks": [
+    { "name": "Rack 1", "units": 42, "pdus": 2 },
+    { "name": "Rack 2", "units": 24 }
+  ] }],
+  "devices": [
+    { "id": "patch-a", "type": "patch", "site": "a", "label": "Patch-01", "ports": { "1-24": "RJ45" } },
+    { "id": "fw-a", "type": "firewall", "site": "a", "members": [{ "id": "fw-a1", "label": "FW-01" }, { "id": "fw-a2", "label": "FW-02" }],
+      "ports": { "port1-16": "1G RJ45", "sfp1-4": "10G SFP+", "mgmt": 1, "con": 1, "psu": 2 } },
+    { "id": "sw-a", "type": "switch", "site": "a", "mount": "rear", "members": [{ "id": "sw-a1", "label": "Leaf-01" }, { "id": "sw-a2", "label": "Leaf-02" }],
+      "ports": { "eth1/1-48": "25G SFP28", "eth1/49-54": "100G QSFP28", "mgmt": 1, "con": 1, "psu": 2 } },
+    { "id": "hv-a", "type": "hypervisor", "site": "a", "ports": { "nic1": "2x25G SFP28", "nic2": "2x25G SFP28", "fc": "2x32G FC", "bmc": 1, "psu": 2 },
+      "members": [{ "id": "hv-a1", "label": "HV-01" }, { "id": "hv-a2", "label": "HV-02" }, { "id": "hv-a3", "label": "HV-03", "ports": { "nic3": "2x100G QSFP28", "ocp": "4x10G SFP+" } }] },
+    { "id": "app-a", "type": "server", "u": 1, "site": "a", "members": [{ "id": "app-a1", "label": "APP-01" }, { "id": "app-a2", "label": "APP-02", "ports": { "nic1": null } }],
+      "ports": { "nic1": "2x25G SFP28", "lom": "2x1G", "bmc": 1, "psu": 2 } },
+    { "id": "sto-a", "type": "storage", "site": "a", "label": "STO-01", "ports": { "{a,b}.fc": "4x32G FC", "{a,b}.sas": "2xSAS", "{a,b}.mgmt": 1, "psu": 2 } },
+    { "id": "shelf-a", "type": "storage", "site": "a", "label": "Shelf-01", "sub": "Disk shelf", "ports": { "{a,b}.sas": "2xSAS", "psu": 2 } },
+    { "id": "ups-a", "type": "ups", "site": "a", "count": 2, "label": "UPS-0", "ports": { "out": "8xC13", "hi": "2xC19", "net": 1 } },
+    { "id": "oob-a", "type": "switch", "site": "a", "rack": "Rack 2", "label": "OOB-01", "ports": { "ge1-48": "1G RJ45", "sfp1-4": "10G SFP+", "con": 1, "psu": 2 } },
+    { "id": "lb-a", "type": "generic", "u": 1, "site": "a", "rack": "Rack 2", "label": "LB-01", "role": "Load balancer", "color": "#8E6CF0", "icon": "service", "ports": { "port": "8x10G SFP+", "mgmt": 1, "psu": 2 } },
+    { "id": "old-a", "type": "server", "site": "a", "rack": "Rack 2", "label": "LAB-01", "sub": "Nothing known about its ports" },
+    { "id": "bak-a", "type": "backup", "site": "a", "rack": "Rack 2", "label": "BAK-01", "ports": { "nic1": "2x25G SFP28", "fc": "2x32G FC", "lom": "2x1G", "bmc": 1, "psu": 2 } },
+    { "id": "tape-a", "type": "tape", "site": "a", "rack": "Rack 2", "label": "TAPE-01", "ports": { "fc": "2x16G FC", "mgmt": 1, "psu": 2 } },
+    { "id": "pdu-2a", "type": "pdu", "site": "a", "rack": "Rack 2", "label": "PDU 2A", "u": 1, "feed": "A", "ports": { "1-8": "C13" } },
+    { "id": "pdu-2b", "type": "pdu", "site": "a", "rack": "Rack 2", "label": "PDU 2B", "u": 2, "feed": "B", "ports": { "1-14": "C13", "15-18": "C19" } }
+  ],
+  "links": [
+    { "from": "fw-a", "to": "sw-a", "type": "lan" },
+    { "from": "sw-a", "to": "hv-a", "type": "lan" },
+    { "from": "hv-a", "to": "sto-a", "type": "san" },
+    { "from": "sw-a", "to": "bak-a", "type": "backup" }
+  ]
+} }
