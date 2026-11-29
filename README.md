@@ -407,7 +407,10 @@ For larger environments the agent writes one **environment model** (`*.model.jso
 relations, generic components, VMs, annotations, optional layout overrides) instead of three scenes;
 `tools/model.mjs` generates the 2D, iso and rack scenes from it ([example 13](examples/13-environment-model/),
 [example 16](examples/16-one-scene-two-designs/)). Devices with `"site": "*"` repeat for every site, `count` makes a
-cluster, further sites are laid out mirrored in rows of two ([example 17](examples/17-many-sites/)).
+cluster, further sites are laid out mirrored in rows of two ([example 17](examples/17-many-sites/)). A switch linked to
+storages only stands in the row below them (`"tier": "backend"`). A link end is a
+device, a cluster or one cluster member: `{ "from": "sw-a1", "to": "sw-a2", "type": "lan", "label": "2 x QSFP28", "count": 2 }`
+is an inter-switch link inside the cluster, drawn between the two members (`count`: parallel lines).
 
 An optional **3D layout layer** in the model changes only the 3D picture, keyed by model ids: places (`move`, `near`,
 `row`), sizes (`small`, `slim`, `large`), `hero` and `glow`, site zones, labels, platforms and levels, links as beams

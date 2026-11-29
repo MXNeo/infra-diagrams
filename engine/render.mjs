@@ -4,13 +4,15 @@
 // --lib overrides the scene's "library" (asset library for "lib:" images). --png auto (default): PNG when a
 // renderer exists (engine/shot.mjs), otherwise SVG only with a note; on: missing renderer is an error; off: SVG only.
 // --json: one JSON object on stdout with every file written (status created | updated | unchanged), for agents that
-// upload the results. Files whose content did not change are not rewritten.
+// upload the results; 2D scenes: "checks" = elements on each other, lines through elements, labels on each other, texts
+// that do not fit (engine/check2d.mjs). Files whose content did not change are not rewritten.
 // --workspace <B> (engine/workspace.mjs): library, brands.local.json, out dir and PNG mode from <B>/infra-diagrams.json,
 // its "defaults" (design, colors, links, legend, audience, background) for keys the scene does not set; the scene
 // is kept in <B>/scenes/<name>.json (not with --no-save). Explicit flags win over the workspace.
 import fs from 'node:fs';
 import path from 'node:path';
 import { build, readJSON, ROOT } from './scene.mjs';
+import { check2d } from './check2d.mjs';
 import { svgToPng, pngBackend } from './shot.mjs';
 import { manifest, watch } from './files.mjs';
 import { wsOpen, wsApplyDefaults, wsTargets } from './workspace.mjs';
@@ -47,9 +49,10 @@ try {
   if (transparent) scene.background = null;
   if (opt('--lib')) scene.library = path.resolve(opt('--lib'));
   else if (ws) scene.library = ws.paths.library;
-  out = build(scene, { audience });
+  out = build(scene, { audience, geometry: scene.view === '2d' });
 } catch (e) { fail(json ? e.message : e.stack ?? String(e)); }
 
+const checks = out.geometry ? check2d(out.geometry) : [];   // 2D: what is wrong in the picture (engine/check2d.mjs)
 const base = path.join(outDir, `${name}-${out.audience}`);
 const files = manifest();
 // the scene itself next to the renders, so the diagram can be rendered and changed later
@@ -81,7 +84,7 @@ if (pngMode !== 'off') {
 
 if (json) {
   console.log(JSON.stringify({ ok: true, scene: path.resolve(file), audience: out.audience, width: out.width, height: out.height, scale,
-    png, fallbacks: out.fallbacks, warnings: out.warnings ?? [], files: wsTargets(ws, files.list), upload: files.changed().map(f => f.path) }, null, 1));
+    png, fallbacks: out.fallbacks, warnings: out.warnings ?? [], ...(out.geometry ? { checks } : {}), files: wsTargets(ws, files.list), upload: files.changed().map(f => f.path) }, null, 1));
 } else {
   console.log(`${base}.svg`);
   if (png?.backend && !png.error) console.log(`${base}.png  (${out.width}x${out.height} @${scale}x, ${out.audience}${png.backend !== 'chrome' ? `, ${png.backend}` : ''})`);
@@ -89,4 +92,5 @@ if (json) {
   if (png?.note) console.log(`  note: ${png.note}`);
   for (const f of out.fallbacks) console.log(`  text instead of logo: ${f}`);
   for (const w of out.warnings ?? []) console.log(`  warning: ${w}`);
+  for (const c of checks) console.log(`  check: ${c.text}`);
 }

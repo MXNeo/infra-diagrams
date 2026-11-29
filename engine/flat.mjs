@@ -67,6 +67,7 @@ export function build2d(scene, { candidate, audience, ids, geometry } = {}) {
   const shapes = {};   // id -> { x, y, w, h, shape } in px, for link anchors and glows
   // "geometry" (opt-in, exporters such as tools/vsdx.mjs): what was placed where, in px of the SVG, in drawing order
   const geo = geometry ? [] : null, rec = o => { if (geo) geo.push(o); return o; };
+  let cards = 0;
   const put = (id, r) => { if (id) shapes[id] = r; iso.grow([r.x, r.y], 2); iso.grow([r.x + r.w, r.y + r.h], 2); return r; };
   const center = s => [s.x + s.w / 2, s.y + s.h / 2];
   // grid point -> px; a coordinate may name an element drawn before, e.g. [22, "pve2"] = level with pve2's centre
@@ -218,7 +219,7 @@ export function build2d(scene, { candidate, audience, ids, geometry } = {}) {
     const G = look.group, [gx, gy] = pos(g.at), w = g.size[0] * u, c = col(g.color ?? '$accent');
     const head = g.title ? (g.sub ? G.head : G.head * 0.72) : 0, bottom = G.style === 'classic' && G.titleAt === 'bottom';
     let y = gy + (bottom ? 0 : head) + G.pad;
-    const devs = g.devices ?? [];
+    const devs = g.devices ?? [], g0 = geo?.length, cardNo = geo ? ++cards : 0;   // cardNo / card: which devices are on which card (geometry)
     // VMs of the cluster (only with "vms"): band under the devices (default) or a tray per host ("vmStyle": "tray")
     const vms = Array.isArray(g.vms) && g.vms.length ? vmList(g, devs) : null, tray = vms && g.vmStyle === 'tray';
     const trayOf = d => (tray ? vms.filter(v => v.on === d.id) : null);
@@ -233,6 +234,7 @@ export function build2d(scene, { candidate, audience, ids, geometry } = {}) {
       const dw = d.w ? d.w * u : w - 2 * G.pad;
       y += device(d, gx + (w - dw) / 2, y, dw, trayOf(d)) + (i < g.devices.length - 1 ? G.gap : 0);
     });
+    if (geo) for (const o of geo.slice(g0)) o.card = cardNo;
     if (vms && !tray) y += vmBand(g, vms, devs, gx + G.pad, y, w - 2 * G.pad);
     const h = g.size[1] ? g.size[1] * u : y + G.pad + (bottom ? head : 0) - gy, r = G.radius;
     const box = `x="${f2(gx)}" y="${f2(gy)}" width="${f2(w)}" height="${f2(h)}" rx="${r}"`;
@@ -255,7 +257,7 @@ export function build2d(scene, { candidate, audience, ids, geometry } = {}) {
       }
       iso.add('floor', 0, `<g>${out}</g>`);
       put(g.id, { x: gx, y: gy, w, h, shape: 'rect' });
-      if (geo) rec({ kind: 'group', id: g.id, x: gx, y: gy, w, h, style: 'classic', title: g.title, sub: g.sub, fill, stroke, color: c, radius: r, head, pad: G.pad, titleAt: bottom ? 'bottom' : 'top',
+      if (geo) rec({ kind: 'group', cardNo, id: g.id, x: gx, y: gy, w, h, style: 'classic', title: g.title, sub: g.sub, fill, stroke, color: c, radius: r, head, pad: G.pad, titleAt: bottom ? 'bottom' : 'top',
         titleSize: G.title, subSize: G.sub, titleColor: col(G.titleColor ?? '$text'), subColor: col(G.subColor ?? '$textSoft') });
       return;
     }
@@ -284,7 +286,7 @@ export function build2d(scene, { candidate, audience, ids, geometry } = {}) {
     put(g.id, { x: gx, y: gy, w, h, shape: 'rect' });
     if (geo) {
       const glass = G.style === 'glass';
-      rec({ kind: 'group', id: g.id, x: gx, y: gy, w, h, style: glass ? 'glass' : 'card', title: G.upper && g.title ? g.title.toUpperCase() : g.title, sub: g.sub, color: c, radius: r, head,
+      rec({ kind: 'group', cardNo, id: g.id, x: gx, y: gy, w, h, style: glass ? 'glass' : 'card', title: G.upper && g.title ? g.title.toUpperCase() : g.title, sub: g.sub, color: c, radius: r, head,
         strip: glass ? 0 : G.strip, tint: G.tint, pad: G.pad, titleAt: 'top', fill: glass ? color.mix(c, col('$bg'), 0.93) : col(G.fill), stroke: glass ? c : col(G.edgeColor ?? '$edge'),
         strokeOpacity: glass ? 0.85 : G.edge, titleSize: G.title, subSize: G.sub, titleColor: glass ? c : col(G.titleColor ?? '$text'), subColor: col(G.subColor ?? '$textMuted') });
     }

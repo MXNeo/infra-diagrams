@@ -6,11 +6,13 @@
 //   XML: every .xml / .rels part well-formed (own strict tokenizer, independent of the writer), roots + namespaces
 //   OPC: content type for every part (Default by extension or Override), every Override exists, relationship ids
 //        unique, every internal target exists, relationship types fit their source part
-//   VSDX ([MS-VSDX] 2.3): package -> document (drawing.main+xml) -> pages (pages+xml) -> page (page+xml) -> image;
+//   VSDX ([MS-VSDX] 2.3): package -> document (drawing.main+xml) -> windows (Visio refuses a file without) and pages (pages+xml) -> page (page+xml) -> image;
 //        Page ids unique, BackPage points to a Background page, page size > 0
 //   shapes: ids unique per page, Type Shape|Group|Foreign|Guide, Group with sub-shapes, Foreign with ForeignData ->
 //        image part (PNG/JPEG/... by content), numeric cells finite, Geometry rows numbered 1.. with known row
 //        types, text runs (cp/pp) pointing at existing Character/Paragraph rows, styles and fonts defined
+//   sections: names unique (but Geometry), rows of named sections (Property, User, Actions, Control, Hyperlink) with a
+//        unique N that is a plain identifier and no IX, connection points with T="Connection", every cell once
 //   glue: every <Connect> from a 1-D shape (BeginX/EndX, part 9/12) to an existing shape and connection point
 //        (Connections.Xn, part 99+n), matching the connector's PAR(PNT(Sheet.N!Connections.Xn,...)) formula, and
 //        every glue formula backed by a <Connect>
@@ -42,6 +44,7 @@ const ALLOWED = {
 };
 const GEOMETRY_ROWS = ['MoveTo', 'LineTo', 'ArcTo', 'EllipticalArcTo', 'Ellipse', 'InfiniteLine', 'NURBSTo', 'PolylineTo', 'SplineStart', 'SplineKnot',
   'RelMoveTo', 'RelLineTo', 'RelCubBezTo', 'RelQuadBezTo', 'RelEllipticalArcTo'];
+const NAMED_SECTIONS = ['Property', 'User', 'Actions', 'Control', 'Hyperlink', 'ActionTag'];
 const NUMERIC = new Set(['PinX', 'PinY', 'Width', 'Height', 'LocPinX', 'LocPinY', 'Angle', 'BeginX', 'BeginY', 'EndX', 'EndY', 'LineWeight', 'Rounding',
   'TxtPinX', 'TxtPinY', 'TxtWidth', 'TxtHeight', 'TxtLocPinX', 'TxtLocPinY', 'TxtAngle', 'FillForegndTrans', 'LineColorTrans', 'ImgWidth', 'ImgHeight', 'X', 'Y', 'A', 'B', 'C', 'D', 'Size']);
 
@@ -174,6 +177,10 @@ export function checkVsdx(buf) {
   const nsOk = el => el && (el.attrs.xmlns === NS || el.attrs.xmlns === NS_OLD);
   if (!doc || doc.tag !== 'VisioDocument' || !nsOk(doc)) err(`${docPart}: root must be <VisioDocument xmlns="${NS}">`);
   if (doc?.attrs.xmlns === NS_OLD) note(`${docPart}: namespace of the [MS-VSDX] examples (${NS_OLD}); Visio itself writes ${NS}`);
+  // Visio opens no file without a windows part (found in Visio itself, the schema does not ask for it)
+  const winRel = one(docPart, VREL + 'windows');
+  if (winRel.length !== 1) err(`${docPart}: ${winRel.length} windows relationships (need 1): Visio refuses a file without visio/windows.xml`);
+  else if (ctOf(winRel[0].target) !== CT.windows || xml[winRel[0].target]?.tag !== 'Windows' || !nsOk(xml[winRel[0].target])) err(`${winRel[0].target}: content type or root wrong (need <Windows>, ${CT.windows})`);
   const styles = new Set(all(doc, 'StyleSheet').map(s => s.attrs.ID));
   if (!styles.has('0')) err(`${docPart}: no StyleSheet ID="0"`);
   const fonts = new Set(all(doc, 'FaceName').map(f => f.attrs.NameU));
@@ -228,6 +235,20 @@ export function checkVsdx(buf) {
         }
       }
       const secs = kids(sh, 'Section');
+      const twice = (list, what) => { const seen = new Set(); for (const n of list) { if (seen.has(n)) err(`${where}: shape ${id}: ${what} "${n}" twice`); seen.add(n); } };
+      twice(kids(sh, 'Cell').map(c => c.attrs.N), 'cell');
+      twice(secs.filter(s => s.attrs.N !== 'Geometry').map(s => s.attrs.N), 'section');
+      for (const s of secs) {
+        const rows = kids(s, 'Row'), N = s.attrs.N;
+        for (const r of rows) twice(kids(r, 'Cell').map(c => c.attrs.N), `cell of a ${N} row`);
+        if (NAMED_SECTIONS.includes(N)) {
+          twice(rows.map(r => r.attrs.N), `${N} row`);
+          for (const r of rows) if (!/^[A-Za-z_]\w*$/.test(r.attrs.N ?? '') || r.attrs.IX != null) err(`${where}: shape ${id}: ${N} row name "${r.attrs.N}" is no identifier (letters, digits, _)`);
+        } else if (N === 'Connection') {
+          for (const r of rows) if (r.attrs.T !== 'Connection' && r.attrs.T !== 'ConnectionABCD') err(`${where}: shape ${id}: connection point ${r.attrs.IX} without T="Connection"`);
+        }
+        if (N !== 'Geometry') twice(rows.map(r => r.attrs.IX).filter(x => x != null), `${N} row`);
+      }
       for (const g of secs.filter(s => s.attrs.N === 'Geometry')) {
         kids(g, 'Row').forEach((r, k) => {
           if (+r.attrs.IX !== k + 1) err(`${where}: shape ${id}: Geometry row IX ${r.attrs.IX} (expected ${k + 1})`);

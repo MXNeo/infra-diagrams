@@ -205,13 +205,19 @@ near their platform.
 
 ### `layout.isoLinks[key]`: a link or relation
 
+A link to a cluster member has the member in its key (`sw-a1>hv-a2#lan`, else the key of its clusters). Links between
+members of one cluster (`sw-a1>sw-a2#lan`) are short lines between the boxes: the cluster stands in a row with more
+room between its boxes; with `"stack": "up"` it stays stacked, the line is left out and reported. Links between single
+members of the same two clusters (one type) are drawn as one bundle: the report names the others `"style": "bundle"`.
+
 Key `"<from>><to>#<type>"` or `"<from>><to>"`, in either direction (as in the report).
 
 | Key | Value | Effect |
 |---|---|---|
 | `style` | `"line"` \| `"beam"` \| `"hidden"` | a link as a thin line (default) or a wide floor beam for a data flow, or not drawn in 3D. A relation: arc (default), `beam` or `line` (its label then shows only through `label` or its step's legend row). An automatic floor route between sites can take detours: give it `via` |
 | `step` | `n` or `{ n, text, at }` | a numbered marker on the longest segment and a legend row (`text`, default the label or link type) |
-| `via` | `[[x, y], …]` | route points; the ends attach to the nearest faces |
+| `via` | `[[x, y], …]` | route points; the ends attach to the nearest faces. When the ends stand elsewhere later (a moved site, another arrangement), the points follow them while the route stays right-angled, free and short; else the link is routed automatically, with a warning (report: `"stale": true`) |
+| `ends` | `{ "<device>": [x, y], … }` | the middle of the two ends when the route was set (the whiteboard writes it): tells a moved end from a route that is meant as it is |
 | `start` / `end` | `"front"` \| `"back"` \| `"left"` \| `"right"`, optionally `":0.3"` | which face the line leaves / enters |
 | `label`, `labelAt` | text, 0..1 | text on a beam |
 | `width` | number | line width (px) or beam width (grid units, default 0.4) |

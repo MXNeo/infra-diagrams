@@ -177,7 +177,9 @@ Glow only when the user asks for it, as `"glow": "gold"` (or `true`, `{ "tone", 
 **2D layout by tiers (3-tier), always top to bottom:** outside world (internet, WAN, cloud) → network
 (firewalls, switches, LAN nodes, OOB) → servers → storage. Backup (backup server, repository, tape) at
 storage height beside it, never at server height. SAN switches may sit as an intermediate tier between servers and
-storage. Several sites = one column each with the same tiers at the same height; connections between
+storage. A network behind the storages (cluster interconnect, MetroCluster IP, shelves) goes **below** them, never on
+top: a model does that by itself for switches linked to storages only, `"tier": "backend"` forces it (a switch that
+servers use too stays above). Several sites = one column each with the same tiers at the same height; connections between
 sites run horizontally at the height of their tier. Deviate only on explicit request.
 
 **Sites, perimeter and states (iso and 2D):**
@@ -214,6 +216,11 @@ sites run horizontally at the height of their tier. Deviate only on explicit req
   neutral `icon`, `role` (its kind: "Load balancer") and `tier` for its row; give it `"u"` only when it really sits in
   a rack. Use it right away, do not ask. Build a real component (review, `building-components.md`) only when the user
   wants that device type drawn in detail and reused, or a vendor front exists (stencil, own image): then use that.
+- **Links between cluster members:** a link inside a cluster (ISL, vPC / VSX peer link, HA heartbeat, stack cable) is a
+  link between two members, never text in the cluster's name: `{ "from": "sw-a1", "to": "sw-a2", "type": "lan",
+  "label": "2 x QSFP28", "count": 2 }` (members of a `count` cluster: `<id>1`, `<id>2`, …; `count` on the link = parallel
+  lines). A cable that goes to one particular member names that member as its end; only a link that concerns the whole
+  cluster names the cluster.
 - **VMs in a model:** `"type": "vm"` with `"on": "<host | cluster | member>"` (docked: on the host in every view, links
   to it attach to the host); dock to the cluster unless the user says which host runs it. A VM without `on` is a block
   of its own; only when the user wants it drawn apart from any host.
@@ -272,6 +279,10 @@ the scenes). It runs offline in the browser; the user saves it back into the fol
 `<name>.editor.html`; `model <name>.editor.html --out <scenes folder>` writes its scenes (`<name>-2d.json`,
 `-iso.json`, `-rack-<site>.json`, `-racks.json`), then `render` each; `editor <name>.editor.html --extract` gives
 the model JSON, `editor <name>.editor.html` rebuilds the file with the current engine.
+**Read `checks`** in the `model` result and, for a 2D scene you wrote, in `render --json` (you see the faults there even
+without an image viewer): `overlap` (move the device: `fix` has a free place, for a model as `layout["2d"][id]`),
+`through` (a line runs through a device), `label`, `shared`, `text`. Fix what you can and run it again; `overlap` and
+`through` must be empty before you hand over, tell the user about the rest only when it is visible.
 **Before rendering a model**, read `leftOut` in the `model` result (per view `2d`, `iso`, `racks`: what is not drawn
 there and why: hidden by the user, rack view only, no height, outside any site, annotation anchor missing or switched
 off). When something the user asked for is in it, say so in one line before you render (e.g. "The admin PC is not in

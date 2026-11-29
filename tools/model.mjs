@@ -15,9 +15,14 @@
 //              count n = n identical devices <id>1..<id>n, drawn as a cluster (2D group card, iso stack)
 //              members: ["hv-a1", { id: "hv-a3", label: "…" }] = the cluster's devices by id (instead of count)
 //              rack: n (1-based) | "name" = the site rack the device is pinned to (else the default rack); false = not
-//              in the rack view; tier overrides the type's row (outside … storage)
+//              in the rack view; tier overrides the type's row (outside, edge, network, compute, storage, backend). A
+//              switch linked to storages only (and to switches like it) is in the backend row below them by itself;
+//              "tier": "network" keeps it in the network row
 //              brand / asset: vendor front (brands.json role such as "front-2u", or "lib:<vendor>/<slug>") in all views
-//   links:     [{ from, to, type, label? }]          physical connections (lines in all views; not in the rack)
+//   links:     [{ from, to, type, label?, count? }]  physical connections (lines in all views; not in the rack). An end is a
+//              device, a cluster or a cluster member ("sw-a1"). Two members of one cluster: a link inside the cluster
+//              (ISL, vPC / VSX peer link, HA link), drawn between them in 2D and 3D; "count" (with a member as an end):
+//              that many parallel lines
 //   relations: [{ from, to, type, label?, both?, dash? }]   logical states (replication, copy jobs): relation arcs (arc) in 2D and iso
 //   layout:    { "2d": { id: [x, y] }, "iso": { id: [x, y] }, "rack": { id: u | [rack, u] | { rack, u? } } }   optional per-view overrides
 //              (rack: n or a rack name, as on the device)
@@ -31,7 +36,7 @@
 //                     platform?: "<platform id>" | false }   (a pod id, an own platform id of its site, or on no platform)
 //   layout.sites[id].iso: [dx, dy] | { move?: [dx, dy], zone?: [[x, y], …], label?: { edge?, at? }, platforms?: [{ id, title?, members, pad? }] }
 //                     (an entry whose id is a pod id, "<site>-pod-compute" …, holds that generated pod's title, pad, height, glow)
-//   layout.isoLinks:  { "<from>><to>[#type]": { style?: "line" | "beam" | "hidden", via?: [[x, y], …], step?: n | { n, text }, label?, width?, height? } }
+//   layout.isoLinks:  { "<from>><to>[#type]": { style?: "line" | "beam" | "hidden", via?: [[x, y], …], ends?: { id: [x, y] }, step?: n | { n, text }, label?, width?, height? } }
 //   layout.isoStyle:  { scale?, gap?: [x, y], margin?, pad?, legend?: "<corner>" | false, glow?: { strength?, scale? } }
 //                     + arrangement?, hub?, routing? (arrangement styles and straight routing: tools/iso-arrange.mjs)
 //   design:    "hypermodern" (default) | "classic" (alias "klassisch")   the design of every generated scene (2D, 3D, racks)
@@ -43,11 +48,12 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { SHAPES, SHAPE_NAMES, GENERIC_COLOR } from '../engine/generic.mjs';
-import { theme } from '../engine/scene.mjs';
+import { theme, build } from '../engine/scene.mjs';
+import { check2d, throughLines } from '../engine/check2d.mjs';
 import { iconPath, ICON_NAMES } from '../engine/icons.mjs';
 import { applyMarks, renderScope, scopeLines, withIncluded } from './marks.mjs';
 import { arrangedLayer, arrangementOf, arrangementUsed, arrangeSite, straightRouting, straightRouter } from './iso-arrange.mjs';
-import { isObj, isoLayer, isoLayoutIssues, isoLinkKeys, glowSpec, isoGlowStyle, beamColors, isoBoxSize, sideEdge, outsideOffset, decorationNodes, arcHeight, legendCorners, ISO_SIDES, ISO_SIZES } from './iso-layer.mjs';
+import { isObj, isoLayer, isoLayoutIssues, linkEnds, glowSpec, isoGlowStyle, beamColors, isoBoxSize, sideEdge, outsideOffset, decorationNodes, arcHeight, legendCorners, ISO_SIDES, ISO_SIZES } from './iso-layer.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const r2 = v => Math.round(v * 100) / 100;
@@ -55,7 +61,11 @@ const r2 = v => Math.round(v * 100) / 100;
 // ---------- device types ----------
 // tier: row in 2D/iso (top -> bottom), rack: device front + rack zone ("top" packs from the top, "bottom" from U1),
 // order: position inside the rack zone and inside a 2D/iso row (lower = further inside, towards the other site)
-const TIERS = ['outside', 'edge', 'network', 'compute', 'storage'];
+// backend: the row below the storage, for the networks behind it (cluster interconnect, MetroCluster IP, disk shelves);
+// a switch whose links all go to storages or to other such switches stands there by itself (backendSwitches)
+const TIERS = ['outside', 'edge', 'network', 'compute', 'storage', 'backend'];
+// a row of network devices: their lines fan out to every member of a cluster
+const netRow = d => d.t.tier === 'network' || d.t.tier === 'backend';
 const TYPES = {
   internet: { tier: 'outside', views: ['2d', 'iso'], role: 'Internet' },
   wan: { tier: 'outside', views: ['2d', 'iso'], role: 'WAN' },
@@ -88,7 +98,13 @@ export const MODEL_UNITS = UNITS;
 export const MODEL_REFS = new WeakMap();
 // the site a generated iso zone node outlines (an editor shapes it), keyed by the scene node like MODEL_REFS
 export const MODEL_SITES = new WeakMap();
-const ref = (node, l, kind) => (MODEL_REFS.set(node, { kind, from: l.from, to: l.to, type: l.type, ...(l.label ? { label: l.label } : {}) }), node);
+const ref = (node, l, kind) => (MODEL_REFS.set(node, { kind, from: l.from, to: l.to, type: l.type, ...(l.label ? { label: l.label } : {}), ...memberEnds(l) }), node);
+// the cluster members a link names as its ends (only when it does): { fromMember?, toMember? }
+export const memberEnds = l => ({ ...(l.fromMember ? { fromMember: l.fromMember } : {}), ...(l.toMember ? { toMember: l.toMember } : {}) });
+// a link between two members of one cluster
+export const insideCluster = l => l.from === l.to && !!l.fromMember && !!l.toMember;
+// the parallel lines of a link that names a member
+const cables = l => ((l.fromMember || l.toMember) && Number.isInteger(l.count) && l.count > 1 ? Math.min(l.count, 8) : 1);
 // a 1U server / hypervisor ("u": 1, e.g. a 1U library front): the 1U base device in rack, iso and 2D
 const sized = (name, u) => (u === 1 && name === 'server-2u' ? 'server-1u' : name);
 const libRef = v => typeof v === 'string' && v.startsWith('lib:');
@@ -137,16 +153,55 @@ export function normalise(input) {
     }
   }
   const G = genericDevices(devices, byId);   // generic components: checks, docked VMs
-  const expand = (list = []) => list.flatMap(l => (String(l.from).includes('{site}') || String(l.to).includes('{site}')
+  const memberOf = {};
+  for (const d of devices) for (const x of d.members) if (!byId[x.id]) memberOf[x.id] = d;
+  // an end that names a cluster member: the cluster, and the member beside it
+  const ends = (l, kind) => {
+    const what = `model: ${kind} ${l.from} -> ${l.to}`, out = { ...l };
+    for (const k of ['from', 'to']) {
+      const d = memberOf[l[k]];
+      if (!d) continue;
+      out[k] = d.id;
+      if (d.members.length > 1 && kind === 'link') out[`${k}Member`] = l[k];
+    }
+    if (out.from === out.to && !(out.fromMember && out.toMember && l.from !== l.to)) {
+      const c = byId[out.from], n = c.members.length;
+      throw new Error(n < 2 ? `${what}: both ends are the same device`
+        : kind === 'relation' ? `${what}: a relation inside one cluster is not drawn; use a link between the two members`
+          : `${what}: both ends are ${l.from === l.to && memberOf[l.from] ? 'the same member' : 'in the same cluster'}; name two of its members (${c.members.slice(0, 4).map(x => x.id).join(', ')}${n > 4 ? ', …' : ''})`);
+    }
+    return out;
+  };
+  const expand = (list = [], kind = 'link') => list.flatMap(l => (String(l.from).includes('{site}') || String(l.to).includes('{site}')
     ? sites.map(s => ({ ...l, from: sub(l.from, s), to: sub(l.to, s) })) : [l]).filter(l => {
-      if (!byId[l.from] || !byId[l.to]) throw new Error(`model: link ${l.from} -> ${l.to}: unknown device`);
+      for (const id of [l.from, l.to]) if (!byId[id] && !memberOf[id]) throw new Error(`model: link ${l.from} -> ${l.to}: unknown device${byId[l.from] || memberOf[l.from] || byId[l.to] || memberOf[l.to] ? ` "${id}"` : ''} (a device, a cluster or a cluster member)`);
       return true;
-    }).map(G.relink));
+    }).map(l => G.relink(ends(l, kind))));
   const look = modelLook(m);
-  const out = { title: m.title, look, isoMode: m.isoMode ?? 'mirror', sites, devices, byId, links: expand(m.links), relations: expand(m.relations), layout: m.layout ?? {}, linkTypes: { ...lookLinkTypes(look), ...(m.linkTypes ?? {}) } };
+  const out = { title: m.title, look, isoMode: m.isoMode ?? 'mirror', sites, devices, byId, links: expand(m.links), relations: expand(m.relations, 'relation'), layout: m.layout ?? {}, linkTypes: { ...lookLinkTypes(look), ...(m.linkTypes ?? {}) } };
+  backendSwitches(out);
   if (m.decorations != null) out.decorations = m.decorations;   // decorations.iso: free 3D nodes of the layout layer (tools/iso-layer.mjs)
   if (G.docks.size) out.docks = G.docks;
   return out;
+}
+
+// The network behind the storages (cluster interconnect, MetroCluster IP): switches without a "tier" whose links all go
+// to storages or to other such switches, when one of these storages also has a link elsewhere (its front side; the only
+// switch of a small site stays in the network row). They stand in the row below the storages.
+function backendSwitches(M) {
+  // a relation of a switch counts like a link (a whiteboard draws "replication" as a relation)
+  const ties = [...M.links, ...M.relations.filter(l => [l.from, l.to].some(id => M.byId[id].type === 'switch'))];
+  const set = new Set(M.devices.filter(d => d.type === 'switch' && d.site != null && d.tier == null && ties.some(l => l.from !== l.to && (l.from === d.id || l.to === d.id))).map(d => d.id));
+  const store = id => M.byId[id]?.t.tier === 'storage' && M.byId[id].type !== 'backup' && M.byId[id].type !== 'tape';
+  const nb = id => ties.filter(l => l.from !== l.to && (l.from === id || l.to === id)).map(l => (l.from === id ? l.to : l.from));
+  for (let n = -1; n !== set.size;) { n = set.size; for (const id of [...set]) if (!nb(id).every(x => store(x) || set.has(x))) set.delete(id); }
+  // per group of connected switches: a storage with a front side
+  for (const id of [...set]) {
+    const group = new Set([id]);
+    for (const g of group) for (const x of nb(g)) if (set.has(x)) group.add(x);
+    const stores = [...group].flatMap(nb).filter(store);
+    if (stores.some(s => nb(s).some(x => !set.has(x) && !store(x)))) M.byId[id].t = { ...M.byId[id].t, tier: 'backend' };
+  }
 }
 
 // design and company colours of the model ("design", "colors"): the keys every generated scene starts with. Hypermodern
@@ -269,15 +324,44 @@ const usedTypes = (M, list) => Object.fromEntries([...new Set(list.map(l => l.ty
 // ======================================================================================================
 // 2D block diagram: one column per site (mirrored), rows by tier, internet above between the sites
 // ======================================================================================================
+// Drawn once to see where the lines really run (the engine places the ports); the ones that run through a card are led
+// around it and the picture is checked again. A picture without such a line stays as it is.
 export function to2d(M) {
+  const force = new Map();
+  let best = null;
+  for (let pass = 0; pass < 6; pass++) {
+    const scene = plan2d(M, force), lines = scene.nodes.filter(n => n.from && !n.kind), bad = hit2d(scene, M).map(i => lines[i]);
+    if (!best || bad.length < best.n) best = { scene, n: bad.length };
+    const before = force.size;
+    for (const n of bad) { const k = LINE_KEY.get(n); if (k && !force.has(k)) force.set(k, pass); }
+    if (!bad.length || force.size === before) break;
+  }
+  return best.scene;
+}
+const LINE_KEY = new WeakMap();   // scene node of a line -> "<index of the model link>:<line of it>"
+function hit2d(scene, M) {
+  const plain = n => { const { brand, asset, ...o } = n; return Array.isArray(n.devices) ? { ...o, devices: n.devices.map(plain) } : o; };
+  for (const s of [scene, { ...scene, nodes: scene.nodes.map(plain) }]) {
+    try { return throughLines(build({ ...s, ...M.look }, { geometry: true }).geometry); } catch { /* a front that is not here: without fronts */ }
+  }
+  return [];
+}
+function plan2d(M, force) {
   const U = 20, PAD = 14, HEAD = 50, CAP = 19, GAP_ROW = 4.5, GAP_COL = 2, MID = 14, ZPAD = 1.5;
   const over = M.layout['2d'] ?? {};
+  // links between neighbouring members of a cluster run straight through the gap between them: it is as wide as their
+  // longest label needs
+  const insideOf = d => M.links.filter(l => insideCluster(l) && l.from === d.id);
+  const gapOf = d => {
+    const ls = insideOf(d);
+    return ls.length ? Math.max(4, ...ls.map(l => Math.ceil((String(l.label ?? '').length * 6.4 + 60) / U))) : 1;
+  };
   // block size in grid units (card = group with title, bare = device only); heights as engine/flat.mjs computes them
   const blockOf = d => {
     const n = d.members.length, look = d.t.look, ratioOf = l => (l === 'generic' ? SHAPES[d.shape]?.aspect ?? SHAPES.box.aspect : 10.8 / (UNITS[l] ?? 1));
     if (d.t.card === false && n === 1) { const w = 11; return { w, h: (w * U / ratioOf(look) + CAP) / U, bare: true }; }
-    const w = n > 1 ? n * 10 + (n - 1) + 1.4 : look === 'tape-library' ? 10.5 : look === 'firewall-1u' ? 11 : 10;
-    const dw = n > 1 ? (w * U - 2 * PAD - U * (n - 1)) / n : w * U - 2 * PAD;
+    const g = gapOf(d), w = n > 1 ? n * 10 + (n - 1) * g + 1.4 : look === 'tape-library' ? 10.5 : look === 'firewall-1u' ? 11 : 10;
+    const dw = n > 1 ? (w * U - 2 * PAD - U * (n - 1) * g) / n : w * U - 2 * PAD;
     return { w, h: (HEAD + PAD + dw / ratioOf(look) + CAP + PAD) / U + bandH(dockList(M, d, DOCK_MAX['2d']), w, n, U) };   // + the VM band of docked VMs
   };
   const nodes = [], rects = {}, cols = [];
@@ -338,7 +422,7 @@ export function to2d(M) {
       kind: 'group', id: d.id, at: b.at, size: [b.w], title: d.group ?? (d.members.length > 1 ? (d.t.generic && d.role ? null : d.t.plural) ?? role + 's' : role),
       sub: d.members.length > 1 ? `${d.members.length} × ${role}` : d.sub ?? '', color: (d.t.generic ? d.color : null) ?? d.t.color ?? '$accent',
       ...(dk ? { vms: dk.vms, vmTitle: `Virtual machines · ${dk.n}` } : {}),
-      ...(d.members.length > 1 ? { layout: 'row', gap: 1 } : {}),
+      ...(d.members.length > 1 ? { layout: 'row', gap: gapOf(d) } : {}),
       devices: d.members.map(m => d.members.length > 1 ? dev(m) : { ...dev(m), id: `${d.id}-front` }),
     });
   }
@@ -360,13 +444,47 @@ export function to2d(M) {
   const siteIdx = id => M.sites.findIndex(s => s.id === M.byId[id]?.site);
   // the block is the last one of its row in the direction of the other site (nothing between it and the gap)
   const facing = (id, right) => { const d = M.byId[id], c = cols[siteIdx(id)], row = c?.rows.find(r => r.some(b => b.d === d)); return row && (right ? row.at(-1).d === d : row[0].d === d); };
-  let lane = 0, laneTop = 0;
-  const edge = (l, relation) => {
+  let lane = 0, laneTop = 0, laneDown = 0;
+  // where a line to one member leaves the cluster's card: under (over) that member, several lines of it side by side
+  const memberX = (d, id, l, side) => {
+    const i = d.members.findIndex(m => m.id === id), tier = x => TIERS.indexOf(x.t.tier);
+    const same = M.links.filter(x => !insideCluster(x) && ((x.fromMember === id) || (x.toMember === id))
+      && ((side === 'bottom') === (tier(d) < tier(M.byId[x.fromMember === id ? x.to : x.from]))));
+    const k = Math.max(0, same.indexOf(l)), step = Math.min(1.6, 8 / Math.max(1, same.length - 1));
+    return 0.7 + i * (10 + gapOf(d)) + 5 + (k - (same.length - 1) / 2) * step;
+  };
+  const memberPort = (d, id, l, side) => `${d.id}:${side}:${r2(memberX(d, id, l, side) / rects[d.id].w)}`;
+  const memberEdge = (l, A, B, base) => {
+    const sa = siteIdx(A.id), sb = siteIdx(B.id);
+    if (A.t.tier === 'outside' || B.t.tier === 'outside') {
+      const [d, out, id] = A.t.tier === 'outside' ? [B, A, l.toMember] : [A, B, l.fromMember];
+      if (!id || !rects[out.id] || d.t.tier === 'outside') return null;
+      const x = memberX(d, id, l, 'top'), k = M.links.filter(q => (q.from === d.id && q.to === out.id) || (q.to === d.id && q.from === out.id)).indexOf(l), R = rects[d.id];
+      return [{ ...base, from: `${d.id}:top:${r2(x / R.w)}`, to: `${out.id}:${siteIdx(d.id) === 0 ? 'left' : 'right'}`, via: [[r2(R.x + x), r2(rects[out.id].y + 2.4 + 0.9 * Math.max(0, k))]] }];
+    }
+    if (sa !== sb || tierIdx(A) === tierIdx(B)) return null;   // between sites and beside each other: card to card
+    const flip = tierIdx(A) > tierIdx(B), [U1, D1, um, dm] = flip ? [B, A, l.toMember, l.fromMember] : [A, B, l.fromMember, l.toMember];
+    const many = !dm && D1.members.length > 1 && (netRow(U1) || U1.t.tier === 'edge');
+    return (dm ? [dm] : many ? D1.members.map(m => m.id) : [D1.id]).map(t => {
+      const u = um ? memberPort(U1, um, l, 'bottom') : `${U1.id}:bottom`, e = `${t}:top`;
+      return { ...base, from: flip ? e : u, to: flip ? u : e };
+    });
+  };
+  const edge = (l, relation, forced) => {
     const A = M.byId[l.from], B = M.byId[l.to];
     if (!A.views.includes('2d') || !B.views.includes('2d')) return [];
-    const base = { type: l.type, ...(relation ? { arrow: l.both ? 'both' : 'end' } : { arrow: 'none' }), ...(l.label ? { label: l.label } : {}) };
+    const base = { type: l.type, ...(relation ? { arrow: l.both ? 'both' : 'end' } : { arrow: 'none' }), ...(l.label ? { label: l.label } : {}), ...(!relation && cables(l) > 1 ? { bond: cables(l) } : {}) };
+    if (insideCluster(l)) {
+      const at = id => A.members.findIndex(m => m.id === id), [i, j] = [at(l.fromMember), at(l.toMember)].sort((a, b) => a - b), [p, q] = [A.members[i].id, A.members[j].id];
+      if (j - i === 1) return [{ ...base, from: `${p}:right`, to: `${q}:left`, ...(base.bond ? { bondFan: 1 } : {}) }];
+      // not neighbours: over the devices between them, in the strip under the card's head
+      const R = rects[A.id], y = r2(R.y + (HEAD + 5) / U), x = k => r2(R.x + 0.7 + k * (10 + gapOf(A)) + (k === i ? 8 : 2));
+      return [{ ...base, from: `${p}:top:0.8`, to: `${q}:top:0.2`, via: [[x(i), y], [x(j), y]] }];
+    }
+    if ((l.fromMember || l.toMember) && !relation) { const own = memberEdge(l, A, B, base); if (own) return own; }
     // fan out: a network device to every member of a cluster
-    const fan = (a, b) => b.members.length > 1 && (a.t.tier === 'network' || a.t.tier === 'edge');
+    // (not between two devices of one row or of two sites: those are linked card to card)
+    const fan = (a, b) => b.members.length > 1 && (netRow(a) || a.t.tier === 'edge') && tierIdx(a) !== tierIdx(b) && (siteIdx(a.id) === siteIdx(b.id) || siteIdx(a.id) < 0 || siteIdx(b.id) < 0);
     if (fan(A, B)) return B.members.map(m => ({ ...base, from: `${A.id}:${tierIdx(A) < tierIdx(B) ? 'bottom' : 'top'}`, to: `${m.id}:${tierIdx(A) < tierIdx(B) ? 'top' : 'bottom'}` }));
     if (fan(B, A)) return A.members.map(m => ({ ...base, from: `${m.id}:${tierIdx(A) < tierIdx(B) ? 'bottom' : 'top'}`, to: `${B.id}:${tierIdx(A) < tierIdx(B) ? 'top' : 'bottom'}` }));
     const sa = siteIdx(A.id), sb = siteIdx(B.id);
@@ -379,7 +497,7 @@ export function to2d(M) {
     if (sa !== sb && sa >= 0 && sb >= 0) {
       // across sites: straight between the inner sides if both are the innermost block of the same tier, else a bus lane under the zones
       // (only neighbouring sites; further apart, the straight line would cross the site in between)
-      if (A.t.tier === B.t.tier && Math.abs(sa - sb) === 1 && facing(A.id, sa < sb) && facing(B.id, sb < sa)) return [{ ...base, from: `${A.id}:${sa < sb ? 'right' : 'left'}`, to: `${B.id}:${sa < sb ? 'left' : 'right'}` }];
+      if (!forced && A.t.tier === B.t.tier && Math.abs(sa - sb) === 1 && facing(A.id, sa < sb) && facing(B.id, sb < sa)) return [{ ...base, from: `${A.id}:${sa < sb ? 'right' : 'left'}`, to: `${B.id}:${sa < sb ? 'left' : 'right'}` }];
       const ra = rects[A.id], rb = rects[B.id];
       if (tierIdx(A) <= TIERS.indexOf('edge') && tierIdx(B) <= TIERS.indexOf('edge')) {
         // edge tier: a lane above the zones (between the zones and the outside world)
@@ -387,7 +505,8 @@ export function to2d(M) {
         const xa = ra.x + ra.w * (sa < sb ? 0.75 : 0.25), xb = rb.x + rb.w * (sa < sb ? 0.25 : 0.75);
         return [{ ...base, from: `${A.id}:top:${sa < sb ? 0.75 : 0.25}`, to: `${B.id}:top:${sa < sb ? 0.25 : 0.75}`, via: [[r2(xa), r2(yt)], [r2(xb), r2(yt)]] }];
       }
-      const yl = Math.max(...cols.map(c => c.zone.b)) - 1.2 - 1.4 * lane++;
+      // (a lane that would run through the lowest cards goes below the zones)
+      const yl = r2(Math.max(...cols.map(c => c.zone.b)) + (forced ? 1.2 + 1.2 * laneDown++ : - 1.2 - 1.4 * lane++));
       const xa = ra.x + ra.w * (sa < sb ? 0.66 : 0.34), xb = rb.x + rb.w * (sa < sb ? 0.34 : 0.66);
       return [{ ...base, from: `${A.id}:bottom:${sa < sb ? 0.66 : 0.34}`, to: `${B.id}:bottom:${sa < sb ? 0.34 : 0.66}`, via: [[r2(xa), r2(yl)], [r2(xb), r2(yl)]] }];
     }
@@ -406,10 +525,134 @@ export function to2d(M) {
     const ra = rects[A.id], rb = rects[B.id], yb = Math.max(ra.y + ra.h, rb.y + rb.h);
     return [{ ...base, from: `${A.id}:bottom`, to: `${B.id}:bottom`, bend: 'down', height: r2(maxB - yb + 3) }];
   };
-  const conns = [...M.links.flatMap(l => edge(l, false).map(e => ref(e, l, 'link'))), ...M.relations.flatMap(r => arcOf(r).map(e => ref(e, r, 'relation')))];
+  // ---------- a line that would run through a card of its site goes around it ----------
+  // ("force": the lines that did, see to2d.) Vertical runs (between rows, up to the outside world, down to a lane under the zones) move into a free lane beside the
+  // cards in the way; a line inside a row with something between its ends runs below it. Lines that are free stay as they
+  // are.
+  const blocks = c => c.rows.flat().map(b => ({ id: b.d.id, ...rects[b.d.id] }));
+  const across = (r, y0, y1) => Math.min(y1, r.y + r.h) - Math.max(y0, r.y) > 0.2;
+  const inWay = (c, x, y0, y1, skip) => blocks(c).some(r => !skip.includes(r.id) && x > r.x + 0.1 && x < r.x + r.w - 0.1 && across(r, y0, y1));
+  // an end "id:side:t" as { id of the card, rect, x, fixed }
+  const endOf = e => {
+    const [id, side, t] = String(e).split(':'), d = M.byId[id] ?? M.devices.find(x => x.members.some(m => m.id === id)), R = d && rects[d.id];
+    if (!R || R.cloud || siteIdx(d.id) < 0) return null;
+    const i = M.byId[id] ? -1 : d.members.findIndex(m => m.id === id), r = i < 0 ? R : { x: R.x + 0.7 + i * (10 + gapOf(d)), w: 10 };
+    return { e: id, id: d.id, R, r, side, fixed: t != null, x: r.x + r.w * (t != null ? +t : 0.5) };
+  };
+  // the free lane for a vertical run between y0 and y1, as near as possible; the lines of one link share theirs
+  const laneFor = (c, xs, y0, y1, skip, key) => {
+    c.lanes ??= [];
+    const mine = c.lanes.find(q => q.key === key && q.y0 === y0 && q.y1 === y1);
+    if (mine) return mine.x;
+    const taken = x => c.lanes.some(q => q.key !== key && Math.abs(q.x - x) < 0.7 && Math.min(y1, q.y1) - Math.max(y0, q.y0) > 0);
+    const rs = blocks(c).filter(r => !skip.includes(r.id) && across(r, y0, y1)), out = c === cols[0] ? -1 : 1;
+    let best = null;
+    for (const x of xs.flatMap(v => [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6].map(k => v + k * 0.8))) if (!taken(x) && !inWay(c, x - 0.3, y0, y1, skip) && !inWay(c, x + 0.3, y0, y1, skip)) {
+      const cost = xs.reduce((a, v) => a + Math.abs(v - x), 0);
+      if (!best || cost < best.cost - 1e-9) best = { x: r2(x), cost };
+    }
+    for (const r of rs) for (const s of [-1, 1]) {
+      let x = s < 0 ? r.x - 1 : r.x + r.w + 1;
+      for (let k = 0; k < 12 && taken(x); k++) x += s * 0.8;
+      if (inWay(c, x - 0.3, y0, y1, skip) || inWay(c, x + 0.3, y0, y1, skip)) continue;
+      const cost = xs.reduce((a, v) => a + Math.abs(v - x), 0) + (s === out ? 0 : 0.5);
+      if (!best || cost < best.cost - 1e-9) best = { x: r2(x), cost };
+    }
+    if (best) c.lanes.push({ key, x: best.x, y0, y1 });
+    return best?.x ?? null;
+  };
+  // the height of a horizontal run just outside the row of a card, below (s = 1) or above it (s = -1)
+  const runs = {};
+  const runAt = (c, R, s, key, step = 0.8) => {
+    const row = blocks(c).filter(r => across(r, R.y, R.y + R.h)), y = s > 0 ? Math.max(...row.map(r => r.y + r.h)) : Math.min(...row.map(r => r.y));
+    const list = runs[`${cols.indexOf(c)}:${s}:${r2(y)}`] ??= [];
+    if (!list.includes(key)) list.push(key);
+    return r2(y + s * (1.1 + step * Math.min(3, list.indexOf(key))));
+  };
+  const ports = {};
+  // a free end moves over to the lane, or to the side of its card next to it
+  const portTo = (E, side, lane, key) => {
+    if (E.fixed) return { end: E.side ? `${E.e}:${side}${String(E.t ?? '')}` : `${E.e}:${side}`, x: r2(E.x) };
+    if (lane > E.r.x + 0.8 && lane < E.r.x + E.r.w - 0.8) return { end: `${E.e}:${side}:${r2((lane - E.r.x) / E.r.w)}`, x: lane };
+    const left = lane < E.r.x + E.r.w / 2, list = ports[`${E.e}:${side}:${left}`] ??= [];
+    if (!list.includes(key)) list.push(key);
+    const t = r2(left ? 0.12 + 0.08 * Math.min(4, list.indexOf(key)) : 0.88 - 0.08 * Math.min(4, list.indexOf(key)));
+    return { end: `${E.e}:${side}:${t}`, x: r2(E.r.x + E.r.w * t) };
+  };
+  // the label goes on a horizontal run (the one next to the lower end first), else on the line's lower end
+  const relabel = (e, pts, last) => {
+    if (!e.label) return e;
+    const need = (String(e.label).length * 6 + 14) / U, hs = pts.slice(1).map((p, i) => ({ i, len: Math.abs(p[0] - pts[i][0]), v: Math.abs(p[1] - pts[i][1]) }));
+    const order = last ? [...hs].reverse() : hs, seg = order.find(s => s.v < 0.01 && s.len >= need) ?? [...hs].filter(s => s.v < 0.01).sort((a, b) => b.len - a.len)[0];
+    if (seg && seg.len >= need * 0.6) return { ...e, label: { text: e.label, seg: seg.i } };
+    const i = last ? hs.length - 1 : 0, len = hs[i].v;
+    return { ...e, label: { text: e.label, seg: i, at: r2(Math.max(0.1, Math.min(0.9, last ? 1 - 1.9 / len : 1.9 / len))) } };
+  };
+  const portOf = (e, side) => { const q = String(e).split(':'); return q[1] ? e : `${q[0]}:${side}`; };
+  const around = (e, l, first, key) => {
+    if (!force.has(key) || e.kind || insideCluster(l)) return e;
+    const A = endOf(e.from), B = endOf(e.to);
+    if (!e.via) {
+      if (!A || !B || A.id === B.id || siteIdx(A.id) !== siteIdx(B.id)) return e;
+      const c = cols[siteIdx(A.id)], skip = [A.id, B.id];
+      const flip = A.R.y >= B.R.y + B.R.h - 0.01, down = B.R.y >= A.R.y + A.R.h - 0.01;
+      if (!flip && !down) {
+        // side by side, something between them: below the row
+        const [L] = A.R.x < B.R.x ? [A] : [B], yb = runAt(c, L.R, 1, l), pa = portTo({ ...A, fixed: false }, 'bottom', A === L ? 1e6 : -1e6, l), pb = portTo({ ...B, fixed: false }, 'bottom', B === L ? 1e6 : -1e6, l);
+        return relabel({ ...e, from: pa.end, to: pb.end, via: [[pa.x, yb], [pb.x, yb]] }, [[pa.x, 0], [pa.x, yb], [pb.x, yb], [pb.x, 0]], false);
+      }
+      const [Up, Dn] = flip ? [B, A] : [A, B], y0 = Up.R.y + Up.R.h, y1 = Dn.R.y;
+      const xu = Up.x, xd = Dn.x;
+      const lane = laneFor(c, [xu, xd], y0, y1, skip, l);
+      if (lane == null) return e;
+      const pu = portTo(Up, 'bottom', lane, l), pd = portTo(Dn, 'top', lane, l);
+      const us = Up.fixed ? portOf(flip ? e.to : e.from, 'bottom') : pu.end, ds = Dn.fixed ? portOf(flip ? e.from : e.to, 'top') : pd.end;
+      let via = [];
+      if (pu.x !== lane) { const y = runAt(c, Up.R, 1, l); via.push([pu.x, y], [lane, y]); }
+      if (pd.x !== lane) { const y = runAt(c, Dn.R, -1, l, 1.1); via.push([lane, y], [pd.x, y]); }
+      const pts = [[pu.x, y0], ...via, [pd.x, y1]], o = { ...e, from: flip ? ds : us, to: flip ? us : ds, ...(via.length ? { via: flip ? [...via].reverse() : via } : {}) };
+      if (!first) { delete o.label; return o; }
+      return relabel(o, flip ? [...pts].reverse() : pts, !flip);
+    }
+    // with waypoints: the vertical runs at its ends
+    let o = e, via = [...e.via], moved = false;
+    for (const k of ['from', 'to']) {
+      const E = k === 'from' ? A : B;
+      if (!E) continue;
+      const i = k === 'from' ? 0 : via.length - 1, [x, y] = via[i], up = y < E.R.y, c = cols[siteIdx(E.id)], y0 = up ? y : E.R.y + E.R.h, y1 = up ? E.R.y : y;
+      if (Math.abs(x - E.x) > 0.2) continue;
+      const lane = laneFor(c, [x], y0, y1, [E.id], l);
+      if (lane == null) continue;
+      const own = !E.fixed || /:0\.(66|34)$/.test(o[k]), p = portTo({ ...E, fixed: !own }, up ? 'top' : 'bottom', lane, l), yr = runAt(c, E.R, up ? -1 : 1, l);
+      if (own) o = { ...o, [k]: p.end };
+      const step = p.x === lane ? [[lane, y]] : [[p.x, yr], [lane, yr], [lane, y]];
+      via = k === 'from' ? [...step, ...via.slice(1)] : [...via.slice(0, -1), ...step.reverse()];
+      moved = true;
+    }
+    if (moved) o = relabel({ ...o, via }, [[via[0][0], A && B ? Math.min(A.R.y, B.R.y) : 0], ...via, via.at(-1)], false);
+    // the outside world: a line from the other side of the cloud than its site suggests ends on that side
+    const [ck, dev] = A ? ['to', A] : ['from', B], cl = rects[String(e[ck]).split(':')[0]];
+    if (dev && cl?.cloud) {
+      const [x, y] = ck === 'to' ? via.at(-1) : via[0], s = String(o[ck]).split(':')[1], id = String(o[ck]).split(':')[0];
+      if (x > cl.x && x < cl.x + cl.w && y > cl.y && y < cl.y + cl.h && dev.R.y > cl.y) {
+        // straight up from below
+        o = { ...o, [ck]: `${id}:bottom:${r2((x - cl.x) / cl.w)}`, via: ck === 'to' ? via.slice(0, -1) : via.slice(1) };
+        if (!o.via.length) delete o.via;
+      } else if ((x >= cl.x + cl.w && s === 'left') || (x <= cl.x && s === 'right')) o = { ...o, [ck]: `${id}:${x <= cl.x ? 'left' : 'right'}` };
+    }
+    return o;
+  };
+  const edges = (l, n) => edge(l, false, force.has(`${n}:0`)).map((e0, i) => { const e = ref(around(e0, l, i === 0, `${n}:${i}`), l, 'link'); LINE_KEY.set(e, `${n}:${i}`); return e; });
+  const conns = [...M.links.flatMap(edges), ...M.relations.flatMap(r => arcOf(r).map(e => ref(e, r, 'relation')))];
+  // a lane beside the cards stays inside the zone
+  cols.forEach((c, si) => {
+    if (!c.lanes?.length) return;
+    const x = Math.min(c.zone.x, ...c.lanes.map(q => q.x - 1)), r = Math.max(c.zone.r, ...c.lanes.map(q => q.x + 1)), z = nodes.filter(n => n.kind === 'zone')[si];
+    z.at = [r2(x), z.at[1]]; z.size = [r2(r - x), z.size[1]];
+  });
   return {
     view: '2d', unit: U, links: usedTypes(M, M.links),
-    legend: { at: [r2(midX - 8), r2(maxB + 7)], title: 'LEGEND' },
+    legend: { at: [r2(midX - 8), r2(maxB + 7 + 1.2 * Math.max(0, laneDown - 3))], title: 'LEGEND' },
     nodes: [...nodes, ...conns],
   };
 }
@@ -434,10 +677,12 @@ export function toIso(M) {
   // the box of one device (member) in 3D: the component's size, changed by the layer (size, scale, hero, height)
   const sizeOf = d => isoBoxSize(isoSize(d), opt(d.id), style);
   // a cluster stacks up to STACK boxes (layer "stack": "up" always, "row" never)
-  const stackedOf = d => { const n = d.members.length, st = opt(d.id).stack; return n > 1 && (st === 'up' ? true : st === 'row' ? false : n <= STACK); };
+  // a cluster with links between its members stands side by side (they would be hidden in a stack), further apart
+  const linkedInside = new Set(M.links.filter(insideCluster).map(l => l.from)), MGAP = d => (linkedInside.has(d.id) ? 4 : 1.5);
+  const stackedOf = d => { const n = d.members.length, st = opt(d.id).stack; return n > 1 && (st === 'up' ? true : st === 'row' ? false : !linkedInside.has(d.id) && n <= STACK); };
   const fp = d => {   // floor footprint of a block [w, d, h]
     const s = sizeOf(d), n = d.members.length;
-    return stackedOf(d) ? [s[0], s[1], s[2] * n] : n > 1 ? [n * s[0] + (n - 1) * 1.5, s[1], s[2]] : s;
+    return stackedOf(d) ? [s[0], s[1], s[2] * n] : n > 1 ? [n * s[0] + (n - 1) * MGAP(d), s[1], s[2]] : s;
   };
   const devId = id => (M.byId[id] ? id : L3.memberOf[id]);
   // devices on an upper floor of their site (layer "levels"): not in the site's tier rows
@@ -560,7 +805,7 @@ export function toIso(M) {
     const o = opt(d.id), s = sizeOf(d), own = !!ISO_SIZE[d.t.iso] && s !== ISO_SIZE[d.t.iso], n = d.members.length, stacked = stackedOf(d);
     const z0 = R.z ?? 0, resized = s !== isoSize(d);
     d.members.forEach((m, i) => {
-      const off = stacked ? [0, 0] : P.turn ? [0, i * (s[0] + 1.5)] : P.flipX ? [R.w - s[0] - i * (s[0] + 1.5), 0] : [i * (s[0] + 1.5), 0];
+      const off = stacked ? [0, 0] : P.turn ? [0, i * (s[0] + MGAP(d))] : P.flipX ? [R.w - s[0] - i * (s[0] + MGAP(d)), 0] : [i * (s[0] + MGAP(d)), 0];
       const at = [r2(R.x + off[0]), r2(R.y + off[1]), stacked ? r2(z0 + i * s[2]) : z0];
       boxOf[m.id] = { x: at[0], y: at[1], w: P.turn ? s[1] : s[0], d: P.turn ? s[0] : s[1], h: s[2], z: at[2], floor: extra.on ?? null };
       // generic component: the "shape" primitive, its footprint turned with the site
@@ -797,6 +1042,50 @@ export function toIso(M) {
     return Object.keys(FACES).map(f => face(R, f).p).sort((a, b) => Math.hypot(a[0] - q[0], a[1] - q[1]) - Math.hypot(b[0] - q[0], b[1] - q[1]))[0].map(r2);
   };
   const viaPath = (ia, ib, via) => { const v = via.map(q => q.map(r2)); return [edgePt(rect[ia], v[0]), ...v, edgePt(rect[ib], v.at(-1))].filter((q, i, a) => !i || Math.hypot(q[0] - a[i - 1][0], q[1] - a[i - 1][1]) > 1e-6); };
+  // A route of the layer (via, start, end) belongs to the places its two ends had when it was set ("ends", written by
+  // the whiteboard). Both ends moved by the same way: the route points go along. Otherwise the points next to the ends
+  // follow them while the route stays right-angled, free and no big detour; else the link is routed automatically, as
+  // is a route without "ends" whose first or last piece runs diagonally (its ends are no longer where it was drawn for).
+  const midOf = id => { const R = rect[id]; return R.point ? [R.x + 0.5, R.y + 0.5] : [R.x + R.w / 2, R.y + R.d / 2]; };
+  const skew = (a, b) => Math.abs(a[0] - b[0]) > 0.3 && Math.abs(a[1] - b[1]) > 0.3;
+  const fitted = new Map();
+  const fitLink = l => {
+    if (fitted.has(l)) return fitted.get(l);
+    const lo = L3.link(l), [ia, ib] = rect[l.from]?.point ? [l.to, l.from] : [l.from, l.to];
+    let out = lo;
+    const via = Array.isArray(lo.via) && lo.via.length && lo.via.every(pt2) ? lo.via : null, E = isObj(lo.ends) ? lo.ends : {};
+    if ((via || lo.start || lo.end) && rect[ia] && rect[ib]) {
+      const plain = () => { const o = { ...lo }; for (const k of ['via', 'start', 'end', 'ends']) delete o[k]; warn(`link "${l.from}>${l.to}": its 3D route belongs to an earlier place of its ends, routed automatically`); return { ...o, stale: true }; };
+      const was = [ia, ib].map(id => (pt2(E[id]) ? E[id] : null)), now = [ia, ib].map(midOf);
+      if (was[0] && was[1]) {
+        const d = [0, 1].map(k => [now[k][0] - was[k][0], now[k][1] - was[k][1]]), far = v => Math.max(Math.abs(v[0]), Math.abs(v[1]));
+        if (far(d[0]) > 1.01 || far(d[1]) > 1.01) {
+          if (far([d[0][0] - d[1][0], d[0][1] - d[1][1]]) < 0.02) { if (via) out = { ...lo, via: via.map(q => [r2(q[0] + d[0][0]), r2(q[1] + d[0][1])]) }; }
+          else if (!via) {   // faces only: as long as the other end lies in about the same direction
+            const a0 = Math.atan2(was[1][1] - was[0][1], was[1][0] - was[0][0]), a1 = Math.atan2(now[1][1] - now[0][1], now[1][0] - now[0][0]);
+            if (Math.cos(a1 - a0) < 0.75) out = plain();
+          } else {
+            const v = via.map(q => [...q]), P0 = [was[0], ...via, was[1]];
+            for (const [k, i, n] of [[0, 0, 1], [1, v.length - 1, P0.length - 2]]) {
+              // the end piece was horizontal (vertical): its point keeps the height (the side) of the end
+              const a = k ? P0.at(-1) : P0[0], q = P0[n], ax = Math.abs(a[1] - q[1]) <= Math.abs(a[0] - q[0]) ? 1 : 0;
+              v[i][ax] = r2(v[i][ax] + d[k][ax]);
+            }
+            const p = viaPath(ia, ib, v), len = p.slice(1).reduce((s, q, i) => s + Math.abs(q[0] - p[i][0]) + Math.abs(q[1] - p[i][1]), 0);
+            const direct = Math.abs(now[0][0] - now[1][0]) + Math.abs(now[0][1] - now[1][1]);
+            const bad = p.slice(1).some((q, i) => skew(q, p[i])) || hits(p, [ia, ib]) > 0 || len > direct * 1.5 + 6;
+            out = bad ? plain() : { ...lo, via: v };
+          }
+        }
+      } else if (via) {
+        const p = viaPath(ia, ib, via);
+        if (p.length > 2 && (skew(p[0], p[1]) || skew(p.at(-2), p.at(-1)))) out = plain();
+      }
+    }
+    if (out.ends) { out = { ...out }; delete out.ends; }
+    fitted.set(l, out);
+    return out;
+  };
   const longest = p => { let b = 0; for (let i = 1; i < p.length - 1; i++) if (Math.hypot(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]) > Math.hypot(p[b + 1][0] - p[b][0], p[b + 1][1] - p[b][1])) b = i; return b; };
   const steps = [];
   // a numbered step marker (badge) on the longest segment of a drawn path (z: above the floor, or the given height)
@@ -834,17 +1123,44 @@ export function toIso(M) {
     return lo === ia ? p : p.reverse();
   };
   const lines = [], linkPaths = [], linkRep = {};
-  const keyOf = l => `${l.from}>${l.to}#${l.type}`;
+  const keyOf = l => { const [a, b] = linkEnds(l); return `${a}>${b}#${l.type}`; };
+  // links to single members of the same clusters (one type) are one bundle in 3D: the first one is drawn with as many lines
+  const bundleKey = l => `${[l.from, l.to].sort().join('|')}#${l.type}`, bundle = {};
+  for (const l of M.links) if ((l.fromMember || l.toMember) && !insideCluster(l)) (bundle[bundleKey(l)] ??= []).push(l);
+  // a link between two members of a cluster: a short line between the boxes (not neighbours: round their front)
+  const insideLine = l => {
+    const lo = L3.link(l), text = lo.label ?? l.label ?? M.linkTypes[l.type]?.legend, n = cables(l);
+    if (lo.style === 'hidden') { linkRep[keyOf(l)] = { kind: 'link', style: 'hidden' }; return; }
+    if (stackedOf(M.byId[l.from])) { linkRep[keyOf(l)] = { kind: 'link', style: 'hidden' }; warn(`the link ${linkEnds(l).join(' - ')} is not drawn in 3D: its cluster is stacked ("stack": "up"); take that out or use "row"`); return; }
+    const A = boxOf[l.fromMember], B = boxOf[l.toMember], ms = M.byId[l.from].members, near = Math.abs(ms.findIndex(m => m.id === l.fromMember) - ms.findIndex(m => m.id === l.toMember)) === 1;
+    const alongX = Math.abs(A.x - B.x) > Math.abs(A.y - B.y), [p, q] = (alongX ? A.x < B.x : A.y < B.y) ? [A, B] : [B, A];
+    // several links of the same pair lie side by side
+    const same = M.links.filter(x => insideCluster(x) && x.from === l.from && [x.fromMember, x.toMember].sort().join() === [l.fromMember, l.toMember].sort().join()), off = (same.indexOf(l) - (same.length - 1) / 2) * 1.4;
+    const path = (alongX
+      ? near ? [[p.x + p.w, p.y + p.d / 2 + off], [q.x, p.y + p.d / 2 + off]] : [[p.x + p.w / 2, p.y + p.d], [p.x + p.w / 2, p.y + p.d + 1.2], [q.x + q.w / 2, q.y + q.d + 1.2], [q.x + q.w / 2, q.y + q.d]]
+      : near ? [[p.x + p.w / 2 + off, p.y + p.d], [p.x + p.w / 2 + off, q.y]] : [[p.x + p.w, p.y + p.d / 2], [p.x + p.w + 1.2, p.y + p.d / 2], [q.x + q.w + 1.2, q.y + q.d / 2], [q.x + q.w, q.y + q.d / 2]]).map(v => v.map(r2));
+    const on = onPlat[l.from] ? { on: onPlat[l.from] } : floorOf[l.from] ? { on: floorOf[l.from] } : {};
+    if (lo.style === 'beam') lines.push(ref({ ...beamOf(l.type, path, lo, text), ...on }, l, 'link'));
+    else for (let i = 0; i < (near ? n : 1); i++) {   // parallel lines straight beside each other
+      const d = r2((i - (n - 1) / 2) * 0.6);
+      lines.push(ref({ use: 'line', type: l.type, path: near ? path.map(([x, y]) => (alongX ? [x, r2(y + d)] : [r2(x + d), y])) : path, width: num(lo.width) ? lo.width : 3, ...on }, l, 'link'));
+    }
+    stepOn(path, lo, text, 1.4);
+    linkPaths.push({ from: l.from, to: l.to, path }); linkRep[keyOf(l)] = { kind: 'link', style: lo.style === 'beam' ? 'beam' : 'line', path };
+  };
   // (relations drawn as a beam or a line are planned with the links, so they get ports of their own and keep off them)
-  const planned = l => { const lo = L3.link(l); return rect[l.from] && rect[l.to] && !lo.via && !lo.start && !lo.end && (rect[l.from].point || rect[l.to].point || (floorOf[l.from] ?? null) === (floorOf[l.to] ?? null)); };
+  const planned = l => { const lo = fitLink(l), b = bundle[bundleKey(l)]; return !insideCluster(l) && !((l.fromMember || l.toMember) && b && b[0] !== l) && rect[l.from] && rect[l.to] && !lo.via && !lo.start && !lo.end && (rect[l.from].point || rect[l.to].point || (floorOf[l.from] ?? null) === (floorOf[l.to] ?? null)); };
   if (SR) SR.plan([...M.links.filter(l => L3.link(l).style !== 'hidden'), ...M.relations.filter(r => ['beam', 'line'].includes(L3.link(r).style))].filter(planned)
     .map(l => (rect[l.from].point ? { a: l.to, b: l.from } : { a: l.from, b: l.to })));
   for (const l of M.links) {
     if (!rect[l.from] || !rect[l.to]) continue;
-    const A = M.byId[l.from], B = M.byId[l.to], lo = L3.link(l);
+    if (insideCluster(l)) { insideLine(l); continue; }
+    const set = l.fromMember || l.toMember ? bundle[bundleKey(l)] : null;
+    if (set && set[0] !== l) { linkRep[keyOf(l)] = { kind: 'link', style: 'bundle', with: keyOf(set[0]) }; continue; }
+    const A = M.byId[l.from], B = M.byId[l.to], lo = fitLink(l);
     if (lo.style === 'hidden') { linkRep[keyOf(l)] = { kind: 'link', style: 'hidden' }; continue; }
-    const n = Math.max(A.members.length, B.members.length);
-    const fan = n > 1 && (A.t.tier === 'network' || B.t.tier === 'network');
+    const n = set ? Math.min(6, set.reduce((a, x) => a + cables(x), 0)) : Math.max(A.members.length, B.members.length);
+    const fan = n > 1 && (set || netRow(A) || netRow(B));
     const [ia, ib] = rect[l.from].point ? [l.to, l.from] : [l.from, l.to];
     const text = lo.label ?? l.label ?? M.linkTypes[l.type]?.legend;
     if ((floorOf[ia] ?? null) !== (floorOf[ib] ?? null) && !rect[ib].point) {
@@ -895,7 +1211,7 @@ export function toIso(M) {
   const top = id => { const d = M.byId[id]; return stackedOf(d) ? d.members.at(-1).id : d.members[0].id; };
   const arcs = [], arcLabels = [], relPaths = [];   // relPaths: relations drawn as beam / line, for decorations (an air gap on the copy)
   for (const rel of M.relations.filter(r => rect[r.from] && rect[r.to])) {
-    const lo = L3.link(rel), text = lo.label ?? rel.label ?? rel.type;
+    const lo = fitLink(rel), text = lo.label ?? rel.label ?? rel.type;
     if (lo.style === 'hidden') { linkRep[keyOf(rel)] = { kind: 'relation', style: 'hidden' }; continue; }
     if (lo.style === 'beam' || lo.style === 'line') {
       const p = Array.isArray(lo.via) && lo.via.length && lo.via.every(pt2) ? viaPath(rel.from, rel.to, lo.via) : route(rel.from, rel.to, lo);
@@ -936,6 +1252,7 @@ export function toIso(M) {
   const glowStyle = isoGlowStyle(style.glow);
   const scene = { links: usedTypes(M, M.links), ...(legend ? { legend } : {}), ...(num(style.pad) ? { pad: style.pad } : {}), ...crop, ...(glowStyle ? { components: { glow: glowStyle } } : {}),
     nodes: [...nodes.filter(n => n.use === 'zone' || n.use === 'level'), ...lines, ...nodes.filter(n => n.use !== 'zone' && n.use !== 'level'), ...tags, ...arcs, ...steps, ...deco.nodes] };
+  for (const [l, o] of fitted) if (o.stale && linkRep[keyOf(l)]) linkRep[keyOf(l)].stale = true;   // its own route no longer fits
   // the layout report (tools/model.mjs --layout): where everything stands, so a second pass can adjust it
   const devs = Object.entries(rep.devices).filter(([, v]) => !v.cloud);
   const overlaps = [];
@@ -1102,6 +1419,29 @@ export function layerWarnings(g) {
   const gone = new Set(g.layoutIssues.filter(i => i.kind === 'decoration').map(i => `3D decoration "${i.key}":`));
   return [...g.layoutIssues.map(i => i.text), ...(g.iso?.warnings ?? []).filter(w => ![...gone].some(p => w.startsWith(p)))];
 }
+// what a person would see in the pictures of a model, for agents that cannot look at them: { "2d": [...], iso: [...] }
+// (only views with findings; engine/check2d.mjs; 3D: overlapping blocks and lines through a block they do not end at)
+export function layoutChecks(g) {
+  const out = {}, s = g.scenes['2d'], R = g.iso?.report;
+  if (s) { try { const r = check2d(build(s, { geometry: true }).geometry); if (r.length) out['2d'] = r; } catch { /* a front that is not here: render says so */ } }
+  if (R) {
+    const r = R.overlaps.map(([a, b]) => ({ kind: 'overlap', ids: [a, b], text: `"${a}" and "${b}" lie on each other`, at: R.devices[a].at.slice(0, 2) }));
+    const top = id => (R.devices[id] ? id : g.M.devices.find(d => d.members.some(m => m.id === id))?.id), done = new Set();
+    for (const [k, l] of Object.entries(R.links)) {
+      if (l.kind !== 'link' || l.style !== 'line' || !l.path) continue;
+      const ends = k.replace(/#.*$/, '').split('>').map(top);
+      for (const [id, d] of Object.entries(R.devices)) {
+        if (d.cloud || d.level || ends.includes(id) || d.at[2] > 0.5 || ends.some(e => R.devices[e]?.level)) continue;
+        const [x0, y0, x1, y1] = d.box;
+        const hit = l.path.slice(1).some((p, i) => { const q = l.path[i], w = Math.min(Math.max(p[0], q[0]), x1 - 0.2) - Math.max(Math.min(p[0], q[0]), x0 + 0.2), h = Math.min(Math.max(p[1], q[1]), y1 - 0.2) - Math.max(Math.min(p[1], q[1]), y0 + 0.2); return w >= 0 && h >= 0 && w + h > 1; });
+        const text = `the line ${ends.join(' -> ')} runs under "${id}"`;
+        if (hit && !done.has(text)) { done.add(text); r.push({ kind: 'through', ids: [...ends, id], text, at: d.at.slice(0, 2) }); }
+      }
+    }
+    if (r.length) out.iso = r;
+  }
+  return out;
+}
 // the layout report as a file: one line per device, site and link
 export const layoutJSON = r => `{\n${Object.entries(r).map(([k, v]) => (['devices', 'sites', 'links'].includes(k) && Object.keys(v).length
   ? ` "${k}": {\n${Object.entries(v).map(([id, x]) => `  ${JSON.stringify(id)}: ${JSON.stringify(x)}`).join(',\n')}\n }` : ` "${k}": ${JSON.stringify(v)}`)).join(',\n')}\n}\n`;
@@ -1119,7 +1459,8 @@ export function withLibrary(scenes, input, file) {
 // ---------- CLI ----------
 // (compared with ROOT, not the module URL, so the module also goes into the bundles of tools/bundler.mjs, where the
 // CLI never runs; process may be a stand-in without argv there)
-//   --json: one JSON line { ok, out, scenes, leftOut: { "2d", iso, racks }, warnings } instead of the text lines
+//   --json: one JSON line { ok, out, scenes, leftOut: { "2d", iso, racks }, warnings, checks } instead of the text lines
+//           (checks: overlaps, lines through devices, labels on each other: layoutChecks)
 //           (leftOut: what each view leaves out and why, tools/marks.mjs renderScope)
 //   --layout: also the 3D layout report (<out>/iso-layout.json, and "layout" in the JSON line): per device its place,
 //             box size, footprint and top; per site its zone; per link its path; overlapping blocks (docs/iso-layer.md)
@@ -1152,6 +1493,8 @@ if (process.argv?.[1] && path.resolve(process.argv[1]) === path.join(ROOT, 'tool
   if (report) { fs.writeFileSync(path.join(out, 'iso-layout.json'), layoutJSON(report)); log(`${layoutSummary(report)} -> ${path.join(out, 'iso-layout.json')}`); }
   for (const l of scopeLines(scope)) log(l);
   for (const w of warnings) log(`warning: ${w}`);
-  if (json) console.log(JSON.stringify({ ok: !Object.values(result).some(v => v !== 'ok'), out, scenes: args.includes('--render') ? result : Object.keys(scenes), leftOut: scope, warnings, ...(report ? { layout: report } : {}) }));
+  const checks = layoutChecks(g);
+  for (const [v, list] of Object.entries(checks)) for (const c of list) log(`check ${v}: ${c.text}${c.fix ? ` (free place for "${c.fix.id}": ${JSON.stringify(c.fix.at)})` : ''}`);
+  if (json) console.log(JSON.stringify({ ok: !Object.values(result).some(v => v !== 'ok'), out, scenes: args.includes('--render') ? result : Object.keys(scenes), leftOut: scope, warnings, checks, ...(report ? { layout: report } : {}) }));
 }
 

@@ -47,6 +47,7 @@ export const REL = {
   document: 'http://schemas.microsoft.com/visio/2010/relationships/document',
   pages: 'http://schemas.microsoft.com/visio/2010/relationships/pages',
   page: 'http://schemas.microsoft.com/visio/2010/relationships/page',
+  windows: 'http://schemas.microsoft.com/visio/2010/relationships/windows',
   image: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/image',
   core: 'http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties',
   app: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties',
@@ -58,6 +59,7 @@ export const CT = {
   main: 'application/vnd.ms-visio.drawing.main+xml',
   pages: 'application/vnd.ms-visio.pages+xml',
   page: 'application/vnd.ms-visio.page+xml',
+  windows: 'application/vnd.ms-visio.windows+xml',
   core: 'application/vnd.openxmlformats-package.core-properties+xml',
   app: 'application/vnd.openxmlformats-officedocument.extended-properties+xml',
 };
@@ -127,6 +129,10 @@ const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 const mixHex = (a, b, t) => '#' + rgb(a).map((v, i) => Math.round(v + (rgb(b)[i] - v) * t).toString(16).padStart(2, '0')).join('').toUpperCase();
 const clamp01 = v => Math.max(0, Math.min(1, v));
 
+// the row name of a shape data label: a Visio row name is part of cell references (Prop.<name>), so letters, digits and
+// "_" only (Visio refuses to open a file with e.g. "Height (U)"); the label keeps the text as it is
+const rowName = label => { const n = String(label).normalize('NFD').replace(/[\u0300-\u036f]+/g, '').replace(/[^\w ]+/g, ' ').trim().replace(/\s+(\w)/g, (_, c) => c.toUpperCase()); return /^[A-Za-z]\w+$/.test(n) ? n : `Data${n}`; };
+
 // ---------- page model ----------
 // A Sheet is one <Shape>: cells (name -> [V, F]), sections (XML), text, picture, sub-shapes.
 class Sheet {
@@ -149,11 +155,11 @@ class Sheet {
     let s = `<Shape ID="${this.id}" NameU="${esc(this.name)}" Name="${esc(this.name)}" Type="${this.type}" LineStyle="0" FillStyle="0" TextStyle="0">`;
     for (const [n, [v, f]] of this.cells) s += `<Cell N="${n}" V="${esc(num(v))}"${f != null ? ` F="${esc(f)}"` : ''}/>`;
     if (this.data.length) {
-      s += '<Section N="Property">' + this.data.map(([n, v]) => `<Row N="${esc(n)}"><Cell N="Value" V="${esc(v)}" U="STR"/><Cell N="Label" V="${esc(n)}"/><Cell N="Type" V="0"/></Row>`).join('') + '</Section>';
+      s += '<Section N="Property">' + this.data.map(([n, v]) => `<Row N="${rowName(n)}"><Cell N="Value" V="${esc(v)}" U="STR"/><Cell N="Label" V="${esc(n)}"/><Cell N="Type" V="0"/></Row>`).join('') + '</Section>';
     }
     s += this.sections.join('');
     if (this.conns.length) {
-      s += '<Section N="Connection">' + this.conns.map((c, i) => `<Row IX="${i}"><Cell N="X" V="${num(c.x * this.w)}" F="Width*${k6(c.x)}"/>` +
+      s += '<Section N="Connection">' + this.conns.map((c, i) => `<Row T="Connection" IX="${i}"><Cell N="X" V="${num(c.x * this.w)}" F="Width*${k6(c.x)}"/>` +
         `<Cell N="Y" V="${num(c.y * this.h)}" F="Height*${k6(c.y)}"/><Cell N="DirX" V="0"/><Cell N="DirY" V="0"/><Cell N="Type" V="0"/><Cell N="AutoGen" V="0"/></Row>`).join('') + '</Section>';
     }
     if (this.text != null) s += `<Text>${this.text}</Text>`;
@@ -1004,7 +1010,7 @@ function documentXml(fonts) {
 }
 
 export function packageEntries(pages, { title = 'infra-diagrams export' } = {}) {
-  const files = [], over = [['/visio/document.xml', CT.main], ['/visio/pages/pages.xml', CT.pages], ['/docProps/core.xml', CT.core], ['/docProps/app.xml', CT.app]];
+  const files = [], over = [['/visio/document.xml', CT.main], ['/visio/pages/pages.xml', CT.pages], ['/visio/windows.xml', CT.windows], ['/docProps/core.xml', CT.core], ['/docProps/app.xml', CT.app]];
   const pageEntries = [], pageRels = [];
   let n = 0, img = 0, pid = 0;
   const fonts = [...new Set(pages.map(p => p.font))];
@@ -1045,7 +1051,10 @@ export function packageEntries(pages, { title = 'infra-diagrams export' } = {}) 
     ['_rels/.rels', relsXml([['rId1', REL.document, 'visio/document.xml'], ['rId2', REL.core, 'docProps/core.xml'], ['rId3', REL.app, 'docProps/app.xml']])],
     ['docProps/app.xml', appXml], ['docProps/core.xml', core],
     ['visio/document.xml', documentXml(fonts)],
-    ['visio/_rels/document.xml.rels', relsXml([['rId1', REL.pages, 'pages/pages.xml']])],
+    ['visio/_rels/document.xml.rels', relsXml([['rId1', REL.pages, 'pages/pages.xml'], ['rId2', REL.windows, 'windows.xml']])],
+    // Visio refuses a file without its windows part ("parts are missing or invalid"), although the schema does not ask
+    // for it; an empty one is enough (tested in Visio)
+    ['visio/windows.xml', xmlHead + `<Windows ClientWidth="0" ClientHeight="0" xmlns="${NS}" xmlns:r="${NS_R}" xml:space="preserve"/>`],
     ['visio/pages/pages.xml', pagesXml], ['visio/pages/_rels/pages.xml.rels', relsXml(pageRels)],
     ...files.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)),
   ];

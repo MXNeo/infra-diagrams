@@ -24,7 +24,11 @@ const SIDE_KEYS = { rightOf: 'right', leftOf: 'left', frontOf: 'front', behind: 
 const DIR = { right: [1, 0], left: [-1, 0], front: [0, 1], back: [0, -1] };
 
 // the keys a link or relation may be styled under (either direction, with or without its type)
-export const isoLinkKeys = l => [`${l.from}>${l.to}#${l.type}`, `${l.to}>${l.from}#${l.type}`, `${l.from}>${l.to}`, `${l.to}>${l.from}`];
+// the ends of a link as the model names them: a cluster member where one is named ("fromMember" / "toMember", model.mjs)
+export const linkEnds = l => [l.fromMember ?? l.from, l.toMember ?? l.to];
+const keysOf = (a, b, t) => [`${a}>${b}#${t}`, `${b}>${a}#${t}`, `${a}>${b}`, `${b}>${a}`];
+// the keys a link is found under; a link to a cluster member also under its cluster (not a link inside a cluster)
+export const isoLinkKeys = l => [...keysOf(...linkEnds(l), l.type), ...((l.fromMember || l.toMember) && l.from !== l.to ? keysOf(l.from, l.to, l.type) : [])];
 
 // the layer of a normalised model (tools/model.mjs normalise): accessors with the short forms expanded
 export function isoLayer(M) {

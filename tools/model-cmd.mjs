@@ -4,14 +4,16 @@
 // <stem>-racks.json in --out (default: next to the input).
 // An editor file saved from the browser (tools/standalone.mjs) is read through its embedded model, a whiteboard page
 // (tools/whiteboard.html) through the model derived from its drawing (own images: extract it first, editor --extract).
-// One JSON line: { ok, scenes: [paths], leftOut: { "2d", iso, racks }, warnings }; render each with
+// One JSON line: { ok, scenes: [paths], leftOut: { "2d", iso, racks }, warnings, checks }; render each with
 // "infra-diagrams.mjs render <scene>". leftOut (tools/marks.mjs renderScope): what each view leaves out and why
 // (hidden by the user, rack view only, outside any site, annotation anchor missing), to tell the user before rendering.
+// checks: { "2d"?, iso? } = what is wrong in the picture (elements on each other, lines through devices, labels on each
+// other, texts that do not fit), [] entries { kind, ids, text, at, fix? }.
 // --layout: also the 3D layout report (docs/iso-layer.md) as <stem>-iso-layout.json and "layout" in the JSON line.
 // "model detach | diff | apply": the escape hatch for a one-off 3D picture (tools/detach.mjs).
 import fs from 'node:fs';
 import path from 'node:path';
-import { generate, withLibrary, layerWarnings, layoutJSON, layoutSummary } from './model.mjs';
+import { generate, withLibrary, layerWarnings, layoutChecks, layoutJSON, layoutSummary } from './model.mjs';
 import { editorBoot } from './standalone.mjs';
 import { detachCommand } from './detach.mjs';
 
@@ -37,7 +39,7 @@ try {
     });
     const report = argv.includes('--layout') && g.iso.report, lf = report ? path.join(dir, `${stem}-iso-layout.json`) : null;
     if (report) fs.writeFileSync(lf, layoutJSON(report));
-    console.log(JSON.stringify({ ok: true, scenes: written, leftOut: scope, warnings: [...new Set(Object.values(marks).flatMap(m => m.warnings)), ...layerWarnings(g)],
+    console.log(JSON.stringify({ ok: true, scenes: written, leftOut: scope, warnings: [...new Set(Object.values(marks).flatMap(m => m.warnings)), ...layerWarnings(g)], checks: layoutChecks(g),
       ...(report ? { layoutFile: lf, layoutSummary: layoutSummary(report), layout: report } : {}) }));
   }
 } catch (e) {

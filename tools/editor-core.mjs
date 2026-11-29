@@ -9,7 +9,7 @@
 //                                         (editors draw in its look)
 // doc: the model file's JSON ({ "model": {...} } or the model itself). ids: true tags drawn nodes (build "ids").
 import { build, theme } from '../engine/scene.mjs';
-import { normalise, to2d, toIso, toSiteRacks, annotate, withLook, MODEL_REFS, ISO_INFO } from './model.mjs';
+import { normalise, to2d, toIso, toSiteRacks, annotate, withLook, MODEL_REFS, ISO_INFO, memberEnds } from './model.mjs';
 import { applyMarks, renderScope } from './marks.mjs';
 
 const modelOf = doc => doc.model ?? doc;
@@ -22,7 +22,7 @@ export function editorMeta(doc) {
     sites: M.sites.map(s => ({ id: s.id, name: s.name, sub: s.sub })),
     devices: M.devices.map(d => ({ id: d.id, site: d.site, type: d.type, tier: d.t.tier, label: d.label, sub: d.sub, group: d.group, views: d.views,
       members: d.members.map(m => m.id), template: !(raw.devices ?? []).some(r => r.id === d.id) })),
-    links: M.links.map(l => ({ from: l.from, to: l.to, type: l.type, src: l._src })),
+    links: M.links.map(l => ({ from: l.from, to: l.to, type: l.type, src: l._src, ...memberEnds(l) })),
     relations: M.relations.map(l => ({ from: l.from, to: l.to, type: l.type, src: l._src })),
     linkTypes: Object.keys(M.linkTypes),
   };

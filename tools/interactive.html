@@ -167,6 +167,7 @@ const info = D.info || {}, nets = Object.fromEntries((D.networks || []).map(n =>
 const hasDetails = D.details !== 'off';
 const name = id => (dev[id] ? dev[id].label || id : id);
 const roleOf = id => (info[id] && info[id].role) || (dev[D.leaf[id]] || {}).role || '';
+const endA = l => l.fromMember || l.from, endB = l => l.toMember || l.to;   // the ends as the model names them (a cluster member)
 const linkLabel = l => (D.linkTypes[l.type] && D.linkTypes[l.type].legend) || l.type;
 
 // ---------- header ----------
@@ -266,6 +267,8 @@ window.addEventListener('pointerup', () => { drag = null; stage.classList.remove
 // ---------- targets, focus ----------
 const targetOf = el => { const v = V[cur]; const t = el && el.closest && el.closest('.ix-ent'); return t ? v.ents.find(e => e.el === t) : null; };
 const linksOf = d => D.links.map((l, i) => [l, i]).filter(([l]) => l.from === d || l.to === d);
+// of one member (leaf): the links of its cluster that name no member or this one
+const linksAt = (d, leaf) => linksOf(d).filter(([l]) => !leaf || [[l.from, l.fromMember], [l.to, l.toMember]].some(([x, m]) => x === d && (!m || m === leaf)));
 let hover = null, sel = null, found = null, level = null;   // hover / sel: { dev, leaf } | { link }; found: Set of device ids matching the search
 let ptab = null, ext = null, preview = null;   // open level tab { lv, id }; its focus; a level's temporary focus (hover)
 function paint() {
@@ -275,7 +278,7 @@ function paint() {
   const on = new Set(), near = new Set();
   if (f && f.dev) {
     for (const e of v.byDev[f.dev] || []) (f.leaf && e.leaf && e.leaf !== f.leaf ? near : on).add(e);
-    for (const [l, i] of linksOf(f.dev)) { (v.byLink[i] || []).forEach(e => on.add(e)); for (const e of v.byDev[l.from === f.dev ? l.to : l.from] || []) near.add(e); }
+    for (const [l, i] of linksAt(f.dev, f.leaf)) { (v.byLink[i] || []).forEach(e => on.add(e)); for (const e of v.byDev[l.from === f.dev ? l.to : l.from] || []) near.add(e); }
   } else if (f && f.link != null) {
     const l = D.links[f.link];
     (v.byLink[f.link] || []).forEach(e => on.add(e));
@@ -386,7 +389,7 @@ function detailHTML(t) {
   if (t.link != null) {
     const l = D.links[t.link];
     return `<p class="d-title">${esc(l.label || linkLabel(l))}</p><p class="d-sub">${l.kind === 'relation' ? 'Relation' : 'Connection'} · ${esc(linkLabel(l))}</p>
-      <div class="conn">${[l.from, l.to].map(x => `<button data-go="${esc(x)}">${esc(name(x))}</button>`).join('<small>↔</small>')}</div>`;
+      <div class="conn">${[endA(l), endB(l)].map(x => `<button data-go="${esc(x)}">${esc(name(x))}</button>`).join('<small>↔</small>')}</div>`;
   }
   const d = dev[t.dev], id = t.leaf || t.dev, mine = info[id];
   const where = [d.site ? site[d.site].name : null, t.leaf ? `member of ${d.group || name(d.id)}` : d.members.length > 1 ? `${d.members.length} members` : null].filter(Boolean).join(' · ');
@@ -395,8 +398,8 @@ function detailHTML(t) {
   if (hasDetails) h += mine ? facts(mine) : `<div class="none">No details recorded${t.leaf || d.members.length === 1 ? '' : ' for the cluster'}.</div>`;
   if (t.leaf && hasDetails && info[d.id]) h += `<div class="d-sec"><h4>Cluster</h4>${esc(info[d.id].role || '')}${info[d.id].notes ? '<br>' + esc(info[d.id].notes) : ''}</div>`;
   if (!t.leaf && d.members.length > 1) h += `<div class="d-sec"><h4>Members</h4><table class="ifs mem">${d.members.map(m => `<tr><td><button data-go="${esc(m)}">${esc(m)}</button></td><td class="mono">${esc((info[m] || {}).hostname || '')}</td><td class="mono">${esc((info[m] || {}).mgmt || '')}</td></tr>`).join('')}</table></div>`;
-  const ls = linksOf(d.id);
-  if (ls.length) h += `<div class="d-sec"><h4>Connections</h4><div class="conn">${ls.map(([l]) => { const o = l.from === d.id ? l.to : l.from; return `<button data-go="${esc(o)}"><small>${esc(linkLabel(l))}</small> ${esc(name(o))}</button>`; }).join('')}</div></div>`;
+  const ls = linksAt(d.id, t.leaf);
+  if (ls.length) h += `<div class="d-sec"><h4>Connections</h4><div class="conn">${ls.map(([l]) => { const mine = l.from === l.to ? t.leaf === endB(l) : l.to === d.id, o = mine ? endA(l) : endB(l), own = mine ? l.toMember : l.fromMember; return `<button data-go="${esc(o)}"><small>${esc(linkLabel(l))}</small> ${own && !t.leaf ? `${esc(own)} ↔ ` : ''}${esc(name(o))}</button>`; }).join('')}</div></div>`;
   const lv = levels.filter(x => { try { return !!x.has && x.has(t, D); } catch { return false; } });
   if (lv.length) h += `<div class="d-sec lvl"><h4>Drill down</h4>${lv.map(x => `<button data-level="${esc(x.id)}">${esc(x.label)}</button>`).join(' ')}</div>`;
   return h;
@@ -405,7 +408,7 @@ function detailHTML(t) {
 // ---------- hover tooltip (compact: name, role, management address, OS) ----------
 const tip = $('tip');
 function tipHTML(t) {
-  if (t.link != null) { const l = D.links[t.link]; return `<b>${esc(l.label || linkLabel(l))}</b><span class="t-role">${esc(name(l.from))} ↔ ${esc(name(l.to))}</span>`; }
+  if (t.link != null) { const l = D.links[t.link]; return `<b>${esc(l.label || linkLabel(l))}</b><span class="t-role">${esc(name(endA(l)))} ↔ ${esc(name(endB(l)))}</span>`; }
   const id = t.leaf || t.dev, i = info[id] || {}, d = dev[t.dev];
   const kv = [['Mgmt', i.mgmt, true], ['OS', i.os, false]].filter(x => x[1]);
   return `<b>${esc(t.leaf || d.label || d.id)}</b><span class="t-role">${esc(roleOf(id) || d.role)}${sug(i, 'role')}</span>`
@@ -591,7 +594,8 @@ if (P.get('dev') && D.leaf[P.get('dev')]) requestAnimationFrame(() => {
   go(P.get('dev'));
   if (P.get('level') && levels.some(x => x.id === P.get('level'))) { level = P.get('level'); renderPanel(); syncHash(); }
 });
-const linksBetween = (a, b) => D.links.map((l, i) => [l, i]).filter(([l]) => l.kind === 'link' && ((D.leaf[a] === l.from && D.leaf[b] === l.to) || (D.leaf[a] === l.to && D.leaf[b] === l.from))).map(([, i]) => i);
+const atEnd = (x, dv, m) => D.leaf[x] === dv && (!m || x === m || x === dv);   // a link to a member belongs to that member (and to the cluster as a whole)
+const linksBetween = (a, b) => D.links.map((l, i) => [l, i]).filter(([l]) => l.kind === 'link' && ((atEnd(a, l.from, l.fromMember) && atEnd(b, l.to, l.toMember)) || (atEnd(a, l.to, l.toMember) && atEnd(b, l.from, l.fromMember)))).map(([, i]) => i);
 const ctx = {
   D, esc, sug, name, go, linksBetween, linksOf: d => linksOf(D.leaf[d] || d).map(([, i]) => i), view: () => V[cur],
   query: () => q.value.trim(), setQuery: s => { q.value = s; },

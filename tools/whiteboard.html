@@ -969,11 +969,28 @@ function layout(){
   }
   const groups = doc.elements.filter(e=>e.kind==='group').sort((a,b)=>depth(b)-depth(a));
   for(const g of groups){ if(g.layout==='row') layoutRow(g); else layoutFit(g); }
+  // a cluster that got wider for a link between its devices (not while loading or dragging): what is right of it, and
+  // then right of its site, makes room
+  const grown=groups.filter(g=>{ if(g.layout!=='row' || g.gap!=null) return false; const n=rowGap(g), was=g._rg; g._rg=n; return was!=null && n>was && !drag; });
+  for(const g of grown){ shove(g); for(let p=g.parent && idx[g.parent]; p; p=p.parent && idx[p.parent]){ if(p.layout!=='row') layoutFit(p); shove(p); } }
   if(layoutDock()) for(const g of groups) if(g.role==='site' && g.layout!=='row') layoutFit(g);   // docked VMs: trays under their hosts
 }
 function moveTree(e, dx, dy){ if(!dx && !dy) return; e.x+=dx; e.y+=dy; for(const d of descendants(e)) { d.x+=dx; d.y+=dy; } }
+function shove(g){
+  for(const k of doc.elements){
+    if(k===g || k.kind==='link' || k.kind==='legend' || k._float || (k.parent||null)!==(g.parent||null)) continue;
+    const b=bounds(k), dx=g.x+g.w+16-b.x;
+    if(dx>0 && b.x+b.w/2>g.x+g.w/2 && Math.min(b.y+b.h, g.y+g.h)-Math.max(b.y, g.y)>0){ moveTree(k, dx, 0); if(k.kind==='group') shove(k); }
+  }
+}
+// the gap between a cluster's devices: wider with a link between two of them, so its line and label show
+function rowGap(g){
+  let w=0; for(const l of doc.elements){ if(l.kind!=='link' || !l.from.el || !l.to.el || l.from.el===l.to.el) continue; const a=idx[l.from.el], b=idx[l.to.el];
+    if(a && b && a.parent===g.id && b.parent===g.id) w=Math.max(w, 48, (l.label?tw(l.label,12,500):0)+44); }
+  return w ? Math.ceil(w) : 12;
+}
 function layoutRow(g){
-  const P=14, H=34, GAP=g.gap==null?12:g.gap;
+  const P=14, H=34, GAP=g.gap==null?rowGap(g):g.gap;
   const kids=(CH[g.id]||[]).filter(c=>!c._float && c.kind!=='link').sort((a,b)=>(a.ord||0)-(b.ord||0));
   const slots=kids.map(k=>({el:k,w:k.w,h:k.h}));
   if(drag && drag.mode==='move' && drag.target===g.id){ slots.splice(clamp(drag.insert||0,0,slots.length),0,...drag.roots.map(r=>({el:null,w:r.w,h:r.h}))); }
@@ -1155,7 +1172,9 @@ function rPen(e){ const s=`<path transform="translate(${r1(e.x)} ${r1(e.y)})" d=
   return e.rot ? `<g transform="rotate(${r1(e.rot*180/Math.PI)} ${r1(e.x+e.w/2)} ${r1(e.y+e.h/2)})">${s}</g>` : s; }
 function rLink(l, ex){
   const g=linkGeom(l), lt=ltype(l.type), col=l.color||ltColor(lt), w=lt.width||2, arrows=l.arrows||lt.arrows||'none';
-  let s=`<path d="${g.d}" fill="none" stroke="${col}" stroke-width="${w}" ${dashArr(lt.dash,w)} stroke-linecap="round" stroke-linejoin="round"/>`;
+  // "count" parallel lines: strokes inside each other, line colour and white in turn (works on every route)
+  const n=clamp(Math.round(l.count||1),1,8); let s='';
+  for(let k=0;k<n;k++) s+=`<path d="${g.d}" fill="none" stroke="${k%2?'#fff':col}" stroke-width="${n===1?w:(2*(n-k)-1)*w}" ${k%2?'':dashArr(lt.dash,w)} stroke-linecap="${n>1?'butt':'round'}" stroke-linejoin="round"/>`;
   if(arrows==='end'||arrows==='both') s+=head(g.end,g.edir,col,w);
   if(arrows==='start'||arrows==='both') s+=head(g.start,g.sdir,col,w);
   if(l.label && !hideText(l,'label')){ const fs=12, lw=tw(l.label,fs,500)+12; s+=`<rect x="${r1(g.mid.x-lw/2)}" y="${r1(g.mid.y-10)}" width="${r1(lw)}" height="20" rx="5" fill="#fff" fill-opacity="0.94"/>`+textLines(l.label,g.mid.x,g.mid.y+4,fs,'#344054','middle',500); }
@@ -2044,7 +2063,7 @@ function rackBody(e, d){
     h+=`<div class="fhint">To place it exactly, drag it in the ${ENG?'<button class="lnk" data-cmd="showracks">Racks view</button>':'Racks view'}.</div>`;
   }
   if(e.img) h+=`<label class="chk"><input data-sem="share" type="checkbox" ${s.share!==false?'checked':''}>Own image may go into files for outside</label>`;
-  if(e.kind==='device') h+=showInRow(e);
+  if(e.kind==='device') h+=tierRow(e)+showInRow(e);
   h+=`<label class="chk"><input data-sem="ignore" type="checkbox">Hide from 3D and Racks</label>`;
   return h;
 }
@@ -2071,10 +2090,10 @@ function clusterPanel(e){
   h+=statusHTML(e);
   h+=sec('general', 'General', '', row('Description', inp('sub', e.sub, 'text', `placeholder="${kids.length} nodes"`))
     + row('Site', `<select data-f="site">${[['','None (outside every site)'], ...sites.map(x=>[x.id, siteName(x)])].map(([v,l])=>`<option value="${esc(v)}" ${v===(se?se.id:'')?'selected':''}>${esc(l)}</option>`).join('')}</select>`)
-    + (e.layout==='row' ? row('Gap', inp('gap', e.gap==null?12:e.gap, 'number', 'min="0" max="80"')) : ''));
+    + (e.layout==='row' ? row('Gap', inp('gap', e.gap==null?rowGap(e):e.gap, 'number', 'min="0" max="200"')) : ''));
   h+=sec('members', 'Members', String(kids.length), kids.length ? `<div class="list">${kids.map(k=>`<button class="li" data-go="${esc(k.id)}"><span class="grow"><b>${esc(nameOfEl(k))}</b> <span class="mut">${esc((DT[k.type]||DT.generic).name)}</span></span></button>`).join('')}</div><div class="note">Drag a device onto the cluster to add it, out of it to remove it. Members keep their racks.</div>` : '<div class="note">Drag devices onto the cluster to add them.</div>');
   h+=sec('appearance', 'Appearance', 'Colour', row('Colour', `<input data-prop="color" type="color" value="${e.color||'#3E63DD'}" aria-label="Colour">`));
-  { const dk=genDocked(e); h+=sec('racks', '3D &amp; racks', dk.length ? `${dk.length} docked VM${dk.length===1?'':'s'}` : '', showInRow(e)
+  { const dk=genDocked(e); h+=sec('racks', '3D &amp; racks', dk.length ? `${dk.length} docked VM${dk.length===1?'':'s'}` : '', tierRow(e)+showInRow(e)
     + (dk.length ? `<div class="list">${dk.map(k=>`<button class="li" data-go="${esc(k.id)}"><span class="grow"><b>${esc(nameOfEl(k))}</b> <span class="mut">VM of the cluster</span></span></button>`).join('')}</div>` : '<div class="note">Drop a VM on the cluster to dock it to the whole cluster (a member: drop it on that member).</div>'), TAG3D); }
   h+=marksSection(e);
   h+=sec('technical', 'Technical', `ID ${esc((DV.last&&DV.last.idOf[e.id])||e.mid||e.id)}`, `<label class="chk"><input data-sem="ignore" type="checkbox" ${s.role==='none'?'checked':''}>Hide from 3D and Racks</label><div class="note">Arrange</div>`+arrangeHTML());
@@ -2094,6 +2113,7 @@ function linkPanel(e){
   h+=sec('appearance', 'Line', custom?'custom':'from type',
     row('Route', seg('data-pset', 'routing:'+(e.routing||''), [['routing:','Type','From the type ('+(lt.routing||'straight')+')'],['routing:straight',svgI('straight'),'Straight'],['routing:elbow',svgI('elbow'),'Elbow'],['routing:curve',svgI('curve'),'Curved']]))
     + row('Arrows', seg('data-pset', 'arrows:'+(e.arrows||''), [['arrows:','Type','From the type ('+(lt.arrows||'none')+')'],['arrows:none',svgI('anone'),'None'],['arrows:end',svgI('aend'),'End'],['arrows:start',svgI('astart'),'Start'],['arrows:both',svgI('aboth'),'Both']]))
+    + (!lt.free && !lt.relation && [a,b].some(x=>x && x.parent && (idx[x.parent]||{}).role==='cluster') ? row('Lines', inp('count', e.count||1, 'number', 'min="1" max="8" step="1" aria-label="Number of parallel lines" title="Parallel lines, e.g. 2 for a link of two cables (also in 3D)"')) : '')
     + row('Colour', `<input data-prop="color" type="color" value="${e.color||lt.color}" aria-label="Colour"> <button class="btn sm" data-cmd="resetcolor">${e.color?'Same as type':'Same as type ✓'}</button>`)
     + `<div class="fhint full">Change all ${esc(lt.name)} links at once: <button class="lnk" data-edit-type="${esc(lt.id)}">edit the ${esc(lt.name)} type</button></div>`);
   if(!lt.free) h+=marksSection(e);
@@ -2190,6 +2210,7 @@ function applyProp(t, fin){
     else if(p==='border'){ if(v) e.border='top'; else delete e.border; }
     else if(p==='rotdeg'){ e.rot=v*Math.PI/180; }
     else if(p==='fit'){ e.fit=v; }
+    else if(p==='count'){ const n=clamp(Math.round(v),1,8); if(n>1) e.count=n; else delete e.count; }
     else e[p]=v; }
   render(); if(fin){ commit(); setTimeout(refreshPanel, 0); }   // after a Tab the focus has moved on: the new field keeps it
 }
@@ -2281,6 +2302,9 @@ function importModel(m){
   const siteEl={}, siteRk={}; sites.forEach(s=>{ siteRk[s.id]=modelRackList(s);
     siteEl[s.id]={id:'site-'+s.id, kind:'group', role:'site', layout:'free', fit:true, label:s.name||s.id, sub:s.sub||'', color:'#667085', labelAt:'bottom', x:0,y:0,w:200,h:200, parent:null, msite:s.id, sem:{id:s.id}};
     setSiteRacks(siteEl[s.id], siteRk[s.id]); E.push(siteEl[s.id]); });
+  // the rows of the model: a backend switch (its own tier or found by the engine) below the storage
+  const back=new Set(); try{ if(window.InfraEngine) for(const d of InfraEngine.normalise({model:m}).devices) if(d.t.tier==='backend') back.add(d.id); }catch(err){ /* the import shows what it can */ }
+  const tierOf=(id,d,type)=>back.has(id) || d.tier==='backend' ? 4.5 : TIER[type]==null ? 3 : TIER[type];
   const tops=[]; const L2=(m.layout&&m.layout['2d'])||{};
   for(const d of m.devices||[]){
     const list = d.site==='*' ? sites : d.site ? sites.filter(s=>s.id===d.site) : [null];
@@ -2295,16 +2319,24 @@ function importModel(m){
         : (d.count||1)>1 ? Array.from({length:d.count},(_,k)=>({id:id+(k+1), label:(d.label?exp(d.label,s):id)+(k+1)})) : null;
       if(mem && mem.length>1){ const g={id, mid:id, kind:'group', role:'cluster', layout:'row', label:exp(d.group||id,s), sub:'', color:t.color, x:0, y:0, w:0, h:0, parent, msite:s&&s.id, mtype:type};
         E.push(g); mem.forEach((mb,k)=>E.push({...base, id:mb.id, mid:mb.id, label:mb.label||mb.id, parent:id, ord:k+1, sem:tags(mb.id)}));
-        g.w=28+mem.length*sz.w+(mem.length-1)*12; g.h=sz.h+48; tops.push({el:g, site:s, tier:TIER[type]==null?3:TIER[type]}); }
-      else { const one=mem?mem[0]:{id, label:d.label?exp(d.label,s):id}; const el={...base, id:one.id, mid:one.id, label:one.label||one.id, parent, sem:tags(one.id)}; if(!el.sem) delete el.sem; if(d.group) el.group=exp(d.group,s); if(type==='firewall' && s) el.border='top'; E.push(el); if(!el.dock) tops.push({el, site:s, tier:TIER[type]==null?3:TIER[type]}); } } }
+        g.w=28+mem.length*sz.w+(mem.length-1)*12; g.h=sz.h+48; tops.push({el:g, site:s, tier:tierOf(id,d,type)}); }
+      else { const one=mem?mem[0]:{id, label:d.label?exp(d.label,s):id}; const el={...base, id:one.id, mid:one.id, label:one.label||one.id, parent, sem:tags(one.id)}; if(!el.sem) delete el.sem; if(d.group) el.group=exp(d.group,s); if(type==='firewall' && s) el.border='top'; E.push(el); if(!el.dock) tops.push({el, site:s, tier:tierOf(id,d,type)}); } } }
   genImportFinish(E);   // docked VMs: their host (device, member or cluster) and its site
   const ids=new Set(E.map(e=>e.id));
   const addLink=(l, rel)=>{ const list=(String(l.from)+String(l.to)).includes('{site}') ? sites : [null];
     for(const s of list){ const from=exp(l.from,s), to=exp(l.to,s); if(!ids.has(from)||!ids.has(to)) { console.warn('model link skipped', from, to); continue; }
       let type=l.type||(rel?'relation':'lan'); if(!lts.some(t=>t.id===type)){ const c=(m.linkTypes||{})[type]||{}; lts.push({id:type, name:c.legend||type[0].toUpperCase()+type.slice(1), color:/^#/.test(c.color||'')?c.color:['#DB2777','#0E9384','#CA8A04','#155EEF'][lts.length%4], dash:rel?'dashed':c.dash?'dashed':'solid', width:2, arrows:rel?'end':'none', routing:rel?'curve':'straight', legend:true, relation:!!rel}); }
       const ln={id:uid('ln'), kind:'link', type, from:{el:from,anchor:'auto'}, to:{el:to,anchor:'auto'}, pts:[], label:l.label?exp(l.label,s):''};
+      if(!rel && Number.isInteger(l.count) && l.count>1) ln.count=Math.min(8,l.count);
+      // members that are not neighbours: a bow over the devices between them
+      { const p=E.find(e=>e.id===from), q=E.find(e=>e.id===to); if(!rel && p && q && p.parent && p.parent===q.parent && Math.abs((p.ord||0)-(q.ord||0))>1){ ln.routing='curve'; ln.bend=(p.ord<q.ord?-1:1)*0.12; } }
       if(rel){ ln.arrows = l.both ? 'both' : 'end'; } links.push(ln); } };
   for(const l of m.links||[]) addLink(l,false); for(const r of m.relations||[]) addLink(r,true);
+  // a cluster with a link between its devices is wider (rowGap), so the rows and the lines around it fit
+  { const at={}; for(const e of E) at[e.id]=e;
+    for(const g of E){ if(g.role!=='cluster') continue; const kids=E.filter(k=>k.parent===g.id); let w=12;
+      for(const l of links){ const p=at[l.from.el], q=at[l.to.el]; if(p && q && p!==q && p.parent===g.id && q.parent===g.id) w=Math.max(w, 48, Math.ceil((l.label?tw(l.label,12,500):0)+44)); }
+      if(w>12) g.w=28+kids.reduce((s,k)=>s+k.w,0)+(kids.length-1)*w; } }
   // tier layout: sites side by side, odd sites mirrored, global devices above
   let sx=0; const GAPX=40, ROWGAP=74;
   sites.forEach((s,i)=>{ const mine=tops.filter(t=>t.site===s); const tiers=[...new Set(mine.map(t=>t.tier))].sort((a,b)=>a-b);
@@ -2314,6 +2346,16 @@ function importModel(m){
     sx+=inner+56+220; });
   const glob=tops.filter(t=>!t.site).map(t=>t.el); const tw0=glob.reduce((w,e)=>w+e.w,0)+(glob.length-1)*GAPX; let gx=(sx-276)/2-tw0/2; for(const e of glob){ e.x=gx; e.y=-250; gx+=e.w+GAPX; }
   for(const t of tops){ const at=L2[t.el.id]; if(Array.isArray(at)){ t.el.x=at[0]*GRID; t.el.y=at[1]*GRID; } }
+  // a link between two rows with something of the site in between runs around it, in a lane beside the devices
+  { const byEl={}; for(const x of tops) byEl[x.el.id]=x; const n={};
+    for(const ln of links){ const a=byEl[ln.from.el], b=byEl[ln.to.el]; if(!a || !b || !a.site || a.site!==b.site || ln.routing || (lts.find(q=>q.id===ln.type)||{}).relation) continue;
+      const [u,d]=a.el.y<b.el.y?[a.el,b.el]:[b.el,a.el], y0=u.y+u.h, y1=d.y; if(y1<=y0) continue;
+      const cu=u.x+u.w/2, cd=d.x+d.w/2, yu=u.y+u.h/2, yd=d.y+d.h/2, at=y=>cu+(cd-cu)*(y-yu)/(yd-yu);
+      const mid=tops.filter(q=>q.site===a.site && q!==a && q!==b && q.el.y<y1-4 && q.el.y+q.el.h>y0+4);
+      if(!mid.some(q=>[q.el.y,q.el.y+q.el.h/2,q.el.y+q.el.h].some(y=>at(y)>q.el.x-4 && at(y)<q.el.x+q.el.w+4))) continue;
+      const left=sites.indexOf(a.site)===0, key=a.site.id, k=n[key]=(n[key]||0)+1, all=[u,d,...mid.map(q=>q.el)];
+      const x=left ? Math.min(...all.map(q=>q.x))-4-12*k : Math.max(...all.map(q=>q.x+q.w))+4+12*k;
+      ln.from.anchor=ln.to.anchor=left?'w':'e'; ln.routing='elbow'; ln.pts=[{x, y:(yu+yd)/2}]; } }
   const groups=E.filter(e=>e.kind==='group'), devs=E.filter(e=>e.kind!=='group');
   const ann=((m.annotations&&m.annotations['2d'])||[]).map(a=>a.type==='text'?{id:a.id||uid('tx'),kind:'text',x:(a.at||[0,0])[0]*GRID,y:(a.at||[0,0])[1]*GRID,w:20,h:20,text:a.text||'',fontSize:a.size||18,color:'#1F2937',rot:0}
      : a.type==='rect'?{id:a.id||uid('rect'),kind:'rect',x:(a.at||[0,0])[0]*GRID,y:(a.at||[0,0])[1]*GRID,w:(a.size||[6,4])[0]*GRID,h:(a.size||[6,4])[1]*GRID,stroke:'#1F2937',fill:'none',sw:2,rot:0} : null).filter(Boolean);
@@ -2907,7 +2949,7 @@ canvas.addEventListener('wheel', closeCtxMenu, {passive:true});
      racks and the Racks view (dragging a device writes rack / at). A keyword in a name ("fw", "Core switch") is
      only a suggestion in the check list, never applied silently.
    - inferModel() reads the drawing into a model plus a check list. What the model cannot represent is a
-     warning there (device outside every site, link to a single cluster member, device of another type in a
+     warning there (device outside every site, relation to a single cluster member, device of another type in a
      cluster, colliding rack units …), with one-click fixes that only set tags (or run an explicit command).
    - Iso and Racks are generated from that model by the engine embedded in the page (tools/whiteboard.mjs:
      tools/browser-build.mjs + project data), live and offline. Saving stores the drawing and the model.
@@ -3329,7 +3371,9 @@ function applySem(t){
   const k=t.dataset.sem, v=t.type==='checkbox'?t.checked:t.value;
   if(k==='front' && v==='find'){ openReplace([...sel]); return; }   // the Front list's "Search…"
   if(k==='front'){ if(String(v).startsWith('s:')){ if(STL) STL.applyFront([...sel], +v.slice(2)); } else setFront([...sel], v); return; }
-  for(const id of sel){
+  // the row of a cluster is the row of its devices
+  const ids=k==='tier' ? [...sel].flatMap(id=>idx[id] && idx[id].kind==='group' ? (CH[id]||[]).filter(c=>c.kind==='device').map(c=>c.id) : [id]) : sel;
+  for(const id of ids){
     const e=idx[id]; if(!e) continue;
     const s=e.sem=Object.assign({}, e.sem);
     if(k==='ignore'){ if(v) s.role='none'; else delete s.role; }
@@ -3360,7 +3404,16 @@ const GEN_TILES=[   // [type, shape, icon, name, colour, key]
   ['generic','box','app','Generic box','#667085','8'],['generic','slab','box','Slab / appliance','#667085',''],['generic','tower','user','Tower / workstation','#667085',''],
   ['generic','cylinder','database','Database / disk','#C4320A',''],['generic','pill','service','Service','#7C4DCC',''],['generic','chip','box','Small item','#667085',''],
   ['vm','chip','vm','Virtual machine','#3E63DD','']];
-const GEN_TIERS=[['','Automatic (compute row)'],['edge','Edge (firewall row)'],['network','Network'],['compute','Compute'],['storage','Storage']];
+const GEN_TIERS=[['','Automatic (compute row)'],['edge','Edge (firewall row)'],['network','Network'],['compute','Compute'],['storage','Storage'],['backend','Backend (below the storage)']];
+// a switch or storage, or a cluster of them: its row in 3D (a switch linked to storages only is below them by itself)
+const ROW_TIERS=[['','Automatic'],['network','Network'],['storage','Storage'],['backend','Backend (below the storage)']];
+function tierRow(e){
+  const devs=e.kind==='group' ? (CH[e.id]||[]).filter(k=>k.kind==='device') : [e], d0=devs[0], p=e.parent&&idx[e.parent];
+  if(!d0 || (d0.type!=='switch' && d0.type!=='storage') || (e.kind==='device' && p && p.role==='cluster')) return '';
+  const id=DV.last && DV.last.idOf[e.id], M=DV.last && ENG && (()=>{ try{ return InfraEngine.normalise({model:DV.last.model}); }catch(err){ return null; } })(), t=id && M && M.byId[id] && M.byId[id].t.tier, cur=(d0.sem||{}).tier||'';
+  return row('Row in 3D', semSel('tier', cur, ROW_TIERS.map(([v,l])=>[v, v==='' && !cur && t ? `Automatic (${t})` : l])))
+    + (d0.type==='switch' ? '<div class="fhint">Automatic: a switch linked to storages only (and to switches like it) goes below them.</div>' : '');
+}
 const isGen=e=>!!e && e.kind==='device' && (e.type==='generic' || e.type==='vm') && !e.img;
 const genShape=e=>GEN_SHAPES[e.shape] ? e.shape : e.type==='vm' ? 'chip' : 'box';
 const genColor=e=>e.color || (e.type==='vm' ? '#3E63DD' : '#667085');
@@ -3609,11 +3662,14 @@ function mkRefOfEl(el, r){
   const lk=r.linkOf[el]; if(lk){ const [k,type,a,b]=lk.split('|'); return `${k==='R'?'rel':'link'}:${a}>${b}:${type}`; }
   return null;
 }
+const mkClusterOf=(id, r)=>{ const d=r.devs.find(x=>x.id===id); return d && d.memberOf || id; };
 function mkElOfRef(on, r){
   if(!on || !r) return null;
   const m=/^(link|rel):([^>]+)>([^:]+)(?::(.+))?$/.exec(on);
   if(m){ const pre=m[1]==='rel'?'R':'L', ab=[m[2],m[3]].sort().join('|');
-    return Object.keys(r.linkOf).find(el=>{ const p=r.linkOf[el].split('|'); return p[0]===pre && p.slice(2).join('|')===ab && (!m[4] || p[1]===m[4]); }) || null; }
+    const hit=f=>Object.keys(r.linkOf).find(el=>{ const p=r.linkOf[el].split('|'); return p[0]===pre && f(p.slice(2)).join('|')===ab && (!m[4] || p[1]===m[4]); });
+    // named by its clusters (an older drawing or model): a link to one of their members
+    return hit(x=>x) || hit(x=>x.map(id=>mkClusterOf(id, r)).sort()) || null; }
   return r.elOf[on] || null;
 }
 // inferModel: the annotations of the model (the free iso notes of the source model stay, the shared list follows doc.marks)
@@ -3830,7 +3886,7 @@ function mkElAtIso(target){
   const gn=target.closest && target.closest('[data-n]'), n=gn ? +gn.getAttribute('data-n') : NaN; if(isNaN(n)) return null;
   const node=sc.nodes[n]; if(!node) return null;
   const ref=InfraEngine.MODEL_REFS && InfraEngine.MODEL_REFS.get(node);
-  if(ref) return mkElOfRef(`${ref.kind==='relation'?'rel':'link'}:${ref.from}>${ref.to}:${ref.type}`, r);
+  if(ref) return mkElOfRef(`${ref.kind==='relation'?'rel':'link'}:${ref.fromMember||ref.from}>${ref.toMember||ref.to}:${ref.type}`, r);
   if(node.use==='zone' && Array.isArray(node.label)){ const s=r.model.sites.find(x=>x.name===(node.label[0]||{}).text); if(s) return r.elOf['site:'+s.id] || null; }
   return null;
 }
@@ -4043,17 +4099,21 @@ function inferModel(){
       if(end(l.from) && end(l.to)){ mark(l,'none','free arrow','ignored'); note('ignored', `Arrow ${endName(l.from)} → ${endName(l.to)} is an annotation`, l.id, [['Make it a LAN link',`ltype:${l.id}:lan`],['VPN',`ltype:${l.id}:vpn`]], 'Annotations do not count in 3D. Make it a connection?'); }
       continue;
     }
-    const a=end(l.from), b=end(l.to);
+    const rel=!!ltype(type).relation, ca=end(l.from), cb=end(l.to);
+    // a link names the cluster member it is drawn to; a relation belongs to the whole cluster
+    const own=x=>{ const t=x.el && idx[x.el], m=t && memberOf[t.id]; return m && !m.isCluster && m.memberOf ? m.id : null; };
+    const ma=rel?null:own(l.from), mb=rel?null:own(l.to), a=ma||ca, b=mb||cb;
     if(!a || !b){ const loose=!l.from.el || !l.to.el, why=loose ? 'An end is loose, so the link is not in 3D. Drag its loose end onto a device.' : `${!a?endName(l.from):endName(l.to)} is not in 3D, so the link is not either.`;
       const odd=!loose && idx[!a?l.from.el:l.to.el], known=odd && items.some(i=>i.el===odd.id && i.level==='warn');   // its device is already an issue: a note only
       mark(l,'none','link ignored', known?'ignored':'warn'); note(known?'info':'warn', `${lt.name} link ${endName(l.from)} → ${endName(l.to)} is not connected`, l.id, [], why); continue; }
-    if(a===b){ mark(l,'none','inside a cluster','ignored'); note('ignored', `${lt.name} link inside cluster ${a}`, l.id, [], 'Links between members of one cluster are not drawn in 3D.'); continue; }
-    for(const x of [l.from, l.to]){ const m=memberOf[x.el]; if(m && m.memberOf) note('warn', `${lt.name} link to ${endName(x)} goes to one member of cluster ${m.memberOf}`, l.id, [['Show the link',`show:${l.id}`]], 'In 3D it attaches to the whole cluster.'); }
-    const rel=!!ltype(type).relation;
+    if(ca===cb && !(ma && mb && ma!==mb)){ mark(l,'none','inside a cluster','ignored'); note('ignored', `${lt.name} link inside cluster ${ca}`, l.id, [], rel ? 'A relation between members of one cluster is not drawn in 3D. Use a link type for it.' : 'Connect two of its members to have it in 3D.'); continue; }
+    if(rel) for(const x of [l.from, l.to]){ const m=memberOf[x.el]; if(m && m.memberOf) note('warn', `${lt.name} link to ${endName(x)} goes to one member of cluster ${m.memberOf}`, l.id, [['Show the link',`show:${l.id}`]], 'In 3D it attaches to the whole cluster.'); }
     if(!MODEL_LT.includes(type)){ const t=ltype(type); linkTypes[type]=clean({color:t.color, dash:DASH[t.dash], legend:t.name}); }
     const key=[rel?'R':'L', type, ...[a,b].sort()].join('|');
     linkOf[l.id]=key;
-    if(!seen.has(key)){ seen.add(key); const o=clean({from:a, to:b, type, label:l.label||undefined}); if(rel){ o.both=(l.arrows||ltype(type).arrows)==='both'; relations.push(o); } else links.push(o); }
+    const n=(ma||mb) ? clamp(Math.round(l.count||1),1,8) : 1;
+    if(seen.has(key)){ const o=!rel && (ma||mb) && links.find(x=>x.type===type && [x.from,x.to].sort().join('|')===[a,b].sort().join('|')); if(o){ o.count=Math.min(8,(o.count||1)+n); if(!o.label && l.label) o.label=l.label; } }
+    else { seen.add(key); const o=clean({from:a, to:b, type, label:l.label||undefined, count:n>1?n:undefined}); if(rel){ o.both=(l.arrows||ltype(type).arrows)==='both'; relations.push(o); } else links.push(o); }
     mark(l, rel?'relation':'link', `${rel?'relation':'link'} ${type}`, as?'warn':'ok', `${rel?'relation':'link'} ${a} → ${b} (${type}${!MODEL_LT.includes(type)?', own type: colour and dash kept':''})`);
   }
   // 8b. compared with the model the drawing came from: devices that changed site or left their cluster (notes)
@@ -4179,6 +4239,7 @@ function derive(){
   if(ENG){ try{ engLoad(ownImages()); DV.scenes=InfraEngine.editorScenes({model:r.model}); const seen=new Set();
       for(const [k,v] of Object.entries(DV.scenes)) if(v instanceof Error && !seen.has(v.message) && k!=='racks'){ seen.add(v.message); r.items.push({level:'error', text:`${k==='iso'?'3D':k==='2d'?'2D (engine)':'Racks'}: ${v.message}`, el:null, fixes:[]}); } }
     catch(err){ r.items.push({level:'error', text:'Engine: '+err.message, el:null, fixes:[]}); } }
+  l3Stamp();
   buildTabs(); if(panelTab==='check' || panelTab==='props') refreshPanel(); else updatePill();
   const rs=$('#racksel'); if(viewTab==='racks' && rs && rs.options.length!==r.model.sites.length+1) buildViewbar();
   const as=$('#arrsel'); if(as) as.value=(lay3().isoStyle||{}).arrangement||'';
@@ -4500,7 +4561,7 @@ function l3ToModel(model){
 // scene index of the 3D view: model device of each drawn id, the scene nodes of each device, the zone node of each site,
 // the drawn path of each link, the nodes of each decoration, the level / platform a device stands on
 let I3={key:null};
-const l3Key=l=>`${l.from}>${l.to}#${l.type}`;
+const l3Key=l=>`${l.fromMember||l.from}>${l.toMember||l.to}#${l.type}`;
 function iso3d(){
   const r=DV.last, sc=DV.scenes && DV.scenes.iso; if(!r || !sc || sc instanceof Error || !ENG) return null;
   if(I3.key===sc) return I3;
@@ -4518,7 +4579,25 @@ function iso3d(){
     const ref=InfraEngine.MODEL_REFS && InfraEngine.MODEL_REFS.get(n);
     if(ref && Array.isArray(n.path) && n.use!=='tunnel'){ const k=l3Key(ref); if(I3.link[k]==null) I3.link[k]=i; }
     if(typeof n.id==='string' && n.id.startsWith('deco:')){ const did=n.id.slice(5).split(':')[0]; (I3.deco[did]=I3.deco[did]||[]).push(i); } });
+  // links drawn as one bundle in 3D: all of them stand for its line
+  for(const [k, x] of Object.entries((I3.rep && I3.rep.links) || {})) if(x.style==='bundle' && I3.link[k]==null) I3.link[k]=I3.link[x.with];
   return I3;
+}
+// the places of a link's two ends in the 3D picture, kept with its route ("ends"): when they move later, the engine
+// takes the route points along or routes the link automatically (tools/model.mjs fitLink). Routes without them (written
+// by an agent) get them from the picture they are first seen in.
+function l3Ends(key){
+  const I=iso3d(), R=I && I.rep; if(!R) return null; const out={};
+  for(const id of key.split('#')[0].split('>')){ const dv=I.devOf[id]||id, d=R.devices[dv]; if(!d) return null; out[dv]=d.cloud ? [r2(d.at[0]+0), r2(d.at[1]+0)] : [r2((d.box[0]+d.box[2])/2), r2((d.box[1]+d.box[3])/2)]; }
+  return out;
+}
+const l3Stale=key=>{ const I=iso3d(), x=I && I.rep && I.rep.links[key]; return !!(x && x.stale); };
+function l3Stamp(){
+  const L=lay3().isoLinks; if(!L) return;
+  const open=Object.entries(L).filter(([,v])=>v && !v.ends && (Array.isArray(v.via) && v.via.length || v.start || v.end)); if(!open.length) return;
+  const I=iso3d(); if(!I || !I.rep) return;
+  for(const [k, v] of open){ const rk=Object.keys(I.rep.links).find(x=>x===k || x.split('#')[0]===k || x.split('#')[0].split('>').reverse().join('>')===k.split('#')[0] && (!k.includes('#') || x.split('#')[1]===k.split('#')[1]));
+    if(!rk || I.rep.links[rk].stale) continue; const e=l3Ends(k); if(e) v.ends=e; }
 }
 // where a device's block stands in the scene: [x, y, z] of its footprint corner (a cloud: its centre)
 function l3Base(dev){
@@ -4543,7 +4622,11 @@ function l3Target(e){
 }
 const l3Sel=()=>sel.size===1 ? l3Target(idx[[...sel][0]]) : null;
 function l3LinkOpt(key){ const L=lay3().isoLinks||{}; const [ab, type]=key.split('#'), [a,b]=ab.split('>');
-  for(const k of [`${a}>${b}#${type}`, `${b}>${a}#${type}`, `${a}>${b}`, `${b}>${a}`]) if(L[k]) return {key:k, v:{...L[k]}}; return {key, v:{}}; }
+  for(const k of [`${a}>${b}#${type}`, `${b}>${a}#${type}`, `${a}>${b}`, `${b}>${a}`]) if(L[k]) return {key:k, v:{...L[k]}};
+  // a link to a cluster member: the style of its clusters' link (an older drawing), kept under the new key from now on
+  const r=DV.last, [p,q]=r ? [mkClusterOf(a,r), mkClusterOf(b,r)] : [a,b];
+  if(p!==q && (p!==a || q!==b)) for(const k of [`${p}>${q}#${type}`, `${q}>${p}#${type}`, `${p}>${q}`, `${q}>${p}`]) if(L[k]) return {key, v:{...L[k]}};
+  return {key, v:{}}; }
 // the platforms of a site in the layer (own platforms, and entries whose id is a pod id: that pod's title)
 const l3Plats=site=>Array.isArray(l3Site(site).platforms) ? l3Site(site).platforms.map(p=>({...p, members:[...(p.members||[])]})) : [];
 // platforms: the pods of the pods arrangement are generated by the engine (ids "<site>-pod-net|compute|storage", never
@@ -4778,7 +4861,7 @@ function l3Panel(){
     + row('Step', `<input data-l3="step" type="number" min="1" max="99" value="${esc(st.n??'')}" placeholder="none">`)
     + (st.n!=null ? row('Step text', `<input data-l3="steptext" type="text" value="${esc(st.text??'')}" placeholder="Legend row (default: the link's name)">`) : '')
     + row('Label', `<input data-l3="llabel" type="text" value="${esc(v.label??'')}" placeholder="Text on a beam">`)
-    + row('Route', `<span class="mut">${v.via?`${v.via.length} point${v.via.length===1?'':'s'} (custom)`:'automatic'}</span>`)
+    + row('Route', `<span class="mut">${v.via?(l3Stale(t.id)?'automatic (its own points belong to an earlier place)':`${v.via.length} point${v.via.length===1?'':'s'} (custom)`):'automatic'}</span>`)
     + `<div class="fx"><button class="btn sm" data-l3b="reset-route" ${v.via?'':'disabled'}>Automatic route</button><button class="btn sm" data-l3b="reset-link" ${Object.keys(v).length?'':'disabled'}>Reset 3D</button></div>`
     + `<div class="note">${t.rel?'A relation is an arc unless you make it a line or beam; then its route can be edited too. ':''}Drag a route point in 3D, drag a small mid handle to add one, Alt+click a point to remove it. A beam is a wide floor band for data flows; a step number puts a numbered marker on it and in the legend.</div>`;
   return sec('l3', '3D layout', Object.keys(v).length?'customised':'automatic', body);
@@ -4858,7 +4941,7 @@ pbody.addEventListener('click', ev=>{
   else if(op==='reset-move'){ const o=l3Site(t.id); delete o.move; l3SetSite(t.id, o); l3Changed(`Site ${l3SiteName(t.id)}: back to its automatic place`); }
   else if(op==='reset-label'){ const o=l3Site(t.id); delete o.label; l3SetSite(t.id, o); l3Changed(`Site ${l3SiteName(t.id)}: automatic label`); }
   else if(op.startsWith('pf-del:')){ const P=l3Plats(t.id), gone=P[+op.slice(7)]; if(gone) l3RemovePlat(t.id, gone.id ?? `${t.id}-platform`); l3Changed(`Site ${l3SiteName(t.id)}: platform removed`); }
-  else if(op==='reset-route'){ const {key, v}=l3LinkOpt(t.id); delete v.via; l3SetLink(key, v); l3Changed('Link: automatic 3D route'); }
+  else if(op==='reset-route'){ const {key, v}=l3LinkOpt(t.id); delete v.via; delete v.ends; l3SetLink(key, v); l3Changed('Link: automatic 3D route'); }
   else if(op==='reset-link'){ const {key}=l3LinkOpt(t.id); l3SetLink(key, {}); l3Changed('Link: 3D reset'); }
 });
 
@@ -4917,7 +5000,7 @@ function l3Down(e, svg, tg, id){
     if(t && t.kind==='link' && (kind==='rpt' || kind==='rmid')){
       const pts=l3RoutePts(t); if(!pts) return null; const {key, v}=l3LinkOpt(t.id);
       let via=pts.slice(1, -1).map(q=>[snap5(q[0]), snap5(q[1])]);
-      if(kind==='rpt' && e.altKey){ via.splice(i-1, 1); if(via.length) v.via=via; else delete v.via; l3SetLink(key, v); l3Changed(via.length?'Route point removed':'Automatic 3D route'); return {mode:'l3-none'}; }
+      if(kind==='rpt' && e.altKey){ via.splice(i-1, 1); if(via.length){ v.via=via; v.ends=l3Ends(key)||v.ends; } else { delete v.via; delete v.ends; } l3SetLink(key, v); l3Changed(via.length?'Route point removed':'Automatic 3D route'); return {mode:'l3-none'}; }
       let k=i-1;
       if(kind==='rmid'){ const a=pts[i], b=pts[i+1]; via.splice(i, 0, [snap5((a[0]+b[0])/2), snap5((a[1]+b[1])/2)]); k=i; }
       return {mode:'l3-route', key, link:t.id, via, k, ends:[pts[0], pts.at(-1)], p0:userPt(svg, e.clientX, e.clientY), u:I.unit, moved:kind==='rmid'};
@@ -4979,7 +5062,7 @@ function l3Up(e, d){
   if(d.mode==='l3-deco'){ const dd=decoById(d.did); if(!d.moved || !d.delta || !dd || (!d.delta[0] && !d.delta[1])){ renderEngine(); return; }
     decoShift(dd, d.delta[0], d.delta[1]); l3Changed(`${decoLabel(dd)} moved (3D)`); return; }
   if(d.mode==='l3-route'){ if(!d.moved || !d.to){ renderEngine(); return; }
-    const {key, v}=l3LinkOpt(d.link); v.via=d.to.filter((q,i,a)=>!i || q[0]!==a[i-1][0] || q[1]!==a[i-1][1]); l3SetLink(key, v); l3Changed(`Link ${l3LinkName(d.link)}: route point at [${d.to[d.k].join(', ')}]`); return; }
+    const {key, v}=l3LinkOpt(d.link); v.via=d.to.filter((q,i,a)=>!i || q[0]!==a[i-1][0] || q[1]!==a[i-1][1]); v.ends=l3Ends(key)||v.ends; l3SetLink(key, v); l3Changed(`Link ${l3LinkName(d.link)}: route point at [${d.to[d.k].join(', ')}]`); return; }
   if(!d.moved || !d.to){ renderEngine(); return; }
   const o=l3Site(d.site);
   if(d.mode==='l3-move'){ const [dx, dy]=d.delta; if(!dx && !dy){ renderEngine(); return; }
@@ -4987,7 +5070,7 @@ function l3Up(e, d){
     // pinned devices of the site, route points of its inner links and decorations placed in it move with it
     const I=iso3d(), L=lay3();
     for(const dv of Object.keys(L.iso||{})){ const m=I.M.byId[dv]; if(!m || m.site!==d.site) continue; const v=l3Dev(dv); if(v.at){ v.at=[r2(v.at[0]+dx), r2(v.at[1]+dy), ...(v.at[2]?[v.at[2]]:[])]; l3SetDev(dv, v); } }
-    for(const [k, v] of Object.entries(L.isoLinks||{})){ const [a, b]=k.split('#')[0].split('>'); if(v.via && I.M.byId[a] && I.M.byId[b] && I.M.byId[a].site===d.site && I.M.byId[b].site===d.site) v.via=v.via.map(c=>[r2(c[0]+dx), r2(c[1]+dy)]); }
+    for(const [k, v] of Object.entries(L.isoLinks||{})){ const [a, b]=k.split('#')[0].split('>'); if(v.via && !v.ends && I.M.byId[a] && I.M.byId[b] && I.M.byId[a].site===d.site && I.M.byId[b].site===d.site) v.via=v.via.map(c=>[r2(c[0]+dx), r2(c[1]+dy)]); }   // with "ends" the engine does it
     l3SetSite(d.site, o); l3Changed(`Site ${l3SiteName(d.site)}: moved in 3D by [${dx}, ${dy}]`); return; }
   o.zone=d.to; l3SetSite(d.site, o); l3Changed(`Site ${l3SiteName(d.site)}: zone shaped (${d.to.length} corners)`);
 }
@@ -5128,14 +5211,19 @@ function mergeModel(m){
   // links: keep the drawn ones the new model still has, add the new ones, remove the dropped ones
   const now=new Map(); for(const [lid, key] of Object.entries(cur.linkOf)) if(idx[lid]) (now.get(key)||now.set(key,[]).get(key)).push(idx[lid]);
   const elId=mid=>{ const a=added.get(mid); if(a) return a.id; const c=clusterMap[mid]; if(c) return c.id; const e=elFor(mid); return e?e.id:null; };
-  const want=new Set();
+  const want=new Set(), places={...sourcePlaces(cur.model), ...sourcePlaces(m)};
+  // the key with clusters instead of their members
+  const up=k=>{ const [t, ty, ...ab]=k.split('|'); return [t, ty, ...ab.map(x=>(places[x]||{}).cluster || x).sort()].join('|'); };
   for(const fl of fresh.elements.filter(e=>e.kind==='link')){
-    const lt=fresh.linkTypes.find(t=>t.id===fl.type)||{}, key=[lt.relation?'R':'L', fl.type, ...[fl.from.el, fl.to.el].sort()].join('|');
+    const lt=fresh.linkTypes.find(t=>t.id===fl.type)||{}, raw=[lt.relation?'R':'L', fl.type, ...[fl.from.el, fl.to.el].sort()].join('|'), key=lt.relation ? up(raw) : raw;
+    // the model names the clusters only: the drawn links to their members are that link
+    const fine=now.has(key) || key!==up(key) ? [] : [...now.keys()].filter(k=>k!==key && up(k)===key);
+    if(fine.length){ for(const k of fine) want.add(k); continue; }
     want.add(key);
-    if(now.has(key)){ for(const l of now.get(key)) if(fl.label) l.label=fl.label; continue; }
+    if(now.has(key)){ for(const l of now.get(key)){ if(fl.label) l.label=fl.label; if(fl.count) l.count=fl.count; } continue; }
     const a=elId(fl.from.el), b=elId(fl.to.el); if(!a || !b) continue;
     if(!doc.linkTypes.some(t=>t.id===fl.type) && lt.id) doc.linkTypes.push(clone(lt));
-    doc.elements.push({...clone(fl), id:uid('ln'), from:{el:a, anchor:'auto'}, to:{el:b, anchor:'auto'}}); stats.links++;
+    doc.elements.push({...clone(fl), ...((fl.pts||[]).length ? {pts:[], routing:undefined} : {}), id:uid('ln'), from:{el:a, anchor:'auto'}, to:{el:b, anchor:'auto'}}); stats.links++;
   }
   const dropL=[]; for(const [key, ls] of now) if(!want.has(key)) dropL.push(...ls.map(l=>l.id));
   if(dropL.length) removeIds(dropL);

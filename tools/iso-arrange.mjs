@@ -34,8 +34,8 @@ export const arrangementUsed = style => arrangementOf(style) ?? DEFAULT_ARRANGEM
 // straight routing on? (the default; "routing": "classic" switches back to the face-scoring router of before)
 export const straightRouting = style => !(isObj(style) && style.routing === 'classic');
 
-const RANK = { outside: 0, edge: 1, network: 2, compute: 3, storage: 4 };
-const POD = { edge: 'net', network: 'net', outside: 'net', compute: 'compute', storage: 'storage' };
+const RANK = { outside: 0, edge: 1, network: 2, compute: 3, storage: 4, backend: 5 };
+const POD = { edge: 'net', network: 'net', outside: 'net', compute: 'compute', storage: 'storage', backend: 'storage' };
 const POD_TITLE = { net: 'NETWORK', compute: 'COMPUTE', storage: 'STORAGE' };
 
 // the pods of the "pods" arrangement: generated at render time (never in the layer), one platform per pod and site,
@@ -207,7 +207,7 @@ function hub(ctx, size, nb, rank, idx) {
 // pipeline: the tiers as columns from the outer side in (storage, servers, network, perimeter next to the neighbouring
 // site and the internet); rows by the barycentre of the linked devices, so a chain runs straight across
 function pipeline(ctx, size, nb, rank, idx) {
-  const colOf = id => ({ 1: 3, 0: 3, 2: 2, 3: 1, 4: 0 })[rank(id)];
+  const colOf = id => ({ 1: 3, 0: 3, 2: 2, 3: 1, 4: 0, 5: -1 })[rank(id)];
   const cols = {};
   for (const d of ctx.devs) (cols[colOf(d.id)] ??= []).push(d.id);
   // from the perimeter in: a device takes the row of its linked devices placed before (rounded towards row 0), else
@@ -240,7 +240,7 @@ function compact(ctx, size, nb, rank, idx) {
     for (let k = 1; k < dx + dy; k++) if (at.has([dx ? Math.min(ax, bx) + k : ax, dy ? Math.min(ay, by) + k : ay].join(','))) block += 3;
     return dx + dy - 1 + block;
   };
-  const tierCost = id => { const want = rank(id) / 4 * (R - 1); return 1.2 * (cells[id][1] - want) ** 2 + (ctx.out.has(id) ? 0.8 * (C - 1 - cells[id][0]) + 0.8 * cells[id][1] : 0); };
+  const tierCost = id => { const want = Math.min(1, rank(id) / 4) * (R - 1); return 1.2 * (cells[id][1] - want) ** 2 + (ctx.out.has(id) ? 0.8 * (C - 1 - cells[id][0]) + 0.8 * cells[id][1] : 0); };
   const total = () => links.reduce((s, [a, b]) => s + lcost(a, b), 0) + ids.reduce((s, id) => s + tierCost(id), 0);
   // steepest descent: per round the one swap (or move into an empty cell) that lowers the cost most
   const swap = (a, x, y) => {
@@ -288,7 +288,8 @@ function pods(ctx, size, nb, rank, idx) {
     if (has('compute')) { const c = block.compute, n = block.net; n.x = c.x + c.W + PG; const p = pair('net', 'compute'); n.y = p ? centre('compute', p.b)[1] - (centre('net', p.a)[1] - n.y) : c.y; }
     order.push('net');
   }
-  if (has('storage')) {
+  if (has('storage') && !order.length) order.push('storage');   // a site with storage only
+  else if (has('storage')) {
     const s = block.storage, anchor = has('compute') ? 'compute' : 'net', A = block[anchor], p = pair('storage', anchor);
     s.y = Math.max(...order.map(k => block[k].y + block[k].D)) + PG;
     s.x = p ? centre(anchor, p.b)[0] - (centre('storage', p.a)[0] - s.x) : A.x;

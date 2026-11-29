@@ -61,12 +61,21 @@ export const markInView = (x, v) => { const o = x.views?.[v]; return o == null ?
 const viewOpts = (x, v) => (x.views?.[v] && typeof x.views[v] === 'object' ? x.views[v] : {});
 
 // the scene node index of a model link / relation in a generated scene (MODEL_REFS); several (fan): the middle one
-function linkIndex(scene, refs, r) {
+function linkIndex(scene, refs, r, M) {
+  const ends = m => [m.fromMember ?? m.from, m.toMember ?? m.to];
+  const pair = (a, b) => scan(scene, refs, r, m => { const [x, y] = ends(m); return (x === a && y === b) || (x === b && y === a); });
+  // the ends as named; else their clusters (a link to a member, 3D draws the links of one cluster pair as a bundle)
+  const i = pair(r.a, r.b);
+  if (i != null) return i;
+  const up = id => (M.byId[id] ? id : M.devices.find(d => d.members.some(m => m.id === id))?.id ?? id), a = up(r.a), b = up(r.b);
+  return a === b ? null : scan(scene, refs, r, m => (m.from === a && m.to === b) || (m.from === b && m.to === a));
+}
+function scan(scene, refs, r, fits) {
   const hits = [];
   scene.nodes.forEach((n, i) => {
     const m = refs.get(n);
     if (!m || m.kind !== (r.kind === 'rel' ? 'relation' : 'link')) return;
-    if (!((m.from === r.a && m.to === r.b) || (m.from === r.b && m.to === r.a))) return;
+    if (!fits(m)) return;
     if (r.type && m.type !== r.type) return;
     if (scene.nodes[i].use === 'tunnel') return;   // the VPN's tube: the beam carries the mark
     hits.push(i);
@@ -127,9 +136,9 @@ function anchorOf(x, view, scene, M, refs) {
     const drawn = ids.filter(has);
     return drawn.length ? { around: drawn } : { miss: `site ${r.id} has nothing drawn in ${name}` };
   }
-  const i = linkIndex(scene, refs, r);
+  const i = linkIndex(scene, refs, r, M);
   // relations and labelled links: a little way along by default, clear of their own label in the middle
-  return i == null ? { miss: `${refText(r)} is not drawn in ${name}` } : { link: i, ...(x.t == null && (r.kind === 'rel' || M.links.some(l => l.label && ((l.from === r.a && l.to === r.b) || (l.from === r.b && l.to === r.a)))) ? { t: 0.3 } : {}) };
+  return i == null ? { miss: `${refText(r)} is not drawn in ${name}` } : { link: i, ...(x.t == null && (r.kind === 'rel' || M.links.some(l => { const [p, q] = [l.fromMember ?? l.from, l.toMember ?? l.to]; return l.label && ((p === r.a && q === r.b) || (p === r.b && q === r.a) || (l.from !== l.to && ((l.from === r.a && l.to === r.b) || (l.from === r.b && l.to === r.a)))); })) ? { t: 0.3 } : {}) };
 }
 
 // the mark of an entry (style, text, number, colour, icon, anchor, offset): a scene node (2d, iso) or a rack mark

@@ -28,7 +28,8 @@ import { SHAPES } from '../engine/generic.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const r2 = v => Math.round(v * 100) / 100;
-const linkKey = l => `${l.from}>${l.to}#${l.type}`;
+const ends = l => [l.fromMember ?? l.from, l.toMember ?? l.to];   // the ends as the model names them (a cluster member)
+const linkKey = l => `${ends(l).join('>')}#${l.type}`;
 
 // ---------- detach: the scene with model refs and a snapshot ----------
 function snapshotOf(M, scene) {
@@ -38,7 +39,7 @@ function snapshotOf(M, scene) {
     sites: Object.fromEntries(M.sites.map(s => [s.id, { name: s.name, ...(s.sub ? { sub: s.sub } : {}) }])),
     devices: Object.fromEntries(M.devices.filter(d => d.views.includes('iso') || d.docked).map(d => [d.id, { type: d.type, site: d.site, label: d.label ?? d.id, ...(d.sub ? { sub: d.sub } : {}), ...(d.group ? { group: d.group } : {}),
       members: d.members.map(m => m.id), ...(tagOf[d.id] ? { tag: tagOf[d.id] } : {}) }])),
-    links: Object.fromEntries([...M.links.map(l => [linkKey(l), { kind: 'link', from: l.from, to: l.to, type: l.type, ...(l.label ? { label: l.label } : {}) }]),
+    links: Object.fromEntries([...M.links.map(l => [linkKey(l), { kind: 'link', from: ends(l)[0], to: ends(l)[1], type: l.type, ...(l.label ? { label: l.label } : {}) }]),
       ...M.relations.map(l => [linkKey(l), { kind: 'relation', from: l.from, to: l.to, type: l.type, ...(l.label ? { label: l.label } : {}) }])]),
   };
 }
@@ -89,7 +90,7 @@ export function detachedDiff(scene, input) {
   }
   out.removed = gone.map(id => ({ id, ...was.devices[id] }));
   out.added = fresh.map(id => ({ id, ...now.devices[id] }));
-  const ren = Object.fromEntries(out.renamed.map(r => [r.from, r.to]));
+  const ren = Object.assign({}, ...out.renamed.map(r => ({ ...r.members, [r.from]: r.to })));
   for (const [id, A] of Object.entries(was.devices)) {
     const B = now.devices[ren[id] ?? id]; if (!B) continue;
     const ch = ['label', 'sub', 'group'].filter(k => (A[k] ?? '') !== (B[k] ?? ''));
@@ -256,7 +257,7 @@ export function detachedApply(scene, input) {
   for (const s of o.sitesAdded) { const z = fresh.nodes.find(n => n.model === `site:${s.id}` && n.use === 'zone'); if (z) { const [sx, sy] = shiftOf(null); keep.unshift({ ...z, poly: z.poly.map(p => [r2(p[0] + sx), r2(p[1] + sy)]) }); log.push(`added site ${s.id} (zone)`); } }
   // added links: lines on a floor route between the art's boxes (relation arcs connect by id)
   const boxOf = id => {
-    if (!M.byId[id]) return null;
+    if (!M.byId[id]) { const n = keep.find(x => x.id === id && x.at); return n ? rectOf(n) : null; }   // a cluster member
     const ns = keep.filter(n => n.model === `dev:${id}` && n.at && n.id && n.use !== 'glow'), c = ns.find(n => n.use === 'cloud');
     if (c) return { x: c.at[0] - 0.5, y: c.at[1] - 0.5, w: 1, d: 1 };
     const rs = ns.map(rectOf).filter(Boolean);

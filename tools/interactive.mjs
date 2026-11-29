@@ -396,6 +396,7 @@ export function visioBuild(pages, isoScenes, { audience, images = 'auto', title,
 // brands.local.json not cleared for extern, the scenes' own brands, library vendors of "lib:" references) in its text
 // parts, and images (<image> in the drawn fronts that became pictures) other than those of the drawings. Returns the
 // findings (strings); empty for intern.
+const FRAME = ['visio/windows.xml', '[Content_Types].xml'];
 export function visioVendorCheck(docs, pages, drawings, audience) {
   if (audience !== 'extern') return [];
   const known = brands(), names = new Set();
@@ -408,7 +409,8 @@ export function visioVendorCheck(docs, pages, drawings, audience) {
   const word = n => new RegExp(`(^|[^\\p{L}\\p{N}])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\p{L}\\p{N}])`, 'iu');
   const hits = [];
   for (const d of docs) {
-    const text = d.entries.filter(e => typeof e.data === 'string').map(e => e.data).join('\n');
+    // (the package frame holds no text of the user's, and its windows part is called <Windows>)
+    const text = d.entries.filter(e => typeof e.data === 'string' && !FRAME.includes(e.name) && !e.name.endsWith('.rels')).map(e => e.data).join('\n');
     for (const n of names) if (word(n).test(text) && !word(n).test(drawings)) hits.push(`${d.id || 'model'}: vendor name "${n}" in the .vsdx, not in the extern drawings`);
   }
   // images of a front: its own <image> elements and those of the drawing it uses (<use href="#im…">)
@@ -482,10 +484,10 @@ export function interactiveBuild(modelFile, { out, audience = 'intern', details,
   }
 
   // links of the model, one entry per expanded link / relation; views refer to them by index
-  const links = [], key = l => `${l.kind}|${l.from}|${l.to}|${l.type}`, idx = new Map();
+  const links = [], key = l => `${l.kind}|${l.fromMember ?? l.from}|${l.toMember ?? l.to}|${l.type}`, idx = new Map();
   for (const [kind, list] of [['link', meta.links], ['relation', meta.relations]]) for (const l of list) {
     const r = (kind === 'link' ? plain.links : plain.relations)?.[l.src] ?? {};
-    const e = { kind, from: l.from, to: l.to, type: l.type, ...(r.label ? { label: r.label } : {}) };
+    const e = { kind, from: l.from, to: l.to, type: l.type, ...(l.fromMember ? { fromMember: l.fromMember } : {}), ...(l.toMember ? { toMember: l.toMember } : {}), ...(r.label ? { label: r.label } : {}) };
     idx.set(key(e), links.length); links.push(e);
   }
   const order = ['2d', 'iso', ...meta.sites.map(s => `rack-${s.id}`)];
