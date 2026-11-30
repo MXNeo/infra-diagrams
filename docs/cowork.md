@@ -122,6 +122,7 @@ should be kept lives in B.
     workflow.md                 fetch → process → upload, file store specifics
     lessons.md                  verified rules with dates
     scenes.md                   catalogue of scenes (templates for new ones)
+    fronts.md                   which device front was chosen for which device
     journal/TEMPLATE.md         journal: one new file per session, YYYY-MM-DD-<initials>-<topic>.md
 ```
 
@@ -237,6 +238,7 @@ After that only the sessions write there.
 | `knowledge/workflow.md` | fetch → process → upload, file store specifics (uploads cannot replace, indexes last) | curated |
 | `knowledge/lessons.md` | verified rules, each with date and how it was checked | curated, only verified rules |
 | `knowledge/scenes.md` | table: date, scene file, views, description, reusable as template | one line per new scene |
+| `knowledge/fronts.md` | table: device, height, library front, kind (bezel), why, date | one line per device when it first gets a front |
 | `knowledge/journal/` | `TEMPLATE.md`; one new file per session `YYYY-MM-DD-<initials>-<topic>.md` | new file, never edited |
 
 Write rules (also in `knowledge/README.md`): journals are conflict-free because every session writes its own new

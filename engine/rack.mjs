@@ -5,7 +5,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { brandify, component, merge, frontStyle, glowOf, ROOT, similar, tagSince, styleParams } from './scene.mjs';
 import { STATUS, DEVICES, PALETTE, kit, front, GENERIC_DEVICE, PDU_DEVICE } from './fronts.mjs';
-import { drawSide, rearCabinet, rearCallouts, rearText, verticalPdus, portKey, PDU_BAY, FEED } from './rear.mjs';
+import { drawSide, feedTexts, loadText, rearCabinet, rearCallouts, rearText, verticalPdus, portKey, PDU_BAY, FEED, figureColors, gapFor, textWidth, totalsBox, wattsBeside } from './rear.mjs';
+import { loadMax, rackShowOf } from './ports.mjs';
+import { itemPower, loadLines, rackLoad, suppliesText, wattsText } from './power.mjs';
 import { markSvg, markSize } from './marks.mjs';
 import { isLib, libItem } from './library.mjs';
 import { imageSize } from './iso.mjs';
@@ -57,9 +59,10 @@ function cabinet(rack, g, U, k, opt) {
   return s;
 }
 
-// items -> placed devices (top px, brand resolved), empty units filled with blanking panels if asked
-function place(rack, ctx, style, U, k, iso) {
-  const used = new Array(rack.units + 1).fill(null), out = [];
+// items -> placed devices (top px, brand resolved), empty units filled with blanking panels if asked; hide: the PDUs keep
+// their units, which are drawn like empty ones ("rackShow": { "pdus": false })
+function place(rack, ctx, style, U, k, iso, hide) {
+  const used = new Array(rack.units + 1).fill(null), shown = [], out = [];
   for (const item of rack.items ?? []) {
     // "asset": "lib:<vendor>/<slug>" = front image from the asset library; without "use" a server of the
     // entry's height (rack units guessed from the aspect ratio), the brand is the entry's vendor
@@ -78,9 +81,11 @@ function place(rack, ctx, style, U, k, iso) {
       if (used[u]) throw new Error(`rack "${rack.title}": ${item.label ?? item.use} overlaps ${used[u]} at U ${u}`);
       used[u] = item.label ?? item.use;
     }
+    if (hide && dev.draw === 'pdu') continue;
+    for (let u = dev.u; u < dev.u + dev.h; u++) shown[u] = true;
     out.push(dev);
   }
-  if ((rack.fill ?? style.fill) === 'blank') for (let u = 1; u <= rack.units; u++) if (!used[u]) out.push({ ...DEVICES['blank-1u'], u, filler: true });
+  if ((rack.fill ?? style.fill) === 'blank') for (let u = 1; u <= rack.units; u++) if (!shown[u]) out.push({ ...DEVICES['blank-1u'], u, filler: true });
   for (const dev of out) {
     if (dev.brand) {
       // vendor front image (brands.json role or library) like the iso engine: intern or cleared brands, otherwise a drawn front + brand mark/text
@@ -106,10 +111,20 @@ function itemGlow(dev, g, U, iso, tint, op = v => v) {
 // the ports of a drawn side in px of the picture (geometry), for pages and exports
 const portGeo = (v, rear, x, y) => (!rear && !v.ports.length ? {} : { ports: v.ports.map(p => ({ ...p, x: f2(p.x + x), y: f2(p.y + y), w: f2(p.w), h: f2(p.h) })), groups: v.groups ?? [], assumed: !!v.assumed, portLabels: (v.labels ?? []).map(l => ({ ...l, x: f2(l.x + x), y: f2(l.y + y) })) });
 
+// what stands beside a device seen from the front: its sub, a PDU also its maximum load
+const frontText = (dev, opt) => { const load = loadText(dev, opt); return load ? [dev.sub, load].filter(Boolean).join(' · ') : dev.sub; };
+
+// a PDU or a UPS and its maximum load (W), the consumption and the supplies of a device, for exports
+const loadGeo = (dev, lang) => {
+  const max = dev.draw === 'pdu' || dev.draw === 'ups' ? loadMax(dev.power) : null, p = dev.watts != null || dev.power?.psu || dev.power?.redundancy ? itemPower(dev) : null;
+  return { ...(max ? { max } : {}), ...(p?.watts ? { watts: p.watts } : {}), ...(p?.power?.psu && p.supplies.n ? { supplies: suppliesText({ supplies: p.supplies, psu: p.power.psu }, lang) } : p?.power?.psu ? { psu: p.power.psu } : {}), ...(p?.power?.redundancy ? { redundancy: p.power.redundancy } : {}) };
+};
+
 // side callouts (flat): leader from the device's right edge to a label column, labels pushed apart
-function callouts(devs, g, U, k, X, Y) {
+function callouts(devs, g, U, k, X, Y, opt) {
   const list = devs.filter(d => d.label).map(d => ({ d, cy: Y + g.top(d.u + d.h - 1) + d.h * U / 2 })).sort((a, b) => a.cy - b.cy);
   let last = -Infinity, s = '', w = 0;
+  const taken = [], labels = [];   // the heights of the lines (for a box in a gap between them), the texts with their boxes
   const xs = X + g.px + g.P, xc = X + g.W + 0.5 * U, xt = xc + 0.9 * U;
   for (const c of list) {
     const y = Math.max(c.cy, last + 0.95 * U), col = LED[c.d.status] ?? c.d.status ?? LED.active;
@@ -118,11 +133,20 @@ function callouts(devs, g, U, k, X, Y) {
     s += k.line(xs, c.cy, xc, c.cy, L, 1, ' opacity="0.6"') + k.line(xc, c.cy, xc + 0.45 * U, y, L, 1, ' opacity="0.6"') + k.line(xc + 0.45 * U, y, xt - 0.1 * U, y, L, 1, ' opacity="0.6"');
     s += k.circ(xs, c.cy, 2.2, L) + k.circ(xt + 0.15 * U, y, 0.13 * U, col);
     s += k.text(c.d.label, xt + 0.42 * U, y, 0.52 * U, { weight: 700 });
-    const tw = String(c.d.label).length * 0.52 * U * 0.44 * k.fw;
-    if (c.d.sub) s += k.text(c.d.sub, xt + 0.42 * U + tw + 0.35 * U, y, 0.42 * U, { color: k.pal.muted, weight: 500 });
-    w = Math.max(w, 1.4 * U + tw + (c.d.sub ? 0.35 * U + String(c.d.sub).length * 0.42 * U * 0.44 * k.fw : 0));
+    const tw = String(c.d.label).length * 0.52 * U * 0.44 * k.fw, sub = frontText(c.d, opt), fig = wattsBeside(c.d, opt);
+    if (sub) s += k.text(sub, xt + 0.42 * U + tw + 0.35 * U, y, 0.42 * U, { color: k.pal.muted, weight: 500 });
+    w = Math.max(w, 1.4 * U + tw + (sub ? 0.35 * U + String(sub).length * 0.42 * U * 0.44 * k.fw : 0));
+    taken.push([y - 0.32 * U, y + 0.32 * U]);
+    labels.push({ text: String(c.d.label), x: xt + 0.42 * U, y: y - 0.26 * U, w: textWidth(c.d.label, 0.52 * U, k.fw), h: 0.52 * U });
+    if (sub) labels.push({ text: sub, x: xt + 0.42 * U + tw + 0.35 * U, y: y - 0.21 * U, w: textWidth(sub, 0.42 * U, k.fw), h: 0.42 * U });
+    if (fig) {   // behind the texts as they are drawn (the widths above are estimates)
+      const fx = Math.max(...labels.slice(sub ? -2 : -1).map(l => l.x + l.w)) + 0.35 * U, fw = textWidth(fig, 0.5 * U, k.fw);
+      s += k.text(fig, fx, y, 0.5 * U, { color: figureColors(k).watts, weight: 700 });
+      labels.push({ text: fig, x: fx, y: y - 0.25 * U, w: fw, h: 0.5 * U });
+      w = Math.max(w, fx + fw - xt);
+    }
   }
-  return { svg: s, w: list.length ? xt - X - g.W + w : 0 };
+  return { svg: s, w: list.length ? xt - X - g.W + w : 0, taken, labels };
 }
 
 export function rack(scene, { iso, ctx, candidate, th, ids, geometry: wantGeo }) {
@@ -142,6 +166,8 @@ export function rack(scene, { iso, ctx, candidate, th, ids, geometry: wantGeo })
   const U = opt.uh, k = kit(iso, pal);
   opt.iso = iso; opt.lang = th?.lang;
   if (opt.lang === 'de') opt.tr = tr('de');   // texts of the rears
+  // "rackShow": { "pdus": false, "feeds": false }: the picture without PDUs, without the marks A / B on the power supplies
+  const show = opt.show = rackShowOf(scene.rackShow, 'rack');
   // annotations (engine/marks.mjs): scene "marks": [{ for: "<item id>", style, n, text, sub, icon, color }], drawn left
   // of the cabinet with a short leader to the device front; their legend rows ("legend": { items }) under the racks
   const marksOf = id => (id == null ? [] : (scene.marks ?? []).filter(m => m.for === id));
@@ -151,12 +177,13 @@ export function rack(scene, { iso, ctx, candidate, th, ids, geometry: wantGeo })
     const want = r.side ?? scene.side ?? 'front', sides = SIDES[want];
     if (!sides) throw new Error(`rack "${r.title ?? ri + 1}": "side" is "front", "rear" or "both", not ${JSON.stringify(want)}`);
     return sides.map(side => {
-      const rear = side === 'rear', pdus = rear ? r.pdus ?? [] : [];
+      const rear = side === 'rear', pdus = rear && show.pdus ? r.pdus ?? [] : [];
       for (const p of pdus) if (!FEED[p.feed]) throw new Error(`rack "${r.title ?? ri + 1}": vertical PDU "${p.id ?? p.label ?? ''}": "feed" is "A" or "B"`);
       const word = opt.tr ?? (t => t), rack = { units: 42, ...r, ...(rear || sides.length > 1 ? { title: [r.title, word(rear ? 'Rear' : 'Front')].filter(Boolean).join(' · ') } : {}) }, g = geometry(rack, U, pdus.length ? PDU_BAY * U : 0);
-      return { rack, g, ri, side, both: sides.length > 1, pdus, devs: place(rack, ctx, opt, U, k, iso) };
+      return { rack, g, ri, side, name: r.title, all: show.pdus ? r.pdus ?? [] : [], both: sides.length > 1, pdus, devs: place(rack, ctx, opt, U, k, iso, !show.pdus) };
     });
   });
+  const loadOf = R => rackLoad(R.devs, R.all);   // the totals of a rack, without the PDUs that are switched off
   // a device seen from the front or the rear; the plain front stays what engine/fronts.mjs draws
   const portTag = ids ? p => ` data-port="${esc(p.name)}" data-group="${esc(p.group)}" data-kind="${p.kind}"` : null;
   const draw = (dev, side, W) => (side === 'front' && dev.io == null && dev.mount == null && dev.draw !== 'pdu' ? { face: front(dev, W, U, k, opt), ports: [] } : drawSide(dev, side, W, U, k, { ...opt, portTag }));
@@ -209,6 +236,7 @@ export function rack(scene, { iso, ctx, candidate, th, ids, geometry: wantGeo })
     // flat: racks left to right, side callouts need room next to each rack
     let X = 0;
     const feet = 0.8 * U, H = Math.max(...racks.map(r => r.g.H));
+    let drop = 0;   // the height of a row of boxes below the racks ("rackShow": { "totals": true }, no gap beside them)
     // floor glow: soft ellipse under the feet, from cx over rx
     const floorGlow = (cx, rx, gl, col) => {
       const id = iso.id('rg'), cy = H + feet * 0.6, op0 = op(gl.opacity ?? 0.6) / 0.6;
@@ -233,17 +261,17 @@ export function rack(scene, { iso, ctx, candidate, th, ids, geometry: wantGeo })
         for (const p of rear ? v.ports : []) kinds.add(p.kind);
         for (const x of rear ? v.feeds ?? [] : []) kinds.add(x);
         if (geo) geo.push({ kind: 'item', rack: di, id: dev.id, u: dev.u, h: dev.h, use: dev.use, label: dev.label, sub: dev.sub, status: dev.status, blank: dev.draw === 'blank',
-          x: X + g.px, y: Y + g.top(dev.u + dev.h - 1), w: g.P, hpx: dev.h * U, front: `<g transform="translate(${f2(X)} ${f2(Y)})">${f}</g>`, led: iso.col(LED[dev.status] ?? dev.status ?? LED.active), ...portGeo(v, rear, X + g.px, Y + g.top(dev.u + dev.h - 1)), ...(rear ? { side, sub: rearText({ dev, ...v }, opt) ?? undefined } : {}) });
+          x: X + g.px, y: Y + g.top(dev.u + dev.h - 1), w: g.P, hpx: dev.h * U, front: `<g transform="translate(${f2(X)} ${f2(Y)})">${f}</g>`, led: iso.col(LED[dev.status] ?? dev.status ?? LED.active), ...loadGeo(dev, opt.lang), ...(wattsBeside(dev, opt) ? { beside: { text: wattsBeside(dev, opt), color: figureColors(k).watts } } : {}), ...portGeo(v, rear, X + g.px, Y + g.top(dev.u + dev.h - 1)), ...(rear ? { side, sub: rearText({ dev, ...v }, opt) ?? undefined } : dev.draw === 'pdu' ? { sub: frontText(dev, opt) } : {}) });
       }
       const pdus = pdusOf(R);
       for (const v of pdus) {
-        s += v.svg; kinds.add(v.pdu.feed);
-        if (geo) geo.push({ kind: 'pdu', rack: di, id: v.pdu.id, label: v.pdu.label ?? v.pdu.id, sub: rearText({ ...v, given: !v.assumed }, opt) ?? undefined, feed: v.pdu.feed, color: FEED[v.pdu.feed], x: X + v.x, y: Y + v.y, w: v.w, hpx: v.h, side,
+        s += v.svg; if (show.feeds) kinds.add(v.pdu.feed);
+        if (geo) geo.push({ kind: 'pdu', rack: di, id: v.pdu.id, label: v.pdu.label ?? v.pdu.id, sub: rearText({ ...v, given: !v.assumed }, opt) ?? undefined, ...loadGeo({ ...v.pdu, draw: 'pdu', h: 0 }, opt.lang), feed: v.pdu.feed, color: FEED[v.pdu.feed], x: X + v.x, y: Y + v.y, w: v.w, hpx: v.h, side,
           front: `<g transform="translate(${f2(X)} ${f2(Y)})">${v.svg}</g>`, ...portGeo(v, true, X, Y) });
       }
       if (geo) geo.push({ kind: 'rack', rack: di, title: rack.title, units: rack.units, x: X, y: Y, w: g.W, h: g.H, U, cap: g.cap, plinth: g.plinth, m: g.m, f: g.f, n: g.n, px: g.px, P: g.P,
         frame: iso.col(pal.frame), frameStroke: iso.col(pal.frameStroke), interior: iso.col(pal.interior), strip: iso.col(pal.strip), rail: iso.col(pal.rail), number: iso.col(pal.number), muted: iso.col(pal.muted), text: iso.col(pal.ink),
-        callout: iso.col(pal.callout), labels: both && !rear ? 'off' : rear && opt.labels !== 'none' ? 'side' : opt.labels, ...(rear || both ? { src: ri, side, bay: g.bay } : {}) });
+        callout: iso.col(pal.callout), labels: both && !rear ? 'off' : rear && opt.labels !== 'none' ? 'side' : opt.labels, ...(rear || both ? { src: ri, side, bay: g.bay } : {}), ...(devs.some(d => d.watts != null || d.power?.psu || d.power?.redundancy) ? { power: loadLines(loadOf(R), { lang: opt.lang }) } : {}) });
       if (edit && (rack.fill ?? opt.fill) === 'blank') s += `<g data-blank="spare" data-rack="${ri}" data-u="1"${sd} style="display:none">${iso.face([g.px, g.top(1)], [1, 0], [0, 1], g.P, U, draw({ ...DEVICES['blank-1u'], u: 1 }, side, g.P).face)}</g>`;
       const k0 = iso.items.length;
       for (const fx of [0.14, 0.86]) s += k.rect(g.W * fx - 0.35 * U, g.H, 0.7 * U, feet * 0.45, pal.foot, 1) + k.circ(g.W * fx, g.H + feet * 0.62, feet * 0.36, pal.wheel, ` stroke="${iso.col(pal.wheelRing)}" stroke-width="1"`);
@@ -263,8 +291,19 @@ export function rack(scene, { iso, ctx, candidate, th, ids, geometry: wantGeo })
           x -= z.w + 0.3 * U;
         }
       }
-      const c = rear && opt.labels !== 'none' ? rearCallouts(seen, pdus, g, U, k, X, Y, opt) : opt.labels === 'side' && !both ? callouts(devs, g, U, k, X, Y) : { svg: '', w: 0 };
-      if (geo && rear) geo.push({ kind: 'callouts', rack: di, labels: c.labels ?? [] });
+      const c = rear && opt.labels !== 'none' ? rearCallouts(seen, pdus, g, U, k, X, Y, opt) : opt.labels === 'side' && !both ? callouts(devs, g, U, k, X, Y, opt) : { svg: '', w: 0 };
+      // the totals of the rack: in the largest gap of the labels beside it, else below it
+      const lines = show.totals && (rear || !both) ? loadLines(loadOf(R), { name: rack.name ?? R.name, lang: opt.lang, sas: false }) : [];
+      if (lines.length > 1) {
+        const b = totalsBox(lines, 13.5 * U, U, k), beside = gapFor(c.taken ?? [], b.h, Y + 0.2 * U, Y + g.H, 0.4 * U);
+        const bx = beside == null ? X : X + g.W + 1.4 * U, by = beside ?? H + feet + 0.6 * U, d = b.at(bx, by);
+        iso.add('overlay', 0, `<g${ids ? ` data-totals="${ri}"${sd}` : ''}>${d.svg}</g>`);
+        if (geo) geo.push({ kind: 'totals', rack: di, x: bx, y: by, w: b.w, h: b.h, below: beside == null, lines: d.texts, rules: d.rules, fill: iso.col('$surface'), stroke: iso.col(pal.frameStroke), name: String(rack.name ?? R.name ?? di + 1) });
+        if (beside == null) { drop = Math.max(drop, 0.6 * U + b.h); iso.grow([bx, by + b.h]); iso.grow([bx + b.w, by + b.h]); }
+        else { c.w = Math.max(c.w, 1.4 * U + b.w); iso.grow([X + g.W + c.w, Y]); }
+      }
+      if (geo && !rear && c.labels) geo.push({ kind: 'labels', rack: di, labels: c.labels });
+      if (geo && rear) geo.push({ kind: 'callouts', rack: di, labels: c.labels ?? [], ...(pdus.some(p => p.pdu.power?.max || p.groups.some(q => q.kind === 'power' && q.type)) ? { feeds: ['A', 'B'].map(f => pdus.filter(p => p.pdu.feed === f)).filter(l => l.length).map(l => feedTexts(l, opt)) } : {}) });
       if (c.svg) { iso.add('overlay', 0, `<g${edit ? ` data-callouts="${ri}"${sd}` : ''}>${c.svg}</g>`); iso.grow([X + g.W + c.w, Y]); }
       const rg = own(rack);
       if (rg) floorGlow(X + g.W / 2, g.W / 2 * 0.9, rg, tint(rg));
@@ -272,15 +311,15 @@ export function rack(scene, { iso, ctx, candidate, th, ids, geometry: wantGeo })
     });
     if (glowCol) floorGlow((X - opt.gap * U) / 2, (X - opt.gap * U) / 2 * 0.9, all, glowCol);
     // the port colours under the racks (rear only; "rackStyle": { "portKey": false } leaves them out)
-    const key = opt.portKey !== false && kinds.size ? portKey(kinds, 0, H + feet + 0.9 * U, U, k, opt) : null;
+    const key = opt.portKey !== false && kinds.size ? portKey(kinds, 0, H + feet + drop + 0.9 * U, U, k, opt) : null;
     if (key?.entries.length) {
-      iso.add('overlay', 2, key.svg); iso.grow([0, H + feet + 1.3 * U]); iso.grow([key.w, H + feet]);
-      if (geo) geo.push({ kind: 'key', entries: key.entries, y: H + feet + 0.9 * U, U });
+      iso.add('overlay', 2, key.svg); iso.grow([0, H + feet + drop + 1.3 * U]); iso.grow([key.w, H + feet]);
+      if (geo) geo.push({ kind: 'key', entries: key.entries, y: H + feet + drop + 0.9 * U, U });
     }
     // legend rows of the marks (numbered markers, icons) under the racks
     const items = scene.legend?.items ?? [];
     if (items.length) {
-      const st = merge(styleParams('legend', th), { font: 13, ...scene.legend }), F = st.font, y = H + feet + (key?.entries.length ? 2 : 0.8) * U;
+      const st = merge(styleParams('legend', th), { font: 13, ...scene.legend }), F = st.font, y = H + feet + drop + (key?.entries.length ? 2 : 0.8) * U;
       const w = F * 2.2 + F * 2.6 + F * 0.8 + Math.max(...items.map(e => String(e.text).length)) * F * 0.5 * iso.fw;
       const h = (st.title === '' || st.title === false ? F * 0.6 : F * 2.2) + items.length * F * 1.9 + F * 0.6;
       iso.add('overlay', 2, iso.legendSvg({ ...st, entries: items, position: 'top-left', margin: 0 }, 0, y, w, h));

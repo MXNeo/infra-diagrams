@@ -1,6 +1,6 @@
 ---
 name: infra-diagrams
-description: Draws IT architecture diagrams (isometric, 2D block diagram, rack elevation) as SVG/PNG from a JSON scene, with vendor-neutral device fronts and optionally device fronts from your own or licensed Visio stencils whose licence allows conversion (asset library, e.g. on SharePoint). Use when someone wants an infrastructure, data centre, network, cluster or rack layout as a picture (also German requests such as Diagramm, Architekturbild, Blockschaltbild, Netzplan, Rack-Ansicht, Rack-Belegung).
+description: Draws IT architecture diagrams (isometric, 2D block diagram, rack elevation) as SVG/PNG from a JSON scene, with vendor-neutral device fronts and optionally device fronts from your own or licensed Visio stencils whose licence allows conversion (asset library, e.g. on SharePoint). Use when someone wants an infrastructure, data centre, network, cluster or rack layout as a picture (also German requests such as Diagramm, Architekturbild, Blockschaltbild, Netzplan, Rack-Ansicht, Rack-Belegung), or hands over a bill of materials or power report (Stückliste, Leistungsbericht) for racks, power and connections.
 ---
 
 # infra-diagrams
@@ -43,6 +43,7 @@ the whole interactive page, the whiteboard's menus and panels, the labels of the
 | `designs.md`, `stencils.md`, `logo-usage.md`, `building-components.md` | Designs/company palette, device fronts from stencils, logo clearances, primitives |
 | `cowork.md` | Workflow with SharePoint, layout of folder B, limits, failure patterns |
 | `details.md` | Device details (`*.details.json`) for the interactive export: format, checks, levels, appendix, virtual layer (VMs, port groups, VLAN paths) |
+| `bom.md` | From a bill of materials, quote export or power report to the model: what to take, what never, sources, totals, inventory |
 | `iso-layer.md` | Authoring modes (model, 3D layer, 3D only, detach), the 3D layout layer and decorations of a model, the layout report, composing 3D-only scenes |
 
 ## Two folders
@@ -67,13 +68,15 @@ Locally: `work/B/` mirrors B (only the fetched files, same paths), `work/A/` hol
    or PNG fails, set `PLAYWRIGHT_BROWSERS_PATH=<folder with chromium-*>`, `INFRA_DIAGRAMS_CHROME_NO_SANDBOX=1`,
    `INFRA_DIAGRAMS_PNG=chrome`. No `pip`/`npm install`, no version queries (blocked).
 2. **Shared knowledge first:** if B has `knowledge/README.md`, read it and the files it names (`sandbox.md`,
-   `workflow.md`, `lessons.md`, `scenes.md`) before exploring anything. They are the memory of all users and take
+   `workflow.md`, `lessons.md`, `scenes.md`, `fronts.md`) before exploring anything. They are the memory of all users and take
    precedence; do not re-check what is written there with a check date, unless it fails.
 3. **Mirror B** into `work/B/` (see "Every call"), then `status --workspace work/B --json`. `knowledge.missing`
    (with `--listing`) or `needsInit` → `init`, which adds `knowledge/` without replacing anything.
-4. Before a new scene look for a template in `knowledge/scenes.md`. **Real device first:** look for the named device
-   in the library (`stencil lib`), then in the stencil catalogue (`stencil search`; `fmt` shows whether its front is
-   convertible), and use a generic component only when neither has it (or the licence forbids conversion).
+4. Before a new scene look for a template in `knowledge/scenes.md`. **Real device first:** the front in
+   `knowledge/fronts.md`, then the library (`stencil lib`), then the catalogue (`stencil search`; `fmt` = convertible);
+   a generic component only when none has it (or the licence forbids conversion). Take the **bezel** (`"kind": "bezel"`;
+   `related`: check height and generation), also for "a standard rack server"; drive bays (`bays`) only when the user
+   asks for them (a drive count in a parts list does not). A new device front: one line in `knowledge/fronts.md`.
 5. If an organisational policy blocks downloads from SharePoint (uploads may still work): continue with what is
    already local, do not retry in a loop, and note it in the journal.
 
@@ -82,7 +85,7 @@ Locally: `work/B/` mirrors B (only the fetched files, same paths), `work/A/` hol
 1. Upload the new scene and images, then library files, the shared indexes last (see "Ground rules").
 2. Create exactly ONE new journal file `knowledge/journal/YYYY-MM-DD-<initials>-<topic>.md` (template
    `knowledge/journal/TEMPLATE.md`: task, what had to be explored, result, assumptions, open points).
-3. Add one line to `knowledge/scenes.md` (download → add → write back in place; on a conflict download again and
+3. Add one line to `knowledge/scenes.md`, and one per new device front to `knowledge/fronts.md` (download → add → write back in place; on a conflict download again and
    merge).
 4. Only new, verified rules go into `knowledge/lessons.md`, with date; guesses only into the journal. New sandbox
    facts into `knowledge/sandbox.md` with check date.
@@ -148,7 +151,7 @@ Device fronts from stencils only if the user names a stencil folder and its lice
 2. **Check the library:** `node infra-diagrams.mjs stencil lib "<model> front" --workspace work/B --json` → `ref`
    (e.g. `lib:<vendor>/<slug>`) and `file`; fetch `library/<file>` and the `.json` next to it into `work/B/library/`.
 3. **Otherwise search the catalogue** (downloads nothing): `node infra-diagrams.mjs stencil search "<vendor> <model> front" --workspace work/B --json`
-   - Hits with `master`: pick the matching one (configuration from the prompt, e.g. a master with `24D 2.5` = 24 × 2.5"),
+   - Hits with `master`: pick the matching one (bezel first, see above),
      `download` = path in A, `bytes` = size.
    - Hits with `"master": null` (`status` `pending` or `stale`): file from A not read yet. A vendor or product
      family in the query finds them by file name.
@@ -237,19 +240,24 @@ sites run horizontally at the height of their tier. Deviate only on explicit req
   neutral `icon`, `role` (its kind: "Load balancer") and `tier` for its row; give it `"u"` only when it really sits in
   a rack. Use it right away, do not ask. Build a real component (review, `building-components.md`) only when the user
   wants that device type drawn in detail and reused, or a vendor front exists (stencil, own image): then use that.
-- **Links between cluster members:** a link inside a cluster (ISL, vPC / VSX peer link, HA heartbeat, stack cable) is a
-  link between two members, never text in the cluster's name: `{ "from": "sw-a1", "to": "sw-a2", "type": "lan",
-  "label": "2 x QSFP28", "count": 2 }` (members of a `count` cluster: `<id>1`, `<id>2`, …; `count` on the link = parallel
+- **Device groups** (`count` or `members`: identical devices of one site): a technical name (`group`: "Switch pair (MLAG)",
+  "Firewall HA cluster"; German as in "Switch-Paar (MLAG)") **only when the user or a document says the technology**, else no
+  `group` (the picture says "Switches · 2 × Switch"); never just "Cluster". Never one group over two sites or two pairs:
+  one each, over sites with a relation (a witness is a device). A storage system with two controllers is **one** device,
+  two mirrored systems are two devices with a relation. `members` (ids) keeps the id of a device that becomes a pair.
+- **Links between group members:** a link inside a device group (ISL, vPC / VSX peer link, HA heartbeat, stack cable) is a
+  link between two members, never text in the group's name: `{ "from": "sw-a1", "to": "sw-a2", "type": "lan",
+  "label": "2 x QSFP28", "count": 2 }` (members of a `count` group: `<id>1`, `<id>2`, …; `count` on the link = parallel
   lines). A cable that goes to one particular member names that member as its end; only a link that concerns the whole
-  cluster names the cluster.
-- **VMs in a model:** `"type": "vm"` with `"on": "<host | cluster | member>"` (docked: on the host in every view, links
-  to it attach to the host); dock to the cluster unless the user says which host runs it. A VM without `on` is a block
+  group names the group.
+- **VMs in a model:** `"type": "vm"` with `"on": "<host | group | member>"` (docked: on the host in every view, links
+  to it attach to the host); dock to the group (the hypervisor cluster) unless the user says which host runs it. A VM without `on` is a block
   of its own; only when the user wants it drawn apart from any host.
 - **Annotations in a model:** `"annotations": { "shared": [...] }` (format in `README.md` "Editor"). Numbered markers
   (`"type": "marker"`, numbers 1…n in reading order) always with a `legend` text, so the legend explains them; one
   marker per point the user wants explained, not more than about 8. Tags (`"type": "tag"`, short: PROD, DR, NEW),
   name plates (`plate`) for a site or a key device, icons (`icon`: lock, warning, check, …) with a legend, callouts for
-  one short sentence. Anchor them (`on`) to the device, cluster, `site:<id>`, `link:<a>><b>` or `rel:<a>><b>` they are
+  one short sentence. Anchor them (`on`) to the device, group, `site:<id>`, `link:<a>><b>` or `rel:<a>><b>` they are
   about, never a free position. Leave `views` at its default (2D and 3D) unless the user asks; `"racks": true` only
   when the annotation is about a rack device and the user wants it in the rack view.
 
@@ -295,9 +303,10 @@ Decide once per request (details and the full vocabulary: `iso-layer.md`):
 Only when the user asks for the rear, for ports, NICs or PDUs: `"rackSides": "rear"` (or `"both"`) in the model, scenes
 `<name>-racks-rear.json`, `-rack-<site>-rear.json`. Minimal: `"racks": [{ "units": 42, "pdus": 2 }]` and no `ports` (presets,
 drawn pale and labelled "assumed"). Usual: `"ports": { "nic1": "2x25G SFP28", "{a,b}.fc": "4x32G FC", "eth1/1-48": "25G SFP28",
-"bmc": 1, "psu": 2 }` once per device or cluster; a member that differs: `{ "id": "hv-a3", "ports": { "nic2": "2x100G QSFP28",
+"bmc": 1, "psu": 2 }` once per device or device group; a member that differs: `{ "id": "hv-a3", "ports": { "nic2": "2x100G QSFP28",
 "fc": null } }`. `"mount": "rear"` only when the user says a switch has its ports at the rear. Other PDUs: devices of
-type `pdu` (`feed`, `u` 0 | 1 | 2).
+type `pdu` (`feed`, `u` 0 | 1 | 2). Plugs and loads only when given: `"psu": "2xC14"`, `"in": "CEE 32A 3P"`
+(PDU, UPS), `"power": { "max": 7400 }` (PDU). Without PDUs or marks in the picture: `"rackShow": { "pdus": false, "feeds": false }`.
 
 - **Never invent port data.** Take it from what the user gave (text, BOM, inventory); write nothing for what you do not
   know and say which devices are drawn from presets. Presets are assumptions, not facts.
@@ -305,6 +314,12 @@ type `pdu` (`feed`, `u` 0 | 1 | 2).
   switches and storage have? Without them I draw typical rears, marked as assumed."
 - Cables and power cords are not drawn. Addresses stay in the details, under the same port names (`details.md`).
 - The whiteboard shows and edits all of this (Racks: Front | Rear | Both, Inspect › Ports); a returned page's model has it.
+
+## Bill of materials, power report (Stückliste, Leistungsbericht)
+
+A parts list, quote export, power report or sizing export, or a question for power, outlets or connections per rack:
+**read `bom.md` first** (only then). Never estimate (the rating of a supply is not consumption), no prices, quote numbers or
+contacts in the model, `"source": "manual"` stays.
 
 ## Adjusting by hand (standalone editor)
 
@@ -379,7 +394,7 @@ interactive HTML page: all views, click a device for hostname, addresses and int
 as PDF." Build it only when the environment exists as a model (`<name>.model.json`, see above).
 
 1. **Details file:** write `<name>.details.json` next to the model and add `"details": "<name>.details.json"` to the
-   model (format: `details.md`). Keys are the model's device ids and cluster member ids (`hv-a` for the cluster,
+   model (format: `details.md`). Keys are the model's device ids and group member ids (`hv-a` for the group,
    `hv-a1` … for the hosts). From an inventory: map each row to an id by hostname or label, networks first (`id`,
    `name`, `site`, `cidr`, `vlan`, `gateway`), then `hostname`, `mgmt`, `os`, `role`, `interfaces` (`net` = a network
    id). From the prompt: take only what the user wrote.

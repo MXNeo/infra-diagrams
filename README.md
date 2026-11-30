@@ -416,11 +416,11 @@ it to SVG without Windows and Visio and stores it in an asset library; scenes re
 For larger environments the agent writes one **environment model** (`*.model.json`: sites, devices by type, links,
 relations, generic components, VMs, annotations, optional layout overrides) instead of three scenes;
 `tools/model.mjs` generates the 2D, iso and rack scenes from it ([example 13](examples/13-environment-model/),
-[example 16](examples/16-one-scene-two-designs/)). Devices with `"site": "*"` repeat for every site, `count` makes a
-cluster, further sites are laid out mirrored in rows of two ([example 17](examples/17-many-sites/)). A switch linked to
+[example 16](examples/16-one-scene-two-designs/)). Devices with `"site": "*"` repeat for every site, `count` or `members` makes a
+device group, further sites are laid out mirrored in rows of two ([example 17](examples/17-many-sites/)). A switch linked to
 storages only stands in the row below them (`"tier": "backend"`). A link end is a
-device, a cluster or one cluster member: `{ "from": "sw-a1", "to": "sw-a2", "type": "lan", "label": "2 x QSFP28", "count": 2 }`
-is an inter-switch link inside the cluster, drawn between the two members (`count`: parallel lines).
+device, a device group or one of its members: `{ "from": "sw-a1", "to": "sw-a2", "type": "lan", "label": "2 x QSFP28", "count": 2 }`
+is an inter-switch link inside the group, drawn between the two members (`count`: parallel lines).
 
 An optional **3D layout layer** in the model changes only the 3D picture, keyed by model ids: places (`move`, `near`,
 `row`), sizes (`small`, `slim`, `large`), `hero` and `glow`, site zones, labels, platforms and levels, links as beams
@@ -687,6 +687,9 @@ Scene with `"view": "rack"` instead of `nodes`, rendered like any scene with `no
   BMC, power supplies with feed A / B), switch and firewall (fans, supplies, management), storage controllers, tape,
   patch panel, UPS, PDU, generic components, blanking panels from behind. All layouts shrink until everything fits.
 - `pdus` of a rack: vertical PDUs at the rear posts. Only a rack with them is drawn wider, and only from the rear.
+  `"power": { "max": 7400 }` of a PDU: its maximum load (W). `"rackShow"` of the scene as in a model.
+- `watts` and `power` of an item and `"rackShow": { "totals": true, "watts": true }` of the scene as in a model; a rack's
+  `name` is the heading of its box (without it the title).
 - Beside the rack: name and port summary ("4× 25G · 2× 32G FC · 2× PSU"); under the racks the port colours
   (`"rackStyle": { "portKey": false }` leaves them out).
 - For pages and exports: `build(scene, { geometry: true })` returns every port with its rectangle (`rackPorts` in

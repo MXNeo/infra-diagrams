@@ -54,7 +54,7 @@ export reads them, and only at the level you choose ([export levels](#export-lev
 |---|---|
 | `source` | where the details come from (`kind`, `file`, `date`, free keys); shown at the end of the device list (level `on` only) |
 | `networks[]` | `id` (required, unique), `name`, `site` (a site id of the model; empty = shared), `cidr` (required, e.g. `10.10.10.0/24`), `vlan` (1–4094), `gateway`, `notes` |
-| `devices` | an object keyed by **device id or cluster member id** of the model (`fw-a`, `hv-a` for the cluster, `hv-a1` … for its members; templates with `"site": "*"` are expanded first, so `fw-{site}` becomes `fw-a`, `fw-b`) |
+| `devices` | an object keyed by **device id or group member id** of the model (`fw-a`, `hv-a` for the device group, `hv-a1` … for its members; templates with `"site": "*"` are expanded first, so `fw-{site}` becomes `fw-a`, `fw-b`) |
 | `devices.<id>.hostname` | host name (FQDN or short) |
 | `devices.<id>.role` | what the device does here; replaces the generic type role ("Firewall") in the page |
 | `devices.<id>.os` | operating system with version; the masked level shows only the family ("Firewall OS") |
@@ -79,7 +79,7 @@ only `role` and `notes` is fine.
 Every build checks the details against the model and reports **warnings** in its JSON result line (the build goes
 on); the page at level `on` lists the same findings as **Inventory check** at the top of the device list:
 
-- a key in `devices` that is no device or cluster member of the model (never exported)
+- a key in `devices` that is no device or group member of the model (never exported)
 - unknown fields (ignored, never exported), wrong types (`ai`, `docs`, `interfaces` must be lists)
 - networks: missing or duplicate `id`, missing or invalid `cidr`, host bits set, unknown `site`, VLAN outside
   1–4094, gateway outside the network
@@ -128,8 +128,8 @@ page holds no engine, no model and no details beyond the level; it loads nothing
   management address and OS (at level `on`).
 - **Side panel:** search (name, hostname, IP, OS, interface, network), filters for site, role and network (a
   network matches devices with an interface in it or an address inside its range), the device list grouped by site
-  with cluster members under their cluster, coverage ("19 of 22 with details"), the inventory check, and the
-  **detail view** of the selected device: facts, interfaces, notes, documents, cluster members, connections (each a
+  with the members of a device group under it, coverage ("19 of 22 with details"), the inventory check, and the
+  **detail view** of the selected device: facts, interfaces, notes, documents, group members, connections (each a
   button to jump there). Fields listed in `ai` carry a **suggested** mark.
 - **Deep links:** the address bar always holds the state, e.g. `#view=iso&dev=hv-a2` or
   `#view=2d&q=backup&net=a-bak`; a shared link opens the same view, selection, search and filters.
@@ -142,7 +142,7 @@ page holds no engine, no model and no details beyond the level; it loads nothing
 ## Device appendix as CSV / Markdown
 
 `--appendix csv`, `--appendix md` or `--appendix csv,md` also writes the appendix next to the page, with exactly the
-columns the level lets through:
+columns the level lets through (the column `cluster` of the CSV is the device group of a member):
 
 | File | Rows | Columns (`on`) |
 |---|---|---|
@@ -329,7 +329,7 @@ The virtual layer is built on a hook any further level can use: a script registe
 |---|---|
 | `has(target, D)`, `render(target, D, ctx)` | a *Drill down* button in the detail view of a device; the level replaces the panel body (back button to the device), deep link `&dev=<id>&level=<id>` |
 | `tabs: [{ id, label }]`, `tab(id, ctx)`, `tabLabel(id)`, `meta(id)`, `placeholder` | panel tabs next to *Devices*; the search box is shared, the filters are hidden |
-| `focus(tabId)` | what the drawing shows for the open tab: `{ on, bad, warn, undoc, near: [device or member ids], links: [link indices], badges: [{ id, text, color }], rects }` (`rects`: boxes of cluster members in views that draw the cluster as one element) |
+| `focus(tabId)` | what the drawing shows for the open tab: `{ on, bad, warn, undoc, near: [device or member ids], links: [link indices], badges: [{ id, text, color }], rects }` (`rects`: boxes of group members in views that draw the group as one element) |
 | `click(e, ctx)`, `over(e, ctx)` | events in the panel body while the level is shown (return true when handled); `ctx.focus(spec)` lights the drawing temporarily (hover) |
 | `stage(target, ctx)`, `search(ctx)`, `escape(ctx)` | a click in the drawing / a new search text / Escape while one of its tabs is open |
 | `tip(target, D)`, `hint(query, ctx)` | extra lines in the hover tooltip / above the device list (a button `data-open="<level>\|<tab>"` opens a tab) |

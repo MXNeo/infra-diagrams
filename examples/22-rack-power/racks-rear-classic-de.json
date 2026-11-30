@@ -1,0 +1,30 @@
+{ "design": "classic", "language": "de", "view": "rack", "side": "rear", "rackShow": {"totals":true,"watts":true}, "scale": 1.4, "racks": [
+  { "title": "Server room · Rack 1", "units": 42, "name": "Rack 1",
+    "pdus": [
+      {"id":"pdu-1a","label":"PDU 1A","feed":"A","io":{"1-24":"C13","25-32":"C19","in":"CEE 32A 3P"},"power":{"max":11000}},
+      {"id":"pdu-1b","label":"PDU 1B","feed":"B","io":{"1-24":"C13","25-32":"C19","in":"CEE 32A 3P"},"power":{"max":11000}} ],
+    "items": [
+      {"id":"patch-a","u":42,"use":"patch-24","label":"Patch-01","sub":"Patchpanel","io":{"1-24":"RJ45"}},
+      {"id":"fw-a1","u":40,"use":"firewall-1u","label":"FW-01","sub":"Firewall","io":{"port1-16":"1G RJ45","sfp1-4":"10G SFP+","mgmt":"1x1G","con":1,"psu":"2xC14"},"watts":{"typ":60,"max":95},"status":"active"},
+      {"id":"fw-a2","u":39,"use":"firewall-1u","label":"FW-02","sub":"Firewall","io":{"port1-16":"1G RJ45","sfp1-4":"10G SFP+","mgmt":"1x1G","con":1,"psu":"2xC14"},"watts":{"typ":60,"max":95},"status":"active"},
+      {"id":"sw-a1","u":37,"use":"switch-1u","label":"Leaf-01","sub":"Switch","io":{"eth1/1-48":"25G SFP28","eth1/49-54":"100G QSFP28","mgmt":"1x1G","con":1,"psu":"2xC14"},"mount":"rear","watts":{"typ":250,"max":420},"power":{"psu":650,"redundancy":"1+1"},"status":"active"},
+      {"id":"sw-a2","u":36,"use":"switch-1u","label":"Leaf-02","sub":"Switch","io":{"eth1/1-48":"25G SFP28","eth1/49-54":"100G QSFP28","mgmt":"1x1G","con":1,"psu":"2xC14"},"mount":"rear","watts":{"typ":250,"max":420},"power":{"psu":650,"redundancy":"1+1"},"status":"active"},
+      {"id":"hv-a1","u":33,"use":"server-2u","label":"HV-01","sub":"Hypervisor-Host","io":{"nic1":{"spec":"2x25G SFP28","card":"Dual-port 25G card","slot":1},"nic2":{"spec":"2x25G SFP28","card":"Dual-port 25G card","slot":2},"fc":{"spec":"2x32G FC","card":"Dual-port 32G HBA","slot":3},"bmc":"1x1G","psu":"2xC20"},"watts":{"typ":620,"max":980},"power":{"psu":1600,"redundancy":"1+1"},"status":"active"},
+      {"id":"hv-a2","u":31,"use":"server-2u","label":"HV-02","sub":"Hypervisor-Host","io":{"nic1":{"spec":"2x25G SFP28","card":"Dual-port 25G card","slot":1},"nic2":{"spec":"2x25G SFP28","card":"Dual-port 25G card","slot":2},"fc":{"spec":"2x32G FC","card":"Dual-port 32G HBA","slot":3},"bmc":"1x1G","psu":"2xC20"},"watts":{"typ":620,"max":980},"power":{"psu":1600,"redundancy":"1+1"},"status":"active"},
+      {"id":"hv-a3","u":29,"use":"server-2u","label":"HV-03","sub":"Hypervisor-Host","io":{"nic1":{"spec":"2x25G SFP28","card":"Dual-port 25G card","slot":1},"nic2":{"spec":"2x25G SFP28","card":"Dual-port 25G card","slot":2},"fc":{"spec":"2x32G FC","card":"Dual-port 32G HBA","slot":3},"bmc":"1x1G","psu":"2xC20","nic3":{"spec":"2x100G QSFP28","card":"Dual-port 100G card","slot":4},"ocp":"4x10G SFP+"},"watts":{"typ":680,"max":1060},"power":{"psu":1600,"redundancy":"1+1"},"status":"active"},
+      {"id":"app-a1","u":28,"use":"server-1u","label":"APP-01","sub":"Server","io":{"nic1":"2x25G SFP28","lom":"2x1G","bmc":"1x1G","psu":"2xC14"},"watts":{"typ":310,"max":520},"power":{"psu":800,"redundancy":"1+1"},"status":"active"},
+      {"id":"app-a2","u":27,"use":"server-1u","label":"APP-02","sub":"Server","io":{"lom":"2x1G","bmc":"1x1G","psu":"2xC14"},"watts":{"typ":290,"max":480},"power":{"psu":800,"redundancy":"1+1"},"status":"active"},
+      {"id":"sto-a","u":8,"use":"storage-2u","label":"STO-01","sub":"Storage","io":{"{a,b}.fc":"4x32G FC","{a,b}.sas":"2xSAS","{a,b}.mgmt":"1x1G","psu":"2xC14"},"watts":{"typ":780,"max":1150},"power":{"psu":1200,"redundancy":"1+1"},"status":"active"},
+      {"id":"shelf-a","u":6,"use":"storage-2u","label":"Shelf-01","sub":"Disk shelf","io":{"{a,b}.sas":"2xSAS","psu":"2xC14"},"watts":{"typ":240,"max":380},"status":"active"},
+      {"id":"ups-a1","u":3,"use":"ups-2u","label":"UPS-01","sub":"USV","io":{"out":"8xC13","hi":"2xC19","in":"CEE 32A 1P","net":"1x1G"},"power":{"max":8000}},
+      {"id":"ups-a2","u":1,"use":"ups-2u","label":"UPS-02","sub":"USV","io":{"out":"8xC13","hi":"2xC19","in":"CEE 32A 1P","net":"1x1G"},"power":{"max":8000}} ] },
+  { "title": "Server room · Rack 2", "units": 30, "name": "Rack 2",
+    "items": [
+      {"id":"oob-a","u":30,"use":"switch-1u","label":"OOB-01","sub":"Switch","io":{"ge1-48":"1G RJ45","sfp1-4":"10G SFP+","con":1,"psu":"1xC14"},"watts":{"typ":45,"max":80},"status":"active"},
+      {"id":"old-a","u":27,"use":"server-2u","label":"LAB-01","sub":"Existing server, nothing known","status":"active"},
+      {"id":"db-a","u":25,"use":"server-2u","label":"DB-01","sub":"Server","io":{"nic1":"2x25G SFP28","lom":"2x1G","bmc":"1x1G","psu":"2xC14"},"watts":{"max":750},"status":"active"},
+      {"id":"bak-a","u":9,"use":"backup-server","label":"BAK-01","sub":"Backup-Server","io":{"nic1":"2x25G SFP28","fc":"2x32G FC","lom":"2x1G","bmc":"1x1G","psu":"2xC14"},"watts":{"typ":410,"max":690},"power":{"psu":1100,"redundancy":"1+1"},"status":"active"},
+      {"id":"tape-a","u":4,"use":"tape-library","label":"TAPE-01","sub":"Bandbibliothek","io":{"fc":"2x16G FC","mgmt":"1x1G","psu":"2xC14"},"watts":{"typ":120,"max":260},"status":"active"},
+      {"id":"pdu-2a","u":2,"use":"pdu","label":"PDU 2A","sub":"PDU","io":{"1-8":"C13"},"feed":"A","power":{"max":3600}},
+      {"id":"pdu-2b","u":1,"use":"pdu","label":"PDU 2B","sub":"PDU","io":{"1-8":"C13"},"feed":"B","power":{"max":3600}} ] }
+] }

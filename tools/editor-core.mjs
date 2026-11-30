@@ -5,7 +5,13 @@
 //                                         .isoReport = the 3D layout report: devices, sites with their platforms)
 //   editorPorts(doc)                   -> the resolved ports per device (given or preset)
 //   editorPresets(doc)                 -> the ports text that is assumed per device without "ports"
+//   editorInventory(doc)               -> { rows, sites, error? }: every device with its ports, supplies, consumption and
+//                                         source, the totals per rack and site (inventoryCsv / inventoryTable take it)
+//   editorLoads(doc)                   -> { sites, findings }: the totals per site and rack, what does not fit together
 //   rackPorts(scene, audience)         -> every drawn port of a rack scene with its rectangle
+//   groupNames(type, n, lang)          -> names to offer for a device group of n devices of a type ([] = none), never set by
+//                                         itself; "names" of the user's always win (engine/i18n.mjs, in the page's InfraEngine)
+//   groupPlural(type, lang, role?)     -> the title of a device group without a name; role: the kind of a generic component
 //   editorRacks(doc)                   -> the rack scenes alone (without annotations): a drop in the rack view tried out
 //   editorRender(doc, audience, ids)   -> { <view>: { svg, width, height, scene, unit, warnings } | { error } }
 //   editorMeta(doc)                    -> sites, devices (members, template), expanded links / relations with raw index
@@ -13,7 +19,7 @@
 //                                         (editors draw in its look)
 // doc: the model file's JSON ({ "model": {...} } or the model itself). ids: true tags drawn nodes (build "ids").
 import { build, theme } from '../engine/scene.mjs';
-import { normalise, to2d, toIso, toSiteRacks, rackScenes, devicePorts, presetOf, annotate, withLook, MODEL_REFS, ISO_INFO, memberEnds } from './model.mjs';
+import { normalise, to2d, toIso, toSiteRacks, rackScenes, devicePorts, presetOf, annotate, withLook, MODEL_REFS, ISO_INFO, memberEnds, modelInventory, modelLoads, modelFindings } from './model.mjs';
 import { applyMarks, renderScope } from './marks.mjs';
 
 const modelOf = doc => doc.model ?? doc;
@@ -43,6 +49,18 @@ function rackViews(M, out) {
 export const editorPorts = doc => devicePorts(normalise(doc));
 // { "<device or member id>": ports text of its type }: what is assumed (drawn pale) without "ports"
 export const editorPresets = doc => Object.fromEntries(normalise(doc).devices.flatMap(d => d.members.map(m => [m.id, presetOf(d)])));
+// the inventory and the totals (engine/power.mjs), texts in the model's language; racks that cannot be placed: the rows
+// without their places and no totals, and why
+export function editorInventory(doc) {
+  const M = normalise(doc);
+  let per = null, error = null;
+  try { per = toSiteRacks(M); } catch (e) { error = e.message; }
+  return { ...modelInventory(M, per), ...(error ? { error } : {}) };
+}
+export function editorLoads(doc) {
+  const M = normalise(doc), per = toSiteRacks(M);
+  return { sites: modelLoads(M, per), findings: modelFindings(M, per, M.language) };
+}
 // every drawn port of a rack scene: [{ device, rack, side, group, port, kind, speed?, type?, assumed, x, y, w, h }], in px
 // of the picture (the viewBox of its SVG); rack: the index in scene.racks. Flat racks only. In "ids" mode the drawn ports
 // carry data-port, data-group and data-kind inside the <g data-id> of their device

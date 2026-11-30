@@ -40,8 +40,9 @@ stencil `Beispiel-Server.vssx`):
    ```sh
    node tools/stencil.mjs search <stencil-folder> "S2 front"
    ```
-   Output: master name, view (front/rear/other), stencil file. Pick the matching master; if there are several
-   configurations, the one from the prompt (e.g. `S2 24D 2.5 Front` = 24 × 2.5"). If the folder contains a catalogue
+   Output: master name, view (front/rear/other), stencil file. Pick the matching master: the **bezel** (the closed
+   front cover) unless the drive bays are asked for; then the configuration from the prompt (e.g. `S2 24D 2.5 Front` =
+   24 × 2.5"). If the folder contains a catalogue
    `stencil-index.json` (`node tools/stencil.mjs index <stencil-folder>`), `search` searches it without opening a
    stencil; the agent then needs only this one file and afterwards fetches just the stencil named in `download`.
 4. **Fetch** (only if the licence allows conversion and copying):
@@ -114,6 +115,11 @@ Entry in `index.json` (and the same as the sidecar `beispiel/s2-24d-2-5-front.js
 `index.json` can be rebuilt from the sidecars at any time (`reindex`); if an entry is missing from the index, the
 engine finds it via the sidecar. `extract` locks `index.json` briefly (`.index.lock`), reads it fresh and writes via a
 temp file + rename, so concurrent calls do not lose an entry.
+
+Fronts also have a `kind` (in `search` and `lib`, from the name): `bezel` (closed front cover), `bays` (drive bays: "24D
+2.5", "8SFF", "no bezel") or `front` (the name does not say). At the same score bezels come first, unless the query asks
+for bays ("24D", "SFF", "drives"); "front" in a query also finds bezels. When a search finds fronts but no bezel, the
+bezels of the same stencils follow as `related: true` (their names often give only height and generation).
 
 `view` comes from the master name: "Front" and "Bezel" (e.g. "2U 16G Bezel") are `front`, "Rear" is `rear`,
 everything else `other`. `u` (height units) is set for fronts and rears when the name gives a height ("1U" … "4U"),

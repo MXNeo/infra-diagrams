@@ -12,13 +12,13 @@
       "width": 1.3
     },
     "color": {
-      "bg": "#F7F8FA",
+      "bg": "#EAEDF1",
       "surface": "#FFFFFF",
       "surfaceAlt": "#F3F5F8",
       "edge": "#44505C",
       "text": "#1B2430",
       "textSoft": "#2C3540",
-      "textMuted": "#66717D",
+      "textMuted": "#5F6A76",
       "accent": "#1F4E79",
       "accentStrong": "#0F2B46",
       "accentSoft": "#E8EEF5",

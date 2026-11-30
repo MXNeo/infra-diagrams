@@ -11,6 +11,7 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { translateJs, translateHtml } from './page-i18n.mjs';
 import { WHITEBOARD_DE, ENGINE_DE } from './i18n-whiteboard.mjs';
+import { ENGINE_TEXTS_DE } from '../engine/i18n.mjs';
 import { INTERACTIVE_DE, INTERACTIVE_TEXTS_DE } from './i18n-interactive.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -20,7 +21,7 @@ const scripts = html => [...html.matchAll(/<script(?: id="[\w-]+")?>([\s\S]*?)<\
 // texts that stay as they are in both languages, or that nobody reads (file formats, ids, CSS, console messages)
 const KEEP = new Set(['LAN', 'SAN', 'VPN', 'VLAN', 'VLAN {0}', 'OS', 'MTU', 'MTU {0}', 'VM', 'VMs', 'VLANs', 'GB', 'KB', 'MB', 'Backup', 'Firewall', 'Router', 'Switch', 'Server', 'Hypervisor', 'Storage', 'Internet', 'WAN',
   'Ctrl+O', 'Ctrl+S', 'Ctrl+Shift+S', 'Ctrl+C', 'Ctrl+V', 'Ctrl+X', 'Ctrl+Shift+V', 'Ctrl+Shift+G', 'Ctrl+Shift+]', 'Ctrl+Shift+[', 'Esc', 'Enter', 'AIR GAP', 'Pasted image', 'Rack {0}', 'Rack 1', 'ID', 'ID {0}', 'ID {0}{1}', 'Visio', 'Orange',
-  'Engine:', 'Marker {0}', 'NFD', 'NFKD', 'DEFAULT', 'Bahnschrift', 'Hostname', 'Visio (.vsdx)', 'Iso', 'Cluster', 'Text', 'Trunk {0}', 'untagged', 'cluster ×{0}', 'Iso {0}', 'Compute', 'Name', 'Racks', 'Rack', 'Position', 'Auto', 'Design', 'Modern', 'Virtual switch', 'disabled hidden', 'Whiteboard', 'tagged frame', 'no model type', 'tagged shape', 'group "{0}" (one device of its kind)', ', own type: colour and dash kept',
+  'Engine:', 'Marker {0}', 'NFD', 'NFKD', 'DEFAULT', 'Bahnschrift', 'Hostname', 'Visio (.vsdx)', 'Iso', 'Cluster', 'Text', 'Trunk {0}', 'untagged', 'cluster ×{0}', 'Iso {0}', 'Compute', 'Name', 'Racks', 'Rack', 'Schuko', 'Schuko (CEE 7/3)', 'Position', 'Auto', 'Design', 'Modern', 'Virtual switch', 'disabled hidden', 'Whiteboard', 'tagged frame', 'no model type', 'tagged shape', 'group "{0}" (one device of its kind)', ', own type: colour and dash kept',
   'checked disabled', 'xMidYMid meet', 'Management', 'VMs · {0}', '{0} VLANs']);
 const looks = k => {
   if (KEEP.has(k) || /[<>]/.test(k)) return false;
@@ -53,7 +54,7 @@ function page(name, sources, dict, emit, { html = null, quiet = /^$/ } = {}) {
 }
 const wb = read('tools/whiteboard.html');
 page('tools/whiteboard.html', scripts(wb), WHITEBOARD_DE, 'runtime', { html: wb });
-page('engine in the whiteboard', ['tools/iso-arrange.mjs', 'tools/iso-layer.mjs', 'tools/model.mjs', 'tools/marks.mjs', 'engine/ports.mjs'].map(read), ENGINE_DE, 'runtime', { quiet: /./ });
+page('engine in the whiteboard', ['tools/iso-arrange.mjs', 'tools/iso-layer.mjs', 'tools/model.mjs', 'tools/marks.mjs', 'engine/ports.mjs', 'engine/power.mjs'].map(read), { ...ENGINE_DE, ...ENGINE_TEXTS_DE }, 'runtime', { quiet: /./ });
 const ix = read('tools/interactive.html');
 page('interactive page', [...scripts(ix), read('tools/interactive-virtual.js'), read('tools/interactive-visio.js')], INTERACTIVE_DE, 'static', { html: ix });
 // the texts the interactive page gets from the build: T`…` / T('…') in these modules

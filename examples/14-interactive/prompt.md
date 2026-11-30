@@ -7,7 +7,7 @@
 > attached too: show me which VMs sit in which VLAN and whether the VLANs really reach the hosts and the firewall.
 
 **What it shows:** the environment model of example 13 (`two-site.model.json`) with one extra line,
-`"details": "two-site.details.json"`, and the sidecar file with the details (networks, and per device or cluster
+`"details": "two-site.details.json"`, and the sidecar file with the details (networks, and per device or group
 member hostname, role, OS, management address, interfaces, notes, documents). `tools/interactive.mjs` (skill:
 `interactive`) builds one offline HTML page from both. Format and rules: [docs/details.md](../../docs/details.md).
 

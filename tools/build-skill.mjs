@@ -283,7 +283,7 @@ function docs() {
   const out = {};
   out['README.md'] = flatLinks(read('README.md').replace(/<table>[\s\S]*?<\/table>\n*/g, ''));
   out['LESSONS.md'] = flatLinks(read('LESSONS.md'));
-  for (const f of ['designs.md', 'catalog.md', 'building-components.md', 'stencils.md', 'logo-usage.md', 'cowork.md', 'custom-images.md', 'details.md', 'iso-layer.md']) {
+  for (const f of ['designs.md', 'catalog.md', 'building-components.md', 'stencils.md', 'logo-usage.md', 'cowork.md', 'custom-images.md', 'details.md', 'bom.md', 'iso-layer.md']) {
     if (fs.existsSync(path.join(ROOT, 'docs', f))) out[f] = flatLinks(read(`docs/${f}`));
   }
   // own device images (asset add): the workflow the agent follows when a user attaches a device photo
@@ -510,8 +510,8 @@ for (const [name, f] of files) for (const audience of ['intern', 'extern']) {
   const wsDir = path.join(tmp, 'ws');
   const i1 = run([B, 'init', '--workspace', wsDir, '--json']), i2 = run([B, 'init', '--workspace', wsDir, '--json']);
   const j1 = i1.status === 0 && JSON.parse(i1.out), j2 = i2.status === 0 && JSON.parse(i2.out);
-  const KN = ['README.md', 'sandbox.md', 'workflow.md', 'lessons.md', 'scenes.md', 'journal/TEMPLATE.md'].map(f => `knowledge/${f}`);
-  report(j1 && j2 && j1.created.length === 11 && KN.every(k => j1.created.includes(k)) && !j2.upload.length && j2.unchanged.length === 11,
+  const KN = ['README.md', 'sandbox.md', 'workflow.md', 'lessons.md', 'scenes.md', 'fronts.md', 'journal/TEMPLATE.md'].map(f => `knowledge/${f}`);
+  report(j1 && j2 && j1.created.length === 5 + KN.length && KN.every(k => j1.created.includes(k)) && !j2.upload.length && j2.unchanged.length === 5 + KN.length,
     `workspace init: ${j1 ? j1.created.length : '?'} files created (${KN.length} of them in knowledge/), second run ${j2 ? `${j2.upload.length} to upload` : `error ${i2.err.trim()}`}`);
   const s1 = run([B, 'status', '--workspace', wsDir, '--json']), js = s1.status === 0 && JSON.parse(s1.out);
   report(js && js.initialised && !js.missing.length && !js.needsInit && js.knowledge?.local.length === KN.length, `workspace status: ${js ? `${js.initialised ? 'set up' : 'not set up'}, knowledge/ ${js.knowledge?.local.length} local` : s1.err.trim()}`);
@@ -707,6 +707,28 @@ console.log(JSON.stringify(r));
       const sb = run([B, 'render', path.join(db, 'two-site-iso.json'), '--out', path.join(tmp, 'layer-render'), '--name', 'gen', '--png', 'off']).status === 0;
       const detached = sa && sb && hash(path.join(tmp, 'layer-render', 'art-extern.svg')) === hash(path.join(tmp, 'layer-render', 'gen-extern.svg')) && /"total":0/.test(rf.out);
       report(same && current && detached, `3D layer: model --layout ${same ? 'identical (scene and report)' : `differs ${ra.err}${rb.out}${rb.err}`.trim()}, examples/19 iso.json ${current ? 'current' : 'out of date (node scenes/gen/beispiel-model-scenes.mjs)'}, detach ${detached ? 'renders the same SVG, diff: no changes' : `failed ${rd.out}${rd.err}${rf.out}`.trim()}`);
+    }
+  }
+
+  // 9c. power and connections (examples/22-rack-power): "model --rack-show --inventory" of the bundle gives the scenes, the
+  //     tables and the totals of tools/model.mjs; a source text is in the intern table and in nothing made for outside
+  {
+    const ex = path.join(ROOT, 'examples', '22-rack-power', 'server-room.model.json');
+    if (fs.existsSync(ex)) {
+      const da = path.join(tmp, 'power-src'), db = path.join(tmp, 'power-bundle'), model = path.join(tmp, 'power.model.json'), MARK = 'Planted source 7Q';
+      const doc = JSON.parse(fs.readFileSync(ex, 'utf8'));
+      for (const d of doc.model.devices) { d.source = { watts: `${MARK} <${d.id}> "a"` }; for (const m of d.members ?? []) if (typeof m === 'object') m.source = `${MARK} ${m.id}`; }
+      fs.writeFileSync(model, JSON.stringify(doc));
+      const args = a => [model, '--views', 'racks', '--rack-show', 'totals,watts', '--inventory', 'csv,md', '--language', 'de', '--audience', a];
+      const ra = run([path.join(ROOT, 'tools', 'model.mjs'), ...args('extern'), '--out', da, '--json']), rb = run([B, 'model', ...args('extern'), '--out', db]), ri = run([B, 'model', ...args('intern'), '--out', path.join(tmp, 'power-intern')]);
+      const json = r => { try { return JSON.parse(r.out); } catch { return null; } }, ja = json(ra), jb = json(rb), pairs = [['racks-rear.json', 'power-racks-rear.json'], ['inventory.csv', 'power-inventory.csv'], ['inventory.md', 'power-inventory.md']];
+      const same = !!ja?.ok && !!jb?.ok && JSON.stringify(ja.loads) === JSON.stringify(jb.loads) && pairs.every(([a, b]) => hash(path.join(da, a)) === hash(path.join(db, b)));
+      const has = f => fs.existsSync(f) && fs.readFileSync(f, 'utf8').includes(MARK), scene = path.join(db, 'power-racks-rear.json'), out = n => path.join(tmp, n);
+      const made = [[[B, 'render', scene, '--out', out('power-r'), '--name', 'p', '--png', 'off'], path.join(out('power-r'), 'p-extern.svg')], [[B, 'interactive', model, '--audience', 'extern', '--visio', 'on', '--visio-images', 'off', '--out', out('power-ix.html')], out('power-ix.html')],
+        [[B, 'editor', model, '--out', out('power-ed.html')], out('power-ed.html')], [[B, 'editor', model, '--whiteboard', '--out', out('power-wb.html')], out('power-wb.html')]].map(([c, f]) => [run(c), f]);
+      const bad = [...made.filter(([r, f]) => r.status !== 0 || !fs.existsSync(f) || has(f)).map(([, f]) => path.basename(f)), ...(has(path.join(db, 'power-inventory.csv')) || has(scene) ? ['model'] : [])];
+      const inside = has(path.join(tmp, 'power-intern', 'power-inventory.md'));
+      report(same && !bad.length && inside, `power: scenes, totals and inventory ${same ? 'identical' : `differ ${ra.err}${rb.out}${rb.err}`.trim()}, sources ${inside ? 'in the intern table' : 'MISSING in the intern table'}, ${bad.length ? `LEAKED or failed: ${bad.join(', ')}` : `not in ${made.length + 2} outputs for outside`}`);
     }
   }
 

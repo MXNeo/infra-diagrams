@@ -28,7 +28,7 @@
 // internal (SharePoint/OneDrive), never in a public repository.
 import fs from 'node:fs';
 import path from 'node:path';
-import { stencils, stencilFiles, masters, body, bodyFormat, mediaFormat, BODY_FORMATS, viewOf, stencilUnits, slug, rasterToSvg } from './vssx.mjs';
+import { stencils, stencilFiles, masters, body, bodyFormat, mediaFormat, BODY_FORMATS, viewOf, frontKind, wantsBays, stencilUnits, slug, rasterToSvg } from './vssx.mjs';
 import { emfToSvg } from '../engine/emf.mjs';
 import { libraryDir, readIndex } from '../engine/library.mjs';
 import { manifest, sha256 } from '../engine/files.mjs';
@@ -85,6 +85,9 @@ function match(query, ...fields) {
   if (!words.every(w => hay.includes(w))) return 0;
   return 1 + words.filter(w => hay.includes(` ${w} `)).length;
 }
+
+// the bezel first, then fronts that do not say what they show, then drive bays; the other way round when the bays are asked for
+const kindRank = (kind, bays) => { const i = ['bezel', 'front', 'bays'].indexOf(kind); return i < 0 ? 1 : bays ? 2 - i : i; };
 
 const vendorOf = name => vendorOpt ?? slug(name.split(/[-_ ]/)[0]);
 const rel = (dir, f) => path.relative(dir, f).replace(/\\/g, '/');
@@ -274,17 +277,26 @@ function search(src0, query0) {
   // with --workspace (or --catalog) the catalogue in folder B is the default source: search "<query>"
   const [src, query] = query0 == null && catPath ? [catPath, src0] : [src0, query0];
   if (!src || query == null) die(USAGE);
-  const hits = [];
-  for (const s of sources(src)) for (const m of s.masters) {
-    const score = match(query, s.name, m), view = viewOf(m);
+  const hits = [], bays = wantsBays(query), all = [...sources(src)];
+  const hit = (s, m, view, kind, score) => ({ master: m, view, ...(kind ? { kind } : {}), fmt: fmtOf(s, m), stencil: s.name, file: s.file + (s.inner ? `!${s.inner}` : ''), download: s.file, bytes: s.bytes, local: s.local, ...(s.status ? { status: s.status } : {}), score });
+  for (const s of all) for (const m of s.masters) {
+    // a bezel is found as a front too ("r760 front" finds "R760 Bezel")
+    const view = viewOf(m), kind = frontKind(m, view), score = match(query, s.name, m, kind === 'bezel' ? 'front' : '');
     if (score && (!viewOpt || view === viewOpt)) {
       // fmt: body format (emf, jpeg, png, …, tiff, wmf, geometry; null = catalogue of an older version, unknown)
-      hits.push({ master: m, view, fmt: fmtOf(s, m), stencil: s.name, file: s.file + (s.inner ? `!${s.inner}` : ''), download: s.file, bytes: s.bytes, local: s.local, ...(s.status ? { status: s.status } : {}), score });
+      hits.push(hit(s, m, view, kind, score));
     }
   }
   // same score: masters with a front the library can take first (EMF, JPEG, PNG …), then unknown, then the others
   const usable = h => (h.fmt == null ? 1 : BODY_FORMATS.includes(h.fmt) ? 0 : 2);
-  hits.sort((a, b) => b.score - a.score || usable(a) - usable(b) || a.stencil.localeCompare(b.stencil) || a.master.localeCompare(b.master, 'en', { numeric: true }));
+  hits.sort((a, b) => b.score - a.score || usable(a) - usable(b) || kindRank(a.kind, bays) - kindRank(b.kind, bays) || a.stencil.localeCompare(b.stencil) || a.master.localeCompare(b.master, 'en', { numeric: true }));
+  // fronts without a bezel among them: the bezels of their stencils are often named by height and generation only
+  // ("2U 16G Bezel"), so the query does not find them. After the hits, same height when both names give one
+  const uOf = m => stencilUnits(m, 'front', 0), fronts = hits.filter(h => h.view === 'front');
+  if (!bays && fronts.length && !fronts.some(h => h.kind === 'bezel')) for (const s of all) {
+    const of = fronts.filter(h => h.file === s.file + (s.inner ? `!${s.inner}` : '')), us = new Set(of.map(h => uOf(h.master)));
+    if (of.length) for (const m of s.masters) if (frontKind(m) === 'bezel' && (us.has(null) || uOf(m) == null || us.has(uOf(m)))) hits.push({ ...hit(s, m, 'front', 'bezel', 0), related: true });
+  }
   // files of folder A without masters yet (or changed): download, index, search again; after the master hits
   const todo = fileCandidates(query);
   if (json) return console.log(JSON.stringify([...hits.map(({ score, ...h }) => h), ...todo], null, 1));
@@ -294,7 +306,7 @@ function search(src0, query0) {
   }
   if (hits.length) {
     const w = Math.max(...hits.map(h => h.master.length));
-    for (const h of hits) console.log(`${h.master.padEnd(w)}  ${h.view.padEnd(5)}  ${String(h.fmt ?? '?').padEnd(8)}  ${h.file}${h.local ? '' : `  (not local, ${mb(h.bytes)})`}${h.status === 'stale' ? '  (stale: index again)' : ''}${h.fmt && !BODY_FORMATS.includes(h.fmt) ? '  (front not convertible)' : ''}`);
+    for (const h of hits) console.log(`${h.master.padEnd(w)}  ${h.view.padEnd(5)}  ${String(h.fmt ?? '?').padEnd(8)}  ${h.file}${h.local ? '' : `  (not local, ${mb(h.bytes)})`}${h.status === 'stale' ? '  (stale: index again)' : ''}${h.fmt && !BODY_FORMATS.includes(h.fmt) ? '  (front not convertible)' : ''}${h.related ? '  (bezel of the same stencil: check height and generation)' : ''}`);
   }
   for (const h of todo) console.log(`not indexed yet: ${h.file}${h.bytes != null ? ` (${mb(h.bytes)})` : ''}${h.status === 'stale' ? ', changed' : ''}${h.local ? '' : ', fetch it'}, then: stencil index <file> --workspace <B>`);
   if (!hits.length) return;
@@ -489,8 +501,9 @@ function libSearch(query) {
   const index = readIndex(lib), side = sidecars();
   if (!index && !Object.keys(side).length) die(`no library in ${lib} (index.json missing). Create it with: node tools/stencil.mjs extract <stencil> "<master>" --lib ${JSON.stringify(lib)}`);
   const all = { ...side, ...(index ?? {}) };
-  const hits = Object.entries(all).map(([k, e]) => ({ ref: `lib:${k}`, ...e, score: match(query, k, e.vendor ?? '', e.name ?? '', e.view ?? '') }))
-    .filter(h => h.score).sort((a, b) => b.score - a.score || a.ref.localeCompare(b.ref, 'en', { numeric: true }));
+  const bays = wantsBays(query);
+  const hits = Object.entries(all).map(([k, e]) => { const kind = frontKind(e.name ?? k, e.view); return { ref: `lib:${k}`, ...e, ...(kind ? { kind } : {}), score: match(query, k, e.vendor ?? '', e.name ?? '', e.view ?? '') }; })
+    .filter(h => h.score).sort((a, b) => b.score - a.score || kindRank(a.kind, bays) - kindRank(b.kind, bays) || a.ref.localeCompare(b.ref, 'en', { numeric: true }));
   if (json) return console.log(JSON.stringify(hits.map(({ score, ...h }) => h), null, 1));
   if (!hits.length) return console.log(`no hits for "${query}" in ${lib}. Get it from the stencils: node tools/stencil.mjs search <stencil-folder> "${query}"`);
   const w = Math.max(...hits.map(h => h.ref.length));

@@ -1,5 +1,5 @@
 // I/O ports of a device, as text: what a model device gives as "ports" and a rack item (scene) as "io".
-//   { "<group>": n | "n x speed connector" | "speed connector" | { spec, face } | null }
+//   { "<group>": n | "n x speed connector" | "speed connector" | { spec, face, card, slot } | null }
 //     "nic1": "2x25G SFP28"       2 ports nic1/1, nic1/2 (a group name that ends in a digit)
 //     "lom": "4x1G"               lom1 … lom4 (n = 1: the group name itself)
 //     "eth1/1-48": "25G SFP28"    a range: the names as written, the notation of the device details
@@ -7,6 +7,9 @@
 //     "psu": 2                    a plain number: the count only (power supplies, "bmc": 1, "con": 1)
 //     null                        none (a cluster member takes a group of its cluster away)
 //   face: "front" | "rear"        the side of the device the group is on (default: portFace below)
+//   card: "…", slot: "…" | n      which card the ports are on; groups with the same slot are one card
+// Power plugs are the connectors of the power groups: "psu": "2xC14", "in": "CEE 32A 3P" (the inlet of a UPS or a PDU).
+// What else a rack picture says about power: loadMax (the load limit of a PDU), rackShowOf (what is switched off).
 // Only names and text, no drawing: shared by the generator (tools/model.mjs), the drawing (engine/rear.mjs), the Visio
 // and interactive exports and the pages. Presets (nothing given) are assumptions: drawn pale, never checked.
 
@@ -31,11 +34,13 @@ export function portGroups(key, where = 'ports') {
 function readSpec(v, group, where) {
   const bad = why => fail(where, group, why);
   if (obj(v)) {
-    const extra = Object.keys(v).filter(k => !['spec', 'face'].includes(k));
-    if (extra.length) bad(`unknown key "${extra[0]}" (spec, face)`);
+    const extra = Object.keys(v).filter(k => !['spec', 'face', 'card', 'slot'].includes(k));
+    if (extra.length) bad(`unknown key "${extra[0]}" (spec, face, card, slot)`);
+    if (v.card != null && typeof v.card !== 'string') bad(`"card" is a text, not ${JSON.stringify(v.card)}`);
+    if (v.slot != null && typeof v.slot !== 'string' && !Number.isFinite(v.slot)) bad(`"slot" is a text or a number, not ${JSON.stringify(v.slot)}`);
     if (v.face != null && !['front', 'rear'].includes(v.face)) bad(`"face" is "front" or "rear", not ${JSON.stringify(v.face)}`);
     if (v.spec == null || obj(v.spec)) bad('"spec" is missing, e.g. { "spec": "2x25G SFP28", "face": "front" }');
-    return { ...readSpec(v.spec, group, where), ...(v.face ? { face: v.face } : {}) };
+    return { ...readSpec(v.spec, group, where), ...(v.face ? { face: v.face } : {}), ...(v.card ? { card: v.card } : {}), ...(v.slot != null && v.slot !== '' ? { slot: String(v.slot) } : {}) };
   }
   if (typeof v === 'number') return Number.isInteger(v) && v >= 0 ? { n: v } : bad(`${v} is no number of ports`);
   if (typeof v !== 'string' || !v.trim()) bad(`${JSON.stringify(v)} is not understood; give a number or a text such as "2x25G SFP28"`);
@@ -82,7 +87,7 @@ export function portFace(kind, draw) {
   return draw === 'pdu' ? 'front' : 'rear';
 }
 
-// spec -> [{ group, names, n, kind, speed?, type?, face, own? }] (own: the face is given); where: what errors are about
+// spec -> [{ group, names, n, kind, speed?, type?, face, own?, card?, slot? }] (own: the face is given); where: what errors are about
 // ('device "hv-a1"'); draw: the drawn device type (engine/fronts.mjs), decides kinds and faces
 export function parsePorts(spec, where = 'ports', draw) {
   if (!obj(spec)) throw new Error(`${where}: "ports" is an object of port groups, e.g. { "nic1": "2x25G SFP28", "bmc": 1, "psu": 2 }`);
@@ -108,7 +113,7 @@ export function parsePorts(spec, where = 'ports', draw) {
     for (const nm of names) { if (seen.has(nm)) bad(`port "${nm}" is also in group "${seen.get(nm)}"`); seen.set(nm, g); }
     if ((total += names.length) > MAX) bad(`more than ${MAX} ports on one device`);
     const kind = portKind(g, s.type, draw);
-    out.push({ group: g, names, n: names.length, kind, ...(s.speed ? { speed: s.speed } : {}), ...(s.type ? { type: s.type } : {}), face: s.face ?? portFace(kind, draw), ...(s.face ? { own: true } : {}) });
+    out.push({ group: g, names, n: names.length, kind, ...(s.speed ? { speed: s.speed } : {}), ...(s.type ? { type: s.type } : {}), face: s.face ?? portFace(kind, draw), ...(s.face ? { own: true } : {}), ...(s.card ? { card: s.card } : {}), ...(s.slot ? { slot: s.slot } : {}) });
   }
   return out;
 }
@@ -146,16 +151,61 @@ export function itemPorts(item, where) {
 
 // "2× 25G SFP28" of one group (its ports without the name)
 export const portText = g => (!g.speed && !g.type ? String(g.n) : [g.n > 1 ? `${g.n}×` : '', g.speed ?? '', g.type ?? ''].filter(Boolean).join(' '));
-// one line for beside the rack: "4× 25G · 2× 32G FC · 2× PSU" (management ports left out); max: that many entries
-export function portSummary(groups, { max = 6, psu = 'PSU', more = '+ {0}' } = {}) {
-  const n = new Map();
+// one line for beside the rack: "4× 25G · 2× 32G FC · 2× PSU C14 · in: CEE 32A 3P" (management ports left out, an inlet
+// only when its plug is given); max: that many entries
+export function portSummary(groups, { max = 6, psu = 'PSU', more = '+ {0}', inlet = 'in: {0}' } = {}) {
+  const n = new Map(), sup = new Map(), inlets = [];
   for (const g of groups) {
-    const t = g.kind === 'power' ? (/psu|pwr|power/i.test(g.group) ? psu : null) : g.kind === 'mgmt' ? null
+    if (g.kind === 'power') {
+      if (!/psu|pwr|power/i.test(g.group)) { if (g.type) inlets.push(inlet.replace('{0}', portText(g))); }
+      else { const t = [psu, g.type].filter(Boolean).join(' '); sup.set(t, (sup.get(t) ?? 0) + g.n); }
+      continue;
+    }
+    const t = g.kind === 'mgmt' ? null
       : g.kind === 'outlet' ? g.type ?? 'C13' : g.kind === 'san' ? [g.speed, 'FC'].filter(Boolean).join(' ') : g.kind === 'sas' ? [g.speed, 'SAS'].filter(Boolean).join(' ') : g.speed ?? g.type ?? 'LAN';
     if (t) n.set(t, (n.get(t) ?? 0) + g.n);
   }
-  const p = n.get(psu), all = [...n].filter(([t]) => t !== psu), room = max - (p ? 1 : 0), list = all.slice(0, room).map(([t, c]) => `${c}× ${t}`);
+  const all = [...n], room = Math.max(1, max - sup.size), list = all.slice(0, room).map(([t, c]) => `${c}× ${t}`);
   if (all.length > room) list.push(more.replace('{0}', all.length - room));
-  if (p) list.push(`${p}× ${psu}`);
-  return list.join(' · ');
+  return [...list, ...[...sup].map(([t, c]) => `${c}× ${t}`), ...inlets].join(' · ');
+}
+
+// ---------- power ----------
+// the load limit of a PDU or a UPS in W: "power": { "max": 7400 } (undefined: not said; the rest of "power": engine/power.mjs)
+export function loadMax(power, where = 'power') {
+  if (!obj(power) || power.max == null) return undefined;
+  if (typeof power.max !== 'number' || !Number.isFinite(power.max) || power.max <= 0) throw new Error(`${where}: "power": "max" is the maximum load in W, a number greater than 0, not ${JSON.stringify(power.max)}`);
+  return power.max;
+}
+// 7400 -> "7.4 kW" (de: "7,4 kW"), below 1 kW in W
+export function wattText(w, lang) {
+  const t = w >= 1000 ? `${+(w / 1000).toFixed(2)} kW` : `${+w.toFixed(1)} W`;
+  return lang === 'de' ? t.replace('.', ',') : t;
+}
+// "rackShow" of a model or a rack scene -> { pdus, feeds, totals, watts }: whether the rack pictures have PDUs (the vertical
+// ones and the ones in units), the marks A / B on the power supplies, a box with the totals of each rack (power and
+// connections) and the consumption of each device beside the rack (engine/power.mjs)
+export const RACK_SHOW = { pdus: true, feeds: true, totals: false, watts: false };
+export function rackShowOf(v, where = 'model') {
+  const out = { ...RACK_SHOW };
+  if (v == null) return out;
+  if (!obj(v)) throw new Error(`${where}: "rackShow" is an object such as { "pdus": false, "totals": true }, not ${JSON.stringify(v)}`);
+  for (const [k, x] of Object.entries(v)) {
+    if (!Object.hasOwn(out, k)) throw new Error(`${where}: "rackShow": unknown key "${k}" (pdus, feeds, totals, watts)`);
+    if (typeof x !== 'boolean') throw new Error(`${where}: "rackShow": "${k}" is true or false, not ${JSON.stringify(x)}`);
+    out[k] = x;
+  }
+  return out;
+}
+// what a "rackShow" says other than usual (what a model or a scene carries), or null
+export const rackShowSet = show => { const d = Object.entries(show).filter(([k, x]) => x !== RACK_SHOW[k]); return d.length ? Object.fromEntries(d) : null; };
+// the command line's "--rack-show totals,watts,no-pdus,no-feeds" on top of a model's "rackShow"
+export function rackShowOption(text, given) {
+  const out = { ...(obj(given) ? given : {}) };
+  for (const w of String(text ?? '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean)) {
+    const k = w.replace(/^no-/, '');
+    if (!Object.hasOwn(RACK_SHOW, k)) throw new Error(`--rack-show: unknown word "${w}" (totals, watts, pdus, feeds; "no-" in front switches one off)`);
+    out[k] = k === w;
+  }
+  return out;
 }

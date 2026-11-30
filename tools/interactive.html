@@ -396,8 +396,8 @@ function detailHTML(t) {
   const where = [d.site ? site[d.site].name : null, t.leaf ? `member of ${d.group || name(d.id)}` : d.members.length > 1 ? `${d.members.length} members` : null].filter(Boolean).join(' · ');
   let h = `<p class="d-title">${esc(t.leaf || d.label || d.id)}</p><p class="d-sub">${esc(roleOf(id) || d.role)}${sug(mine, 'role')}${where ? ' · ' + esc(where) : ''}</p>`;
   if (d.sub && !t.leaf) h += `<div class="none" style="margin:-4px 0 6px">${esc(d.sub)}</div>`;
-  if (hasDetails) h += mine ? facts(mine) : `<div class="none">No details recorded${t.leaf || d.members.length === 1 ? '' : ' for the cluster'}.</div>`;
-  if (t.leaf && hasDetails && info[d.id]) h += `<div class="d-sec"><h4>Cluster</h4>${esc(info[d.id].role || '')}${info[d.id].notes ? '<br>' + esc(info[d.id].notes) : ''}</div>`;
+  if (hasDetails) h += mine ? facts(mine) : `<div class="none">No details recorded${t.leaf || d.members.length === 1 ? '' : ' for the device group'}.</div>`;
+  if (t.leaf && hasDetails && info[d.id]) h += `<div class="d-sec"><h4>Device group</h4>${esc(info[d.id].role || '')}${info[d.id].notes ? '<br>' + esc(info[d.id].notes) : ''}</div>`;
   if (!t.leaf && d.members.length > 1) h += `<div class="d-sec"><h4>Members</h4><table class="ifs mem">${d.members.map(m => `<tr><td><button data-go="${esc(m)}">${esc(m)}</button></td><td class="mono">${esc((info[m] || {}).hostname || '')}</td><td class="mono">${esc((info[m] || {}).mgmt || '')}</td></tr>`).join('')}</table></div>`;
   /*ix-ports*/
   const ls = linksAt(d.id, t.leaf);
@@ -474,6 +474,7 @@ function renderList() {
     const rs = rows.filter(r => (dev[r.dev].site ?? null) === sid);
     if (!rs.length) continue;
     h += `<div class="grp">${esc(sname)}</div>`;
+    /*ix-loads*/
     for (const r of rs) {
       const i = info[r.id] || {}, d = dev[r.dev], isSel = sel && sel.dev === r.dev && (sel.leaf || null) === r.leaf;
       h += `<div class="row${r.member ? ' member' : ''}${isSel ? ' sel' : ''}" data-dev="${esc(r.dev)}" data-leaf="${esc(r.leaf || '')}"><span class="n">${esc(r.member ? r.id : d.label || d.id)}${d.members.length > 1 && !r.member ? ` <small class="none">×${d.members.length}</small>` : ''}${i.ai && i.ai.length ? sug(i, i.ai[0]) : ''}</span><span class="r">${esc(r.member ? '' : d.role)}</span><span class="h${i.hostname || i.mgmt ? ' mono' : ''}">${esc(i.hostname || i.mgmt || (r.member ? '' : d.sub || ''))}</span></div>`;

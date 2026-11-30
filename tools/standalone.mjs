@@ -16,6 +16,7 @@ import { libraryDir } from '../engine/library.mjs';
 import { editorRender } from './editor-core.mjs';
 import { slug } from './vssx.mjs';
 import { applyLanguage } from '../engine/workspace.mjs';
+import { stripSources } from '../engine/power.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const toPosix = p => p.split(path.sep).join('/');
@@ -77,7 +78,7 @@ function whiteboardAssets(html, model, dir) {
       if (!m) continue;
       const ext = m[1] === 'svg+xml' ? 'svg' : m[1] === 'jpeg' ? 'jpg' : m[1];
       const buf = m[2] ? Buffer.from(m[3], 'base64') : Buffer.from(decodeURIComponent(m[3]), 'utf8');
-      const el = (drawing.elements ?? []).find(e => e.img === id) ?? {};
+      const el = [...(drawing.elements ?? []), ...(drawing.pdus ?? [])].find(e => e.img === id) ?? {};
       const [w, h] = [el.nw ?? el.w ?? 3, el.nh ?? el.h ?? 1];
       files.push([`${vendor}/${id}.${ext}`, buf]);
       index[key] = { vendor, name: String(el.label ?? id).trim(), view: 'front', u: el.sem?.uh ?? Math.max(1, Math.min(8, Math.round(10.86 / (w / h)))), file: `${vendor}/${id}.${ext}`, size: [w, h], aspect: w / h };
@@ -212,10 +213,12 @@ export function editorData(doc, audience, { extraLib = [] } = {}) {
 }
 
 export function editorFile(modelFile, { audience: audience0, out, runtime, language, workspace } = {}) {
-  const file = path.resolve(modelFile), { doc, name, audience: embedded } = readModel(file);
+  const file = path.resolve(modelFile), { doc: doc0, name, audience: embedded } = readModel(file);
+  let doc = doc0;
   applyLanguage(doc.model ?? doc, { flag: language, workspace, file });   // the language of the pictures (the classic editor's own texts are English)
   const audience = audience0 ?? embedded ?? 'extern';
   if (!['intern', 'extern'].includes(audience)) throw new Error('--audience must be intern or extern');
+  if (audience === 'extern') doc = stripSources(doc, true);   // where values come from stays inside
   const stem = name.replace(/(\.model)?\.json$/i, '');
   // an editor file given as input is rebuilt in place (current engine and data, same model) unless --out says otherwise
   const target = path.resolve(out ?? (/\.html?$/i.test(file) ? file : path.join(path.dirname(file), `${stem}.editor.html`)));

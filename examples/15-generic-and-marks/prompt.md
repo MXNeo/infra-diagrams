@@ -16,9 +16,9 @@ anchored to the drawing, all in one environment model (`two-site.model.json`).
   No borrowed device type: a database is not drawn as a storage array.
 - **Docked VMs** (`"type": "vm"`, `"on": "<host>"`): no block of their own; 2D shows them in the VM band of the host
   card, 3D on the VM layer on top of the host (or the cluster stack), the rack view as "· n VMs" on the host. `on`
-  names a device, a cluster member or the whole cluster. A link to a VM attaches to its host.
+  names a device, a member of a group or the whole group. A link to a VM attaches to its host.
 - **Annotations** (`"annotations": { "shared": [...] }`): one list for all views, each anchored with `on` (a device or
-  cluster, `site:<id>`, `link:<a>><b>`, `rel:<a>><b>`): numbered markers with their legend row, a tag, a name plate,
+  group, `site:<id>`, `link:<a>><b>`, `rel:<a>><b>`): numbered markers with their legend row, a tag, a name plate,
   an icon and a callout. `views` switches an entry off per view (`"2d": false`) or on in the rack view
   (`"racks": true`); each view can keep its own `offset`. Default places move aside when they would cover a device
   tag.

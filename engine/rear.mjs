@@ -8,11 +8,16 @@
 // Every layout shrinks or rearranges until it fits its box: no port leaves its device or lies on another one.
 import { STATUS, chassis, front } from './fronts.mjs';
 import { GENERIC_COLOR } from './generic.mjs';
-import { itemPorts, portSocket, portSummary } from './ports.mjs';
+import { itemPorts, loadMax, portSocket, portSummary, wattText } from './ports.mjs';
+import { wattsText } from './power.mjs';
+import { tr } from './i18n.mjs';
 
 const f2 = v => +v.toFixed(2);
 const LIGHT = '#E6EDF5', DIM = '#A9B7C6';
 export const FEED = { A: '#E5484D', B: '#3B82F6' };
+// figures of power beside the racks and what is wrong or missing, on a dark and on a light background
+const FIGURE = { dark: { watts: '#F7C548', warn: '#FF9F2E' }, light: { watts: '#A15C00', warn: '#C2410C' } };
+export const figureColors = k => FIGURE[luma(k.col(k.pal.ink)) > 0.5 ? 'dark' : 'light'];
 const luma = c => { const m = /^#([0-9a-f]{6})$/i.exec(c); if (!m) return 0; const n = parseInt(m[1], 16); return (0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255; };
 // colours by kind of port; a light design draws its devices in mid grey, so a little stronger
 const KIND = {
@@ -33,7 +38,7 @@ const shortName = g => { const r = /(\d+-\d+)$/.exec(g.group); return r && g.n >
 // X.put draws a port and records it, X.text a label (shrunk to its room, left out when it would be unreadable)
 function context(W, H, U, k, opt, C) {
   const st = (c, w = 0.8, o = 1) => ` stroke="${k.col(c)}" stroke-width="${w}"${o < 1 ? ` stroke-opacity="${o}"` : ''}`;
-  const X = { W, H, U, k, C, st, ports: [], labels: [], feeds: new Set() };
+  const X = { W, H, U, k, C, st, ports: [], labels: [], feeds: new Set(), marks: opt.show?.feeds !== false };   // marks: A / B on the power supplies
   const T = t => (opt.tr ? opt.tr(t) : t);
   X.T = T;
   X.text = (v, x, y, px, { color = DIM, anchor = 'start', weight = 500, maxW, min = 0.15 } = {}) => {
@@ -88,7 +93,7 @@ function psu(X, p, x, y, w, h, feed) {
     s += k.circ(tx + tag / 2, y + Math.min(0.16 * U, h * 0.2), Math.min(0.06 * U, h * 0.08), '$ok') + mark(tx, y + h - tag - Math.min(0.08 * U, h * 0.1));
   }
   function mark(mx, my) {
-    if (!feed) return '';
+    if (!feed || !X.marks) return '';
     X.labels.push({ text: feed, x: mx, y: my, w: tag, h: tag }); X.feeds.add(feed);
     return k.rect(mx, my, tag, tag, FEED[feed], 2) + k.text(feed, mx + tag / 2, my + tag * 0.52, tag * 0.84, { color: '#FFFFFF', anchor: 'middle', weight: 700 });
   }
@@ -188,14 +193,16 @@ function rear(X, dev, P, opt) {
   let s = '';
   if (dev.draw === 'server') {
     const onboard = g => g.kind === 'mgmt' || /^(lom|ocp|mlom|onboard|eth|en|net|usb)\d*/i.test(g.group), base = io.filter(onboard), cards = io.filter(g => !onboard(g));
+    const slots0 = new Map(), units = [];   // the cards: a group each, groups with the same slot together
+    for (const g of cards) { if (g.slot && slots0.has(g.slot)) slots0.get(g.slot).push(g); else { const c = [g]; units.push(c); if (g.slot) slots0.set(g.slot, c); } }
     const n = pl.length, rows = dev.h === 1 ? 1 : Math.min(dev.h >= 4 && n > 4 ? 4 : 2, Math.max(1, n)), cols = Math.ceil(n / rows);
     const pw = Math.min(dev.h === 1 ? 1.6 * U : 2.2 * U, w * 0.46 / Math.max(cols, 1)), ph = dev.h === 1 ? 0.86 * U : 0.92 * U, pw0 = cols * pw, py = H - rows * ph - 0.07 * U;
     if (n) s += psus(X, pl, x1 - pw0 - 0.04 * U, py, pw0, rows * ph, rows);
     const aw = w - pw0 - 0.2 * U, bh = 0.38 * U, by = H - bh - 0.09 * U, sh = 0.4 * U, pitch = 0.435 * U;
-    const most = Math.max(1, Math.floor((by - 0.06 * U) / pitch)), rowsS = Math.min(most, Math.max(dev.h === 1 ? 1 : 3, Math.ceil(cards.length / 2)));
-    const colsS = cards.length > rowsS * 2 ? 3 : 2, slots = rowsS * colsS, sw = (aw - 0.08 * U * colsS) / colsS, per = Math.ceil(cards.length / slots), sy = by - rowsS * pitch - 0.02 * U;
+    const most = Math.max(1, Math.floor((by - 0.06 * U) / pitch)), rowsS = Math.min(most, Math.max(dev.h === 1 ? 1 : 3, Math.ceil(units.length / 2)));
+    const colsS = units.length > rowsS * 2 ? 3 : 2, slots = rowsS * colsS, sw = (aw - 0.08 * U * colsS) / colsS, per = Math.ceil(units.length / slots), sy = by - rowsS * pitch - 0.02 * U;
     for (let i = 0; i < slots; i++) {
-      const c = Math.floor(i / rowsS), r = i % rowsS, x = x0 + 0.08 * U + c * (sw + 0.08 * U), y = sy + r * pitch, mine = cards.slice(i * per, (i + 1) * per);
+      const c = Math.floor(i / rowsS), r = i % rowsS, x = x0 + 0.08 * U + c * (sw + 0.08 * U), y = sy + r * pitch, mine = units.slice(i * per, (i + 1) * per).flat();
       s += k.rect(x, y, sw, sh, '#151A21', 1, st('#46505C', 0.6));
       if (!mine.length) s += X.vent(x + 0.2 * U, y + sh * 0.28, sw - 0.5 * U, sh * 0.44) + k.circ(x + sw - 0.13 * U, y + sh / 2, 0.04 * U, '#5A6672');
       else if (mine.length > 1) s += flow(X, mine, { x: x + 0.1 * U, y: y + 0.03 * U, w: sw - 0.2 * U, h: sh - 0.06 * U }, { h: 0.3 * U, color: LIGHT }).svg;
@@ -387,10 +394,25 @@ export function verticalPdus(list, rack, g, U, k, opt) {
   }
   return out;
 }
-// what stands beside a device seen from behind: its ports ("assumed: …" for a preset), else its sub
+// what stands beside a device seen from behind: its ports ("assumed: …" for a preset), else its sub; a PDU also its
+// maximum load
 export function rearText(d, opt) {
-  const T = t => (opt.tr ? opt.tr(t) : t), sum = portSummary(d.groups ?? [], { max: opt.portsMax ?? 6, more: T('+ {0} more') });
-  return d.given ? sum || null : sum ? `${T('assumed')}: ${sum}` : d.dev?.sub ?? null;
+  const T = t => (opt.tr ? opt.tr(t) : t), sum = portSummary(d.groups ?? [], { max: opt.portsMax ?? 6, more: T('+ {0} more'), inlet: T('in: {0}') }), load = loadText(d.dev ?? { ...d.pdu, draw: 'pdu' }, opt);
+  return d.given ? [sum, load].filter(Boolean).join(' · ') || null : [load, sum ? `${T('assumed')}: ${sum}` : load ? null : d.dev?.sub ?? null].filter(Boolean).join(' · ') || null;
+}
+// "max 7.4 kW" of a PDU that says it (a UPS: only beside the consumption of the devices, "rackShow": { "watts": true })
+export function loadText(dev, opt) {
+  const w = dev?.draw === 'pdu' || dev?.draw === 'ups' && opt.show?.watts ? loadMax(dev.power, `PDU "${dev.label ?? dev.id ?? ''}"`) : null;
+  return w ? tr(opt.lang)('max {0}', wattText(w, opt.lang)) : null;
+}
+// the consumption of a device ("620 / 980 W"), when the picture shows it
+export const wattsBeside = (dev, opt) => (opt.show?.watts ? wattsText(dev.watts, opt.lang) : null);
+// the line of the vertical PDUs of one feed -> [[names, what they are]]: equal ones once, different ones each with its
+// own text when an inlet or a maximum load is given, else only their names
+export function feedTexts(l, opt) {
+  const key = p => JSON.stringify([p.groups.map(q => [q.n, q.type]), p.pdu.power?.max]), nm = p => p.pdu.label ?? p.pdu.id, sub = p => rearText({ ...p, given: !p.assumed }, opt);
+  if (l.length === 1 || new Set(l.map(key)).size === 1) return [[l.map(nm).join(', '), sub(l[0])]];
+  return l.some(p => p.pdu.power?.max || p.groups.some(q => q.kind === 'power' && q.type)) ? l.map(p => [nm(p), sub(p)]) : [[l.map(nm).join(', '), null]];
 }
 // names and port summaries beside the rack: pushed apart without leaving the rack's height (smaller when they are too
 // many), the vertical PDUs above the first device. list: [{ dev, given, assumed, groups }], pdus: verticalPdus()
@@ -398,24 +420,81 @@ export function rearCallouts(list, pdus, g, U, k, X, Y, opt) {
   const rows = list.filter(d => d.dev.label).map(d => ({ d, cy: Y + g.top(d.dev.u + d.dev.h - 1) + d.dev.h * U / 2 })).sort((a, b) => a.cy - b.cy), L = k.pal.callout;
   const xs = X + (g.bay ? g.W : g.px + g.P), xc = X + g.W + 0.5 * U, xt = xc + 0.9 * U, labels = [];
   let s = '', w = 0;
+  const taken = [];   // the heights of the lines, for a box in a gap between them
   const text = (v, x, y, px, o) => { const t = textWidth(v, px, k.fw); labels.push({ text: v, x, y: y - px / 2, w: t, h: px }); w = Math.max(w, x + t - X - g.W); return k.text(v, x, y, px, o); };
   // PDUs: one line per feed in the height of the cap
   const feeds = FEEDS.map(f => pdus.filter(p => p.pdu.feed === f)).filter(l => l.length);
   feeds.forEach((l, i) => {
-    const y = Y + (0.42 + i * 0.92) * U, nm = l.map(p => p.pdu.label ?? p.pdu.id).join(', '), sub = l.length === 1 || new Set(l.map(p => JSON.stringify(p.groups.map(q => [q.n, q.type])))).size === 1 ? rearText({ ...l[0], given: !l[0].assumed }, opt) : null;
-    s += k.rect(xt - 0.02 * U, y - 0.17 * U, 0.34 * U, 0.34 * U, FEED[l[0].pdu.feed], 2) + text(nm, xt + 0.45 * U, y, 0.5 * U, { weight: 700 });
-    if (sub) s += text(sub, xt + 0.45 * U + textWidth(nm, 0.5 * U, k.fw) + 0.3 * U, y, 0.42 * U, { color: k.pal.muted, weight: 500 });
+    const y = Y + (0.42 + i * 0.92) * U;
+    let x = xt + 0.45 * U;
+    taken.push([y - 0.3 * U, y + 0.3 * U]);
+    s += k.rect(xt - 0.02 * U, y - 0.17 * U, 0.34 * U, 0.34 * U, FEED[l[0].pdu.feed], 2);
+    for (const [nm, sub] of feedTexts(l, opt)) {
+      s += text(nm, x, y, 0.5 * U, { weight: 700 }); x = x + textWidth(nm, 0.5 * U, k.fw) + 0.3 * U;
+      if (sub) { s += text(sub, x, y, 0.42 * U, { color: k.pal.muted, weight: 500 }); x += textWidth(sub, 0.42 * U, k.fw) + 0.6 * U; }
+    }
   });
   const top = Y + (feeds.length ? (0.42 + feeds.length * 0.92) * U : 0.4 * U), bottom = Y + g.H - 0.4 * U, step = Math.min(0.95 * U, (bottom - top) / Math.max(1, rows.length - 1)), q = Math.min(1, step / (0.95 * U));
   rows.forEach((r, i) => { r.y = Math.max(r.cy, i ? rows[i - 1].y + step : top); });
   for (let i = rows.length - 1; i >= 0; i--) rows[i].y = Math.min(rows[i].y, i === rows.length - 1 ? bottom : rows[i + 1].y - step);
   for (const { d, cy, y } of rows) {
-    const nm = String(d.dev.label), sub = rearText(d, opt), col = STATUS[d.dev.status] ?? d.dev.status ?? STATUS.active;
+    const nm = String(d.dev.label), sub = rearText(d, opt), fig = wattsBeside(d.dev, opt), col = STATUS[d.dev.status] ?? d.dev.status ?? STATUS.active;
     s += k.line(xs, cy, xc, cy, L, 1, ' opacity="0.6"') + k.line(xc, cy, xc + 0.45 * U, y, L, 1, ' opacity="0.6"') + k.line(xc + 0.45 * U, y, xt - 0.1 * U, y, L, 1, ' opacity="0.6"') + k.circ(xs, cy, 2.2, L) + k.circ(xt + 0.15 * U, y, 0.13 * U, col);
     s += text(nm, xt + 0.42 * U, y, 0.52 * U * q, { weight: 700 });
-    if (sub) s += text(sub, xt + 0.42 * U + textWidth(nm, 0.52 * U * q, k.fw) + 0.3 * U, y, 0.42 * U * q, { color: k.pal.muted, weight: 500, ...(d.assumed ? { opacity: 0.75 } : {}) });
+    let x = xt + 0.42 * U + textWidth(nm, 0.52 * U * q, k.fw) + 0.3 * U;
+    if (sub) { s += text(sub, x, y, 0.42 * U * q, { color: k.pal.muted, weight: 500, ...(d.assumed ? { opacity: 0.75 } : {}) }); x += textWidth(sub, 0.42 * U * q, k.fw) + 0.35 * U; }
+    if (fig) s += text(fig, x, y, 0.5 * U * q, { color: figureColors(k).watts, weight: 700 });
+    taken.push([y - 0.32 * U * q, y + 0.32 * U * q]);
   }
-  return { svg: s, w: labels.length ? w : 0, labels };
+  return { svg: s, w: labels.length ? w : 0, labels, taken };
+}
+// ---------- the box with the totals of a rack ----------
+// lines: loadLines() of engine/power.mjs, wrapped at " · " (then between words) to maxW, a word that is still too long gets
+// smaller -> { w, h, at(x, y) -> { svg, texts: [{ text, x, y, size, color, bold }], rules: [y] } }
+const BOX = { head: [0.44, 0.74], big: [0.92, 1.06], strong: [0.54, 0.72], text: [0.5, 0.68], warn: [0.5, 0.68], note: [0.44, 0.62], rule: [0, 0.5] };
+export function totalsBox(lines, maxW, U, k) {
+  const pad = 0.6 * U, room = maxW - 2 * pad, fig = figureColors(k), out = [], bold = kind => kind === 'big' || kind === 'strong' || kind === 'warn';
+  const width = (t, px, kind) => textWidth(t, px, k.fw) * (bold(kind) ? 1.06 : 1);
+  for (const l of lines) {
+    const [size, pitch] = BOX[l.kind], px = size * U, parts = [];
+    if (l.kind === 'rule') { out.push({ kind: 'rule', pitch }); continue; }
+    if (width(l.text, px, l.kind) <= room) parts.push(l.text);
+    else {
+      let cur = '';
+      const put = (t, sep) => { const all = cur ? cur + sep + t : t; if (width(all, px, l.kind) <= room) { cur = all; return true; } return false; };
+      for (const t of l.text.split(' · ')) {
+        if (put(t, ' · ')) continue;
+        if (cur) { parts.push(cur); cur = ''; }
+        if (put(t, '')) continue;
+        for (const w of t.split(' ')) { if (put(w, ' ')) continue; if (cur) parts.push(cur); cur = w; }
+      }
+      if (cur) parts.push(cur);
+    }
+    for (const t of parts) { const tw = width(t, px, l.kind), q = Math.min(1, room / tw); out.push({ kind: l.kind, text: t, px: px * q, w: tw * q, pitch }); }
+  }
+  const w = Math.min(maxW, Math.max(6 * U, ...out.map(o => (o.w ?? 0) + 2 * pad))), h = out.reduce((a, o) => a + o.pitch * U, 0) + 1.6 * pad;
+  const COLOR = { head: k.pal.muted, big: fig.watts, strong: k.pal.ink, text: k.pal.ink, warn: fig.warn, note: k.pal.muted };
+  return { w, h, at: (x, y) => {
+    let s = k.rect(x, y, w, h, '$surface', 0.35 * U, ` stroke="${k.col('$edge')}" stroke-opacity="0.28" stroke-width="1"`), cy = y + 0.8 * pad;
+    const texts = [], rules = [];
+    for (const o of out) {
+      const m = cy + o.pitch * U / 2;
+      if (o.kind === 'rule') { s += k.line(x + pad, m, x + w - pad, m, '$edge', 1, ' opacity="0.28"'); rules.push(m); }
+      else { s += k.text(o.text, x + pad, m, o.px, { color: COLOR[o.kind], weight: bold(o.kind) ? 700 : 500 }); texts.push({ text: o.text, x: x + pad, y: m, w: o.w, size: o.px, color: k.col(COLOR[o.kind]), bold: bold(o.kind) }); }
+      cy += o.pitch * U;
+    }
+    return { svg: s, texts, rules };
+  } };
+}
+// the largest free gap of a column of lines (taken: [[top, bottom]]) between top and bottom where a box of height h fits
+// -> its y, or null
+export function gapFor(taken, h, top, bottom, m) {
+  let at = top, best = null;
+  for (const [a, b] of [...taken].sort((p, q) => p[0] - q[0] || p[1] - q[1]).concat([[bottom, bottom]])) {
+    if (a - at > (best?.size ?? 0) + 1e-6) best = { at, size: a - at };
+    at = Math.max(at, b);
+  }
+  return best && best.size >= h + 2 * m - 1e-6 ? best.at + (best.size - h) / 2 : null;
 }
 // the colours of the ports, one line under the racks: only the kinds that are drawn -> { svg, w, entries }
 const KEYS = [['lan', 'LAN'], ['san', 'SAN / FC'], ['sas', 'SAS'], ['mgmt', 'Management'], ['A', 'Feed A'], ['B', 'Feed B']];

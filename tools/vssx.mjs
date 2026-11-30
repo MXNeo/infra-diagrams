@@ -23,6 +23,14 @@ export const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-
 // front / rear / other, from the master name; a bezel (front cover, e.g. "2U 16G Bezel") is a front
 export const viewOf = name => (/\b(front|bezel)\b/i.test(name) ? 'front' : /\brear\b/i.test(name) ? 'rear' : 'other');
 
+// what a front shows, from its name: "bezel" (the closed front cover), "bays" (drive bays: "24D 2.5", "8SFF", "no bezel"),
+// "front" (the name does not say); null for other views. A diagram shows the bezel unless the bays are asked for
+const NO_BEZEL = /\b(?:no|without|w\/o|less)\s+(?:front\s+)?bezel\b/i, BEZEL = /\b(?:bezel|front\s?cover|frontblende|blende)\b/i;
+const BAYS = /\b\d+\s*x?\s*(?:d|sff|lff|edsff|e[13]\.?[sl]|nvme|bays?|drives?|disks?|hdds?|ssds?)\b|(?<![\d.])[23]\.5(?!\d|\s?G)|\bE[13]\.?[SL]\b|\b(?:drive|disk)\s*bays?\b/i;
+export const frontKind = (name, view = viewOf(name)) => (view !== 'front' ? null : NO_BEZEL.test(name) ? 'bays' : BEZEL.test(name) ? 'bezel' : BAYS.test(name) ? 'bays' : 'front');
+// does a search ask for the drive bays (or against the bezel)? Then the bezel is not preferred
+export const wantsBays = query => NO_BEZEL.test(query) || BAYS.test(query) || /\b(?:bays?|drives?|disks?|sff|lff)\b/i.test(query);
+
 // rack units of a front/rear: from the name when it says so ("1U" … "4U", e.g. "2U 16G Bezel"), otherwise
 // from the aspect ratio of a 19" front (482.6 mm / 44.45 mm per U, ears included); null for other views
 export const stencilUnits = (name, view, aspect) => {

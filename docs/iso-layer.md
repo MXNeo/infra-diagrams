@@ -29,7 +29,7 @@ Rules for model mode:
 
 ```jsonc
 "layout": {
-  "iso": {                                          // per device or cluster id (a member id means its cluster)
+  "iso": {                                          // per device or device group id (a member id means its group)
     "hv-a":  { "hero": true, "tag": { "status": "active" } },
     "sw-a":  { "size": "slim" },
     "tape-a": { "near": "bak-a", "side": "right", "gap": 2, "size": "small" },
@@ -100,7 +100,7 @@ One line per device, site and link (example 13, shortened):
 |---|---|
 | `arrangement` | the arrangement style used (`automatic`: the model names none, so the default `pods`) and the link routing (`straight` \| `classic`); the skill's `layoutSummary` starts with the same, e.g. `3D layout (pods, automatic, straight links)` |
 | `devices.<id>.at` | `[x, y, z]` of the block's back corner (smallest x and y); a cloud: its centre `[x, y]` |
-| `size` | one box (one cluster member) `[w, d, h]`; `block`: the whole block (a stack is `h × members`, a row `w × members`) |
+| `size` | one box (one group member) `[w, d, h]`; `block`: the whole block (a stack is `h × members`, a row `w × members`) |
 | `box` | the floor footprint `[x0, y0, x1, y1]`; `top`: highest z of the block (platform included) |
 | `auto` | `true` = the automatic place; `false` = the layer moved it |
 | `on`, `level` | the platform or level it stands on (`<site>-pod-net` / `-compute` / `-storage`: a pod of the `pods` arrangement) |
@@ -125,7 +125,7 @@ a hero), give it the larger x + y or move taller blocks away from its front.
 
 ## Vocabulary
 
-### `layout.iso[id]`: a device or cluster
+### `layout.iso[id]`: a device or device group
 
 The short form `[x, y]` (an absolute place) still works. The object form:
 
@@ -140,7 +140,7 @@ The short form `[x, y]` (an absolute place) still works. The object form:
 | `size` | `"small"` (0.6 × footprint, 0.75 × height) \| `"slim"` (full width, 0.55 depth, 0.6 height: a thin 1U look) \| `"large"` (1.25 ×) \| `"full"` \| `[w, d, h]` | box size per member |
 | `scale` | number | all three sizes times this |
 | `height` | number | box height per member |
-| `stack` | `"up"` \| `"row"` | a cluster as a stack or side by side (default: stacks up to 4) |
+| `stack` | `"up"` \| `"row"` | a device group as a stack or side by side (default: stacks up to 4) |
 | `hero` | `true` | the key element: 1.25 × its size, the default glow (`"glow"` with a tone overrides it, `false` drops it), a larger tag |
 | `glow` | `true` \| tone (`"gold"`, `"red"`, `"blue"`, `"cyan"`, `"green"`, `"purple"`, `"orange"`, `"white"`, `"accent"`) \| `{ tone, strength, opacity, spread }` \| `{ colors: ["green", "purple"], angle, strength }` \| `false` | light under it: only when the user asks for emphasis. Two `colors` (tone names or `#hex`) = a gradient, the first on the left, the second on the right; `angle` turns that direction (degrees on screen, 90 = top to bottom). `strength`: this glow against the others (1 = the same, 0.5 half, 1.5 more) |
 | `tag` | `false` \| `{ title, sub, status, lift, size }` | the name tag: off, other text, status dot (`active`, `passive`, `warn`, `error`) |
@@ -205,10 +205,10 @@ near their platform.
 
 ### `layout.isoLinks[key]`: a link or relation
 
-A link to a cluster member has the member in its key (`sw-a1>hv-a2#lan`, else the key of its clusters). Links between
-members of one cluster (`sw-a1>sw-a2#lan`) are short lines between the boxes: the cluster stands in a row with more
+A link to a group member has the member in its key (`sw-a1>hv-a2#lan`, else the key of its groups). Links between
+members of one group (`sw-a1>sw-a2#lan`) are short lines between the boxes: the group stands in a row with more
 room between its boxes; with `"stack": "up"` it stays stacked, the line is left out and reported. Links between single
-members of the same two clusters (one type) are drawn as one bundle: the report names the others `"style": "bundle"`.
+members of the same two groups (one type) are drawn as one bundle: the report names the others `"style": "bundle"`.
 
 Key `"<from>><to>#<type>"` or `"<from>><to>"`, in either direction (as in the report).
 
@@ -245,7 +245,7 @@ Key `"<from>><to>#<type>"` or `"<from>><to>"`, in either direction (as in the re
 
 Only the 3D picture changes; per-device entries (`at`, `near`, `row`, `move`, size, platforms, levels) still win.
 Every style keeps the perimeter towards the internet and the neighbouring site (+x is the inner side, the second site
-of a row is mirrored as before) and works with several sites, clusters and VM layers.
+of a row is mirrored as before) and works with several sites, device groups and VM layers.
 
 **Default and "Automatic".** A model without `isoStyle.arrangement` gets `pods`, a model without `isoStyle.routing`
 straight links. The editors' **Automatic** entry is exactly that: it removes the key, so the model keeps following

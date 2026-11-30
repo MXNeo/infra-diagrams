@@ -39,7 +39,7 @@ import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { build, readJSON, theme, styleParams } from '../engine/scene.mjs';
 import { tr, languageOf } from '../engine/i18n.mjs';
-import { portText } from '../engine/ports.mjs';
+import { portText, wattText } from '../engine/ports.mjs';
 
 import { svgToPng, pngBackend } from '../engine/shot.mjs';
 
@@ -426,7 +426,7 @@ function markSheets(page, it, light) {
     sh.sections.push(geoRect());
     look(page, sh, chip ? { fill: c, rounding: b.h / 2 } : { fill: dark, fillOpacity: 0.94, line: c, lineWidth: big ? 1.8 : 1.4, rounding: px * 0.3 });
     text(page, sh, [{ text: it.text ?? '', size: px, color: chip ? (lumaOf(c) > 0.55 ? '#0B1016' : '#FFFFFF') : ink, bold: big || chip },
-      it.sub && { text: it.sub, size: px * 0.66, color: light ? '#66717D' : '#9FB3CC', para: true }], { align: chip ? 'center' : 'left', margin: chip ? 1 : px * 0.6 });
+      it.sub && { text: it.sub, size: px * 0.66, color: light ? '#5F6A76' : '#9FB3CC', para: true }], { align: chip ? 'center' : 'left', margin: chip ? 1 : px * 0.6 });
     page.add(sh, g);
   }
   g.data.push(['Kind', 'annotation'], ['Style', it.style]);
@@ -667,6 +667,7 @@ function exportRack(page, geo, opts) {
       { block: { x: r.f - (r.bay ?? 0), y: 0, w: r.w - 2 * (r.f - (r.bay ?? 0)), h: r.cap }, align: 'left' });
     g.data.push(['Kind', 'rack'], ['Units', String(r.units)]);
     if (r.side) g.data.push(['Side', r.side]);
+    if (r.power?.length) g.data.push(['Power and ports', r.power.filter(l => l.text).map(l => l.text).join('; ')]);
     page.add(g);
   }
   // the port groups of a device as shape data ("Ports nic1": "2× 25G SFP28"); their row names must be unique
@@ -678,6 +679,14 @@ function exportRack(page, geo, opts) {
       seen.add(rowName(n).toLowerCase());
       sh.data.push([n, `${portText(q)}${it.assumed ? ` ${tr(page.lang)('(assumed)')}` : ''}`]);
     }
+    // the plug of an inlet (UPS, PDU) and the maximum load of a PDU
+    const inlet = (it.groups ?? []).filter(q => q.kind === 'power' && q.type && !/psu|pwr|power/i.test(q.group)).map(portText);
+    if (inlet.length) sh.data.push(['Inlet', inlet.join(', ')]);
+    if (it.max) sh.data.push(['Maximum load', wattText(it.max, page.lang)]);
+    if (it.watts) for (const [k, t] of [['typ', 'Typical power'], ['max', 'Maximum power']]) if (it.watts[k] != null) sh.data.push([t, `${it.watts[k]} W`]);
+    if (it.supplies) sh.data.push(['Power supplies', it.supplies]);
+    if (it.psu) sh.data.push(['Power of a supply', `${it.psu} W`]);
+    if (it.redundancy) sh.data.push(['Redundancy', it.redundancy]);
   };
   // vertical PDUs: a picture each, their names above the first device
   for (const it of geo.items.filter(i => i.kind === 'pdu')) {
@@ -689,11 +698,11 @@ function exportRack(page, geo, opts) {
     portData(sh, it); page.add(sh);
   }
   for (const r of racks.filter(q => q.labels === 'side' && q.side)) {
-    const mine = geo.items.filter(i => i.kind === 'pdu' && i.rack === r.rack), feeds = ['A', 'B'].map(f => mine.filter(i => i.feed === f)).filter(l => l.length);
+    const mine = geo.items.filter(i => i.kind === 'pdu' && i.rack === r.rack), feeds = ['A', 'B'].map(f => mine.filter(i => i.feed === f)).filter(l => l.length), said = geo.items.find(i => i.kind === 'callouts' && i.rack === r.rack)?.feeds;
     feeds.forEach((l, i) => {
       const y = r.y + (0.42 + i * 0.92) * r.U, x = r.x + r.w + 1.4 * r.U, sq = box(page, new Sheet(page, { name: `Feed ${l[0].feed} ${r.rack + 1}` }), x, y - 0.17 * r.U, 0.34 * r.U, 0.34 * r.U);
       sq.sections.push(geoRect()); look(page, sq, { fill: l[0].color }); page.add(sq);
-      label(page, `${l.map(q => q.label).join(', ')}${l.length === 1 && l[0].sub ? `   ${l[0].sub}` : ''}`, x + 0.47 * r.U, y, { size: 0.45 * r.U, color: r.text, anchor: 'start', name: `Label feed ${l[0].feed} ${r.rack + 1}` });
+      label(page, said ? said[i].map(t => t.filter(Boolean).join('   ')).join('      ') : `${l.map(q => q.label).join(', ')}${l.length === 1 && l[0].sub ? `   ${l[0].sub}` : ''}`, x + 0.47 * r.U, y, { size: 0.45 * r.U, color: r.text, anchor: 'start', name: `Label feed ${l[0].feed} ${r.rack + 1}` });
     });
   }
   for (const it of items) {
@@ -710,9 +719,9 @@ function exportRack(page, geo, opts) {
       bar.sections.push(geoRect()); look(page, bar, { fill: it.color }); page.add(bar);
     }
     if (r.labels !== 'off' && (it.label != null || it.sub != null)) {
-      const runs = [{ text: it.label, size: 0.52 * r.U, color: r.text, bold: true }, it.sub != null && { text: (it.label != null ? '   ' : '') + it.sub, size: 0.42 * r.U, color: r.muted }];
+      const runs = [{ text: it.label, size: 0.52 * r.U, color: r.text, bold: true }, it.sub != null && { text: (it.label != null ? '   ' : '') + it.sub, size: 0.42 * r.U, color: r.muted }, it.beside && { text: `   ${it.beside.text}`, size: 0.5 * r.U, color: it.beside.color, bold: true }];
       if (r.labels === 'side') {
-        const off = r.x + r.w - it.x + 0.9 * r.U, tw = textW(page, `${it.label ?? ''}   ${it.sub ?? ''}`, 0.5 * r.U) + 20;
+        const off = r.x + r.w - it.x + 0.9 * r.U, tw = textW(page, `${it.label ?? ''}   ${it.sub ?? ''}${it.beside ? `   ${it.beside.text}` : ''}`, 0.5 * r.U) + 20;
         text(page, sh, runs, { block: { x: off, y: 0, w: tw, h: it.hpx }, align: 'left' });
       } else text(page, sh, runs, { bg: '#0B1016', bgOpacity: 0.7 });
     }
@@ -722,6 +731,13 @@ function exportRack(page, geo, opts) {
     if (it.status) sh.data.push(['Status', it.status]);
     portData(sh, it);
     page.add(sh);
+  }
+  // the totals of a rack: a box with its lines
+  for (const t of geo.items.filter(i => i.kind === 'totals')) {
+    const sh = box(page, new Sheet(page, { name: `Totals ${t.name}` }), t.x, t.y, t.w, t.h), U = racks[0].U;
+    sh.sections.push(geoRect()); look(page, sh, { fill: t.fill, line: t.stroke, lineWidth: 1, rounding: 0.35 * U }); page.add(sh);
+    t.rules.forEach((y, i) => { const l = box(page, new Sheet(page, { name: `Totals ${t.name} rule ${i + 1}` }), t.x + 0.6 * U, y - 0.5, t.w - 1.2 * U, 1); l.sections.push(geoRect()); look(page, l, { fill: t.stroke }); page.add(l); });
+    t.lines.forEach((l, i) => label(page, l.text, l.x, l.y, { size: l.size, color: l.color, bold: l.bold, anchor: 'start', name: `Totals ${t.name} ${i + 1}` }));
   }
   for (const key of geo.items.filter(i => i.kind === 'key')) key.entries.forEach((e, i) => {
     const sw = box(page, new Sheet(page, { name: `Port colour ${i + 1}` }), e.x, key.y - 0.14 * key.U, 0.6 * key.U, 0.28 * key.U);
@@ -1116,7 +1132,8 @@ export function rackLegend(scene, geo) {
   const items = scene.legend?.items ?? [];
   if (!items.length) return null;
   const th = theme(scene), st = { ...styleParams('legend', th), font: 13, ...scene.legend }, col = c => (typeof c === 'string' && c.startsWith('$') ? th.tokens.color[c.slice(1)] ?? c : c);
-  const racks = geo.items.filter(i => i.kind === 'rack'), U = racks[0]?.U ?? 26, H = Math.max(...racks.map(r => r.y + r.h));
+  const racks = geo.items.filter(i => i.kind === 'rack'), U = racks[0]?.U ?? 26, floor = Math.max(...racks.map(r => r.y + r.h));
+  const H = Math.max(floor, ...geo.items.filter(i => i.kind === 'totals' && i.below).map(t => t.y + t.h - 0.8 * U));   // (a row of boxes below the racks)
   return { kind: 'legend', at: [0, H + (geo.items.some(i => i.kind === 'key') ? 2.8 : 1.6) * U], position: 'top-left', margin: 0, font: st.font, title: st.title ?? 'LEGEND', panel: st.panel ?? true,
     fill: col(st.fill ?? '$surfaceAlt'), fillOpacity: st.fillOpacity ?? 0.85, stroke: col(st.stroke ?? '$accent'), strokeOpacity: st.strokeOpacity ?? 0.45, text: col(st.text ?? '$textSoft'),
     titleColor: col(st.titleColor ?? st.stroke ?? '$accent'), entries: items.map(e => ({ ...e, color: e.color != null ? col(e.color) : undefined, colors: e.colors?.map(col) })) };

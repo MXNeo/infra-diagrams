@@ -32,13 +32,16 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { editorData } from './standalone.mjs';
+import { usableModel } from './model.mjs';
 import { libraryDir, readIndex } from '../engine/library.mjs';
 import { stencils, stencilFiles, masters, body, mediaFormat, BODY_FORMATS, viewOf, stencilUnits, slug, rasterToSvg } from './vssx.mjs';
 import { emfToSvg } from '../engine/emf.mjs';
 import { languageOf } from '../engine/i18n.mjs';
+import { sourceLeaks, sourceTexts, stripSources } from '../engine/power.mjs';
 import { applyLanguage } from '../engine/workspace.mjs';
 import { translateJs, runtimeSource } from './page-i18n.mjs';
 import { WHITEBOARD_DE, ENGINE_DE } from './i18n-whiteboard.mjs';
+import { ENGINE_TEXTS_DE } from '../engine/i18n.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TEMPLATE = 'tools/whiteboard.html';
@@ -136,7 +139,7 @@ export function whiteboardFile(src, opts = {}) {
 function withLanguages(tpl, engine) {
   const used = new Set(), hit = k => used.add(k);
   const html = tpl.replace(/(<script(?: id="wb-stencils")?>)([\s\S]*?)(<\/script>)/g, (m, a, js, b) => a + translateJs(js, WHITEBOARD_DE, 'runtime', undefined, hit) + b);
-  const dict = { ...(engine ? ENGINE_DE : {}), ...Object.fromEntries(Object.entries(WHITEBOARD_DE).filter(([k]) => used.has(k) || k === 'Architecture Whiteboard' || runtimeTexts.includes(k))) };
+  const dict = { ...(engine ? { ...ENGINE_DE, ...ENGINE_TEXTS_DE } : {}), ...Object.fromEntries(Object.entries(WHITEBOARD_DE).filter(([k]) => used.has(k) || k === 'Architecture Whiteboard' || runtimeTexts.includes(k))) };
   const MODEL_BLOCK = /(<script type="application\/json" id="wb-model">[\s\S]*?<\/script>\n)/;
   if (!MODEL_BLOCK.test(html)) throw new Error(`${TEMPLATE}: wb-model block missing`);
   return html.replace(MODEL_BLOCK, (m, a) => `${a}<script id="wb-i18n">\n${scriptSafe(runtimeSource(dict))}\n</script>\n`);
@@ -173,7 +176,10 @@ function whiteboardPage(src, { audience: audience0, language, workspace, library
 
   // extern: no library / stencil fronts, not even their names (a saved intern page rebuilt as extern drops all of it)
   let scrubbed = null;
+  const sources = audience === 'extern' ? [...new Set([...sourceTexts(docData), ...sourceTexts(model)])] : [];
   if (audience === 'extern') {
+    // where values come from stays inside; only the marks of what was entered by hand stay (a later import keeps it)
+    docData = stripSources(docData, true); if (model) model = stripSources(model, true);
     const names = new Set(), add = s => { if (typeof s === 'string' && s.trim().length > 2) names.add(s.trim().toLowerCase()); };
     const engIdx = savedEng?.text?.['asset-library/index.json'] ? JSON.parse(savedEng.text['asset-library/index.json']) : {};
     for (const [k, e] of Object.entries(engIdx)) if (!isOwn(k)) { add(e.name); add(e.source?.master); }
@@ -185,7 +191,7 @@ function whiteboardPage(src, { audience: audience0, language, workspace, library
     for (const k of refs) if (realIdx[k]) { add(realIdx[k].name); add(realIdx[k].source?.master); }
     const n = { refs: 0, names: 0 };
     docData = scrub(docData, names, n); if (model) model = scrub(model, names, n);
-    if (n.refs || n.names) scrubbed = n;
+    if (n.refs || n.names || sources.length) scrubbed = { ...n, ...(sources.length ? { sources: sources.length } : {}) };
   }
 
   let tpl = fs.readFileSync(path.join(ROOT, TEMPLATE), 'utf8').replace(/\r\n/g, '\n');
@@ -202,7 +208,7 @@ function whiteboardPage(src, { audience: audience0, language, workspace, library
     const libRefs = new Set();
     const scan = v => { if (Array.isArray(v)) return v.forEach(scan); if (!v || typeof v !== 'object') return;
       for (const x of Object.values(v)) { if (typeof x === 'string' && LIBREF.test(x) && !isOwn(x.slice(4))) libRefs.add(x); else scan(x); } };
-    scan(docData.elements ?? []); scan(model?.devices ?? []);
+    scan(docData.elements ?? []); scan(docData.pdus ?? []); scan(model?.devices ?? []);
     let palette = [];
     if (library) {
       if (!readIndex(lib)) throw new Error(`asset library not found (${path.join(lib, 'index.json')}); set INFRA_DIAGRAMS_ASSET_LIBRARY`);
@@ -216,7 +222,10 @@ function whiteboardPage(src, { audience: audience0, language, workspace, library
     const extraLib = intern ? [...new Set([...[...libRefs].filter(r => index[r.slice(4)] && !pageHas(r.slice(4))), ...palette])].sort() : [];
     // trial render of the model (images it reads are embedded); own images and fronts not in the library are left out
     const own = a => typeof a === 'string' && /^lib:own(-internal)?\//.test(a), missing = a => typeof a === 'string' && a.startsWith('lib:') && (!index[a.slice(4)] || pageHas(a.slice(4)));
-    const trial = model && (model.devices ?? []).length ? { ...model, devices: model.devices.map(d => (own(d.asset) || missing(d.asset) ? (({ asset, ...r }) => r)(d) : d)) }
+    // consumption, supplies or sources that cannot be used stay in the drawing and are named there (Issues)
+    const usable = usableModel(model ?? {});
+    for (const x of usable.dropped) warnings.push(`${x.id}: "${x.key}" is kept in the drawing, but not used (${x.why})`);
+    const trial = model && (model.devices ?? []).length ? { ...model, devices: usable.model.devices.map(d => (own(d.asset) || missing(d.asset) ? (({ asset, ...r }) => r)(d) : d)) }
       : { title: 'empty', sites: [{ id: 'a', name: 'A' }], devices: [{ id: 'x', type: 'server', site: 'a' }] };
     const { text, base64 } = editorData({ model: trial }, audience, { extraLib });
     // the library index holds only what is embedded (never the whole catalogue of the asset library)
@@ -284,6 +293,12 @@ function whiteboardPage(src, { audience: audience0, language, workspace, library
   tpl = withLanguages(tpl, !noEngine);
 
   const html = tpl.replace(blockRe('wb-doc'), (m, a, b) => a + jsonInHtml(docData) + b).replace(blockRe('wb-model'), (m, a, b) => a + jsonInHtml(model ? { model } : {}) + b);
+  // leak check: no source text that the page without any "source" does not have anyway
+  if (sources.length) {
+    const bare = v => (Array.isArray(v) ? v.map(bare) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([k, x]) => k !== 'source' || x?.model || x?.kind).map(([k, x]) => [k, bare(x)])) : v);
+    const n = sourceLeaks(sources, html, [tpl, JSON.stringify(bare(docData)), JSON.stringify(bare(model))].join('\n')).length;
+    if (n) throw new Error(`leak check failed: ${n} source text(s) of values in an extern page (nothing written)`);
+  }
   const target = path.resolve(out ?? (isHtml ? src : src.replace(/(\.model|\.whiteboard)?\.json$/i, '') + '.whiteboard.html'));
   fs.mkdirSync(path.dirname(target), { recursive: true });
   fs.writeFileSync(target, html);

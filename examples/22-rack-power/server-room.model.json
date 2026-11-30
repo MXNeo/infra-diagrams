@@ -1,0 +1,36 @@
+{ "model": {
+  "title": "Server room, power and connections per rack",
+  "rackSides": "rear",
+  "rackShow": { "totals": true, "watts": true },
+  "sites": [{ "id": "a", "name": "Server room", "racks": [{ "name": "Rack 1", "units": 42 }, { "name": "Rack 2", "units": 30 }] }],
+  "devices": [
+    { "id": "pdu-1a", "type": "pdu", "site": "a", "label": "PDU 1A", "feed": "A", "ports": { "1-24": "C13", "25-32": "C19", "in": "CEE 32A 3P" }, "power": { "max": 11000 } },
+    { "id": "pdu-1b", "type": "pdu", "site": "a", "label": "PDU 1B", "feed": "B", "ports": { "1-24": "C13", "25-32": "C19", "in": "CEE 32A 3P" }, "power": { "max": 11000 } },
+    { "id": "patch-a", "type": "patch", "site": "a", "label": "Patch-01", "ports": { "1-24": "RJ45" } },
+    { "id": "fw-a", "type": "firewall", "site": "a", "members": [{ "id": "fw-a1", "label": "FW-01" }, { "id": "fw-a2", "label": "FW-02" }],
+      "ports": { "port1-16": "1G RJ45", "sfp1-4": "10G SFP+", "mgmt": "1x1G", "con": 1, "psu": "2xC14" }, "watts": { "typ": 60, "max": 95 }, "source": "Data sheet, firewall" },
+    { "id": "sw-a", "type": "switch", "site": "a", "mount": "rear", "members": [{ "id": "sw-a1", "label": "Leaf-01" }, { "id": "sw-a2", "label": "Leaf-02" }],
+      "ports": { "eth1/1-48": "25G SFP28", "eth1/49-54": "100G QSFP28", "mgmt": "1x1G", "con": 1, "psu": "2xC14" }, "watts": { "typ": 250, "max": 420 }, "power": { "psu": 650, "redundancy": "1+1" }, "source": { "ports": "Parts list 2, item 1", "watts": "Data sheet, switch", "power": "Parts list 2, item 4" } },
+    { "id": "hv-a", "type": "hypervisor", "site": "a", "ports": { "nic1": { "spec": "2x25G SFP28", "card": "Dual-port 25G card", "slot": 1 }, "nic2": { "spec": "2x25G SFP28", "card": "Dual-port 25G card", "slot": 2 }, "fc": { "spec": "2x32G FC", "card": "Dual-port 32G HBA", "slot": 3 }, "bmc": "1x1G", "psu": "2xC20" },
+      "watts": { "typ": 620, "max": 980 }, "power": { "psu": 1600, "redundancy": "1+1" }, "source": { "ports": "Parts list 1, items 1 to 14", "watts": "Power report, p. 2", "power": "Parts list 1, item 12" },
+      "members": [{ "id": "hv-a1", "label": "HV-01" }, { "id": "hv-a2", "label": "HV-02" }, { "id": "hv-a3", "label": "HV-03", "ports": { "nic3": { "spec": "2x100G QSFP28", "card": "Dual-port 100G card", "slot": 4 }, "ocp": "4x10G SFP+" }, "watts": { "typ": 680, "max": 1060 }, "source": { "ports.nic3": "Parts list 1, item 15", "watts": "Power report, p. 3" } }] },
+    { "id": "app-a", "type": "server", "u": 1, "site": "a", "members": [{ "id": "app-a1", "label": "APP-01" }, { "id": "app-a2", "label": "APP-02", "ports": { "nic1": null }, "watts": { "typ": 290, "max": 480 } }],
+      "ports": { "nic1": "2x25G SFP28", "lom": "2x1G", "bmc": "1x1G", "psu": "2xC14" }, "watts": { "typ": 310, "max": 520 }, "power": { "psu": 800, "redundancy": "1+1" }, "source": { "ports": "Parts list 1, items 20 to 31", "watts": "Power report, p. 5", "power": "Parts list 1, item 29" } },
+    { "id": "sto-a", "type": "storage", "site": "a", "label": "STO-01", "ports": { "{a,b}.fc": "4x32G FC", "{a,b}.sas": "2xSAS", "{a,b}.mgmt": "1x1G", "psu": "2xC14" }, "watts": { "typ": 780, "max": 1150 }, "power": { "psu": 1200, "redundancy": "1+1" }, "source": "Power report, p. 7" },
+    { "id": "shelf-a", "type": "storage", "site": "a", "label": "Shelf-01", "sub": "Disk shelf", "ports": { "{a,b}.sas": "2xSAS", "psu": "2xC14" }, "watts": { "typ": 240, "max": 380 }, "source": "Power report, p. 8" },
+    { "id": "ups-a", "type": "ups", "site": "a", "count": 2, "label": "UPS-0", "ports": { "out": "8xC13", "hi": "2xC19", "in": "CEE 32A 1P", "net": "1x1G" }, "power": { "max": 8000 } },
+    { "id": "oob-a", "type": "switch", "site": "a", "rack": "Rack 2", "label": "OOB-01", "ports": { "ge1-48": "1G RJ45", "sfp1-4": "10G SFP+", "con": 1, "psu": "1xC14" }, "watts": { "typ": 45, "max": 80 }, "source": "Data sheet, switch" },
+    { "id": "old-a", "type": "server", "site": "a", "rack": "Rack 2", "label": "LAB-01", "sub": "Existing server, nothing known", "source": "manual" },
+    { "id": "db-a", "type": "server", "site": "a", "rack": "Rack 2", "label": "DB-01", "ports": { "nic1": "2x25G SFP28", "lom": "2x1G", "bmc": "1x1G", "psu": "2xC14" }, "watts": 750, "source": "manual" },
+    { "id": "bak-a", "type": "backup", "site": "a", "rack": "Rack 2", "label": "BAK-01", "ports": { "nic1": "2x25G SFP28", "fc": "2x32G FC", "lom": "2x1G", "bmc": "1x1G", "psu": "2xC14" }, "watts": { "typ": 410, "max": 690 }, "power": { "psu": 1100, "redundancy": "1+1" }, "source": "Power report, p. 10" },
+    { "id": "tape-a", "type": "tape", "site": "a", "rack": "Rack 2", "label": "TAPE-01", "ports": { "fc": "2x16G FC", "mgmt": "1x1G", "psu": "2xC14" }, "watts": { "typ": 120, "max": 260 }, "source": "Power report, p. 11" },
+    { "id": "pdu-2a", "type": "pdu", "site": "a", "rack": "Rack 2", "label": "PDU 2A", "u": 1, "feed": "A", "ports": { "1-8": "C13" }, "power": { "max": 3600 } },
+    { "id": "pdu-2b", "type": "pdu", "site": "a", "rack": "Rack 2", "label": "PDU 2B", "u": 1, "feed": "B", "ports": { "1-8": "C13" }, "power": { "max": 3600 } }
+  ],
+  "links": [
+    { "from": "fw-a", "to": "sw-a", "type": "lan" },
+    { "from": "sw-a", "to": "hv-a", "type": "lan" },
+    { "from": "hv-a", "to": "sto-a", "type": "san" },
+    { "from": "sw-a", "to": "bak-a", "type": "backup" }
+  ]
+} }

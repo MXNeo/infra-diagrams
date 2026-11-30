@@ -199,21 +199,25 @@ export function pngReport() {
     : { backend: null, reason: b.reason };
 }
 
+// the background of a picture: its first element, a filled rectangle (a width that is no whole number of pixels would
+// else leave a light edge at the right and at the bottom)
+const svgBg = svg => /^<svg[^>]*><rect[^>]* fill="(#[0-9A-Fa-f]{6})"\/>/.exec(svg)?.[1];
+
 // SVG string -> PNG file with the first available backend; returns the backend name, throws without one
 export function svgToPng(svg, outPng, width, height, { scale = 1, transparent = false } = {}) {
   const b = pngBackend();
   if (!b.name) throw new Error(b.reason);
-  if (b.name === 'chrome') { shot(page(svg), outPng, width, height, { scale, transparent }); return b.name; }
+  if (b.name === 'chrome') { shot(page(svg, (!transparent && svgBg(svg)) || undefined), outPng, width, height, { scale, transparent }); return b.name; }
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'isopng-'));
   try {
     const src = path.join(tmp, 'in.svg');
     fs.writeFileSync(src, svg);
     fs.mkdirSync(path.dirname(path.resolve(outPng)), { recursive: true });
     if (b.name === 'rsvg') {
-      execFileSync(b.cmd, [`--zoom=${scale}`, ...(transparent ? [] : ['--background-color=white']), '-o', path.resolve(outPng), src], { stdio: 'pipe', timeout: 180000 });
+      execFileSync(b.cmd, [`--zoom=${scale}`, ...(transparent ? [] : [`--background-color=${svgBg(svg) ?? 'white'}`]), '-o', path.resolve(outPng), src], { stdio: 'pipe', timeout: 180000 });
     } else {
-      execFileSync(b.cmd, ['-c', 'import sys, cairosvg; cairosvg.svg2png(url=sys.argv[1], write_to=sys.argv[2], scale=float(sys.argv[3]), background_color=(None if sys.argv[4] == "1" else "white"))',
-        src, path.resolve(outPng), String(scale), transparent ? '1' : '0'], { stdio: 'pipe', timeout: 180000 });
+      execFileSync(b.cmd, ['-c', 'import sys, cairosvg; cairosvg.svg2png(url=sys.argv[1], write_to=sys.argv[2], scale=float(sys.argv[3]), background_color=(sys.argv[4] or None))',
+        src, path.resolve(outPng), String(scale), transparent ? '' : svgBg(svg) ?? 'white'], { stdio: 'pipe', timeout: 180000 });
     }
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });

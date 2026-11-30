@@ -40,12 +40,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { editorRender, editorMeta } from './editor-core.mjs';
-import { MODEL_REFS, MODEL_TYPES, normalise, modelLook, devicePorts } from './model.mjs';
-import { tr } from '../engine/i18n.mjs';
+import { MODEL_REFS, MODEL_TYPES, normalise, modelLook, devicePorts, hasPower, modelInventory, modelLoads } from './model.mjs';
+import { loadLines, sourceLeaks, sourceText, sourceTexts, stripSources, suppliesText } from '../engine/power.mjs';
+import { tr, fixedTexts } from '../engine/i18n.mjs';
 import { applyLanguage } from '../engine/workspace.mjs';
-import { T, inLanguage, INTERACTIVE_DE } from './i18n-interactive.mjs';
+import { T, inLanguage, INTERACTIVE_DE, INTERACTIVE_TEXTS_DE } from './i18n-interactive.mjs';
 import { translateJs, translateHtml } from './page-i18n.mjs';
-import { portText } from '../engine/ports.mjs';
+import { portText, wattText } from '../engine/ports.mjs';
 import { ARRANGEMENT_OFFER, arrangementOf, arrangementUsed } from './iso-arrange.mjs';
 import { build, theme, brands, brandName } from '../engine/scene.mjs';
 import { readVirtual, virtualModel, virtualSummary, virtualPage, virtualSecrets } from './virtual.mjs';
@@ -53,7 +54,7 @@ import { scenePage, packageEntries, writeZip, pageBuild, pageFronts } from './vs
 import { checkVsdx } from './vsdx-check.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const MARK_DATA = '<!--interactive-data-->', MARK_APPENDIX = '<!--interactive-appendix-->', MARK_LEVELS = '<!--interactive-levels-->', MARK_VISIO = '<!--interactive-visio-->', MARK_PORTS = '  /*ix-ports*/\n', MARK_BOXES = '    /*ix-boxes*/\n';
+const MARK_DATA = '<!--interactive-data-->', MARK_APPENDIX = '<!--interactive-appendix-->', MARK_LEVELS = '<!--interactive-levels-->', MARK_VISIO = '<!--interactive-visio-->', MARK_PORTS = '  /*ix-ports*/\n', MARK_BOXES = '    /*ix-boxes*/\n', MARK_LOADS = '    /*ix-loads*/\n';
 const jsonInHtml = v => JSON.stringify(v).replace(/</g, '\\u003c');
 const escHtml = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -138,7 +139,7 @@ export function detailsCheck(det, { ids, sites }) {
   });
   const seenIp = new Map(), seenHost = new Map();
   for (const [id, d] of Object.entries(det.devices ?? {})) {
-    if (!ids.has(id)) w.push(T`details: "${id}" is no device or cluster member of the model`);
+    if (!ids.has(id)) w.push(T`details: "${id}" is no device or group member of the model`);
     if (!isObj(d)) { w.push(T`${id}: not an object`); continue; }
     unknown(id, d, DETAILS_FIELDS.device);
     for (const k of ['hostname', 'role', 'os', 'mgmt', 'notes']) if (d[k] != null && typeof d[k] !== 'string') w.push(T`${id}: "${k}" must be text`);
@@ -179,7 +180,7 @@ export function detailsCheck(det, { ids, sites }) {
         if (!isObj(f.peer) || typeof f.peer.device !== 'string') w.push(T`${where}: "peer" must be { "device", "port"? }`);
         else {
           unknown(`${where} peer`, f.peer, ['device', 'port']);
-          if (!ids.has(f.peer.device)) w.push(T`${where}: peer "${f.peer.device}" is no device or cluster member of the model`);
+          if (!ids.has(f.peer.device)) w.push(T`${where}: peer "${f.peer.device}" is no device or group member of the model`);
         }
       }
       addrs.push([f.name ?? T`interface #${i + 1}`, f.ip, f.net]);
@@ -434,11 +435,32 @@ export function visioVendorCheck(docs, pages, drawings, audience) {
 }
 
 // ---------- I/O ports (only for a model that asks for rears, "rackSides") ----------
-// what the detail view of a device lists: { "<id>": { assumed?, mount?, g: [[group, "2× 25G SFP28", first port, last port]] } }
-const portList = M => Object.fromEntries(Object.entries(devicePorts(M)).filter(([, p]) => p.groups.length).map(([id, p]) => [id, { ...(p.assumed ? { assumed: true } : {}), ...(p.mount === 'rear' ? { mount: 'rear' } : {}),
+// what the detail view of a device lists: { "<id>": { assumed?, mount?, max? (text: the maximum load of a PDU), g: [[group, "2× 25G SFP28", first port, last port]] } }
+const portList = M => Object.fromEntries(Object.entries(devicePorts(M)).filter(([, p]) => p.groups.length || p.max).map(([id, p]) => [id, { ...(p.max ? { max: wattText(p.max, M.language) } : {}), ...(p.assumed ? { assumed: true } : {}), ...(p.mount === 'rear' ? { mount: 'rear' } : {}),
   g: p.groups.map(g => [g.group, portText(g), ...(g.n > 1 ? [g.names[0], g.names.at(-1)] : [])]) }]));
 // the line of the page's detailHTML that shows them (the page of a model without rears has no such line)
 const PORTS_JS = "  { const pt = (D.ports || {})[id]; if (pt) h += `<div class=\"d-sec\"><h4>Ports${pt.assumed ? ' <span class=\"none\">(assumed)</span>' : ''}</h4><table class=\"ifs\">${pt.g.map(g => `<tr><td class=\"mono\">${esc(g[0])}</td><td>${esc(g[1])}</td><td class=\"mono none\">${g[2] ? esc(g[2] + ' … ' + g[3]) : ''}</td></tr>`).join('')}</table></div>`; }\n";
+
+// the maximum load of a PDU below its outlets (only in a page that has one)
+const MAX_JS = "  { const pt = (D.ports || {})[id]; if (pt && pt.max) h += `<div class=\"d-sec\"><h4>Maximum load</h4>${esc(pt.max)}</div>`; }\n";
+
+// ---------- power and connections (only for a model that says anything about power; engine/power.mjs) ----------
+// what the detail view of a device lists: { "<id>": [[label, text]] }; source: where the values come from (inside only)
+const powerList = (M, lang, source) => {
+  const L = tr(lang), out = {}, W = w => `${lang === 'de' ? String(w).replace('.', ',') : w} W`;
+  for (const r of modelInventory(M, null).rows) {
+    const list = [[L('Typical power'), r.typ != null && W(r.typ)], [L('Maximum power'), r.max != null && W(r.max)], [L('Power supplies'), suppliesText(r, lang) || (r.psu && W(r.psu))], [L('Redundancy'), r.redundancy], [L('Maximum load'), r.type === 'ups' && r.limit && wattText(r.limit, lang)],
+      [L('Source'), source && r.source && sourceText(r.source, lang)]].filter(x => x[1]);
+    if ((r.typ ?? r.max ?? r.psu ?? r.redundancy ?? r.limit) != null && list.length) out[r.id] = list;
+  }
+  return out;
+};
+// the totals per site: { "<site>": { lines: [[kind, text]], racks: [{ name, lines }] } }, in the device list under the site
+const loadList = (M, lang, pdus) => {
+  try { return Object.fromEntries(modelLoads(M, undefined, { pdus }).map(s => [s.site, { lines: loadLines(s, { lang }).filter(l => l.text).map(l => [l.kind, l.text]), racks: s.racks.filter(r => r.devices).map(r => ({ name: r.name, lines: loadLines(r, { lang }).filter(l => l.text).map(l => [l.kind, l.text]) })) }])); } catch { return {}; }
+};
+const POWER_JS = "  { const pw = (D.power || {})[id]; if (pw) h += `<div class=\"d-sec\"><h4>Power</h4><table class=\"ifs\">${pw.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('')}</table></div>`; }\n";
+const LOADS_JS = "    { const ld = (D.loads || {})[sid]; if (ld) { const li = a => a.map(l => `<div${l[0] === 'warn' ? ' style=\"color:var(--warn)\"' : ''}>${l[0] === 'big' ? `<b>${esc(l[1])}</b>` : esc(l[1])}</div>`).join(''); h += `<details class=\"loads\" data-loads=\"${esc(sid)}\"${[...pbody.querySelectorAll('details.loads[open]')].some(x => x.dataset.loads === sid) ? ' open' : ''} style=\"margin:0 14px 6px;font-size:12.5px;color:var(--soft)\"><summary>Power and ports: ${esc(ld.lines.length ? ld.lines[0][1] : '–')}</summary>${li(ld.lines)}${ld.racks.map(r => `<h4 style=\"margin:6px 0 0\">${esc(r.name)}</h4>${li(r.lines)}`).join('')}</details>`; } }\n";
 
 // and the frame around a selected device in the rack views: one per drawing of it (front, rear), in the place of its cabinet
 const BOXES_JS = "    if (/^rack-/.test(v.id)) { const S = v.svg.getScreenCTM().inverse(); for (const el of els) { const b = el.getBBox(), m = S.multiply(el.getScreenCTM()), q = document.createElementNS(SVGNS, 'rect'); Object.entries({ x: m.e + b.x - 4, y: m.f + b.y - 4, width: b.width + 8, height: b.height + 8, rx: 6, class: 'ix-box ' + cls }).forEach(([k, x]) => q.setAttribute(k, x)); v.boxes.appendChild(q); } return; }\n";
@@ -466,7 +488,8 @@ function buildPage(file, raw, lang, { out, audience = 'intern', details, appendi
   const notes = [];
   if (audience === 'extern' && mode === 'on') { mode = 'off'; notes.push('audience extern: full details are never exported (--details masked gives a reduced set on explicit request)'); }
 
-  const { details: _drop, ...plain } = raw;   // the engine never sees the details
+  const { details: _drop, ...plain0 } = raw;   // the engine never sees the details
+  const plain = stripSources(plain0);   // nor where values come from (only the panel of an intern page shows it)
   const doc = { model: plain };
   const meta = editorMeta(doc), views = editorRender(doc, audience, true);
   // generic components carry their own kind ("role"); a docked VM names its host ("on": the host, cluster or member)
@@ -478,6 +501,9 @@ function buildPage(file, raw, lang, { out, audience = 'intern', details, appendi
   });
   const leaf = {};
   for (const d of devices) { leaf[d.id] = d.id; for (const m of d.members) leaf[m] = d.id; }
+  // PDUs switched off ("rackShow"): not in a page for outside at all (the details are still checked against them)
+  const leafAll = { ...leaf };
+  if (audience === 'extern' && M.rackShow?.pdus === false) for (const d of devices.filter(x => x.type === 'pdu')) { devices.splice(devices.indexOf(d), 1); for (const id of [d.id, ...d.members]) delete leaf[id]; }
 
   // details: always read when the model names them (the leak check needs their values), passed on per level
   const rd = readDetails(raw.details, file);
@@ -488,7 +514,7 @@ function buildPage(file, raw, lang, { out, audience = 'intern', details, appendi
   const det0 = rd.det;
   const warnings = [];
   let issues = [];
-  if (det0) { const check = () => detailsCheck(det0, { ids: new Set(Object.keys(leaf)), sites: new Set(meta.sites.map(s => s.id)) }); warnings.push(...inLanguage('en', check)); issues = check(); }   // the result line stays English
+  if (det0) { const check = () => detailsCheck(det0, { ids: new Set(Object.keys(leafAll)), sites: new Set(meta.sites.map(s => s.id)) }); warnings.push(...inLanguage('en', check)); issues = check(); }   // the result line stays English
   if (mode !== 'off' && !det0) { notes.push('the model names no details: built without details (format: docs/details.md)'); mode = 'off'; }
 
   // virtual layer (details.virtual): checked at every level, in the page only at on / masked
@@ -506,6 +532,7 @@ function buildPage(file, raw, lang, { out, audience = 'intern', details, appendi
   // links of the model, one entry per expanded link / relation; views refer to them by index
   const links = [], key = l => `${l.kind}|${l.fromMember ?? l.from}|${l.toMember ?? l.to}|${l.type}`, idx = new Map();
   for (const [kind, list] of [['link', meta.links], ['relation', meta.relations]]) for (const l of list) {
+    if ([l.from, l.to].some(id => id in leafAll && !(id in leaf))) continue;
     const r = (kind === 'link' ? plain.links : plain.relations)?.[l.src] ?? {};
     const e = { kind, from: l.from, to: l.to, type: l.type, ...(l.fromMember ? { fromMember: l.fromMember } : {}), ...(l.toMember ? { toMember: l.toMember } : {}), ...(r.label ? { label: r.label } : {}) };
     idx.set(key(e), links.length); links.push(e);
@@ -554,7 +581,8 @@ function buildPage(file, raw, lang, { out, audience = 'intern', details, appendi
   const base = {
     title: pageTitle, audience, details: det ? mode : 'off',
     sites: meta.sites, devices, leaf, links, views: outViews,
-    ...(rears ? { ports: portList(M) } : {}),
+    ...(rears ? { ports: Object.fromEntries(Object.entries(portList(M)).filter(([id]) => !(id in leafAll) || id in leaf)) } : {}),
+    ...(hasPower(M) ? { power: Object.fromEntries(Object.entries(powerList(audience === 'intern' ? normalise({ model: plain0 }) : M, lang, audience === 'intern')).filter(([id]) => !(id in leafAll) || id in leaf)), loads: loadList(M, lang, !(audience === 'extern' && M.rackShow?.pdus === false)) } : {}),
     linkTypes: { ...Object.fromEntries(Object.entries(views['2d']?.scene?.links ?? {}).map(([k, t]) => [k, { legend: t.legend ?? k }])),
       // a relation is named by its type: in another language by that type's name
       ...(lang === 'en' ? {} : Object.fromEntries(meta.relations.filter(r => !views['2d']?.scene?.links?.[r.type]).map(r => [r.type, { legend: plain.linkTypes?.[r.type]?.legend ?? L(r.type) }]))) },
@@ -598,9 +626,9 @@ function buildPage(file, raw, lang, { out, audience = 'intern', details, appendi
   // another language: the page's own source with its texts replaced, before any data goes in (tools/page-i18n.mjs)
   const template0 = fs.readFileSync(path.join(ROOT, 'tools', 'interactive.html'), 'utf8').replace(/\r\n/g, '\n');
   const template = lang === 'en' ? template0 : translateHtml(template0, INTERACTIVE_DE).replace(/(<script>)([\s\S]*?)(<\/script>)/g, (m, a, js, b) => a + inPage(js) + b);
-  for (const m of [MARK_DATA, MARK_APPENDIX, MARK_LEVELS, MARK_VISIO, MARK_PORTS, MARK_BOXES]) if (!template.includes(m)) throw new Error(`tools/interactive.html: marker ${m} missing`);
+  for (const m of [MARK_DATA, MARK_APPENDIX, MARK_LEVELS, MARK_VISIO, MARK_PORTS, MARK_BOXES, MARK_LOADS]) if (!template.includes(m)) throw new Error(`tools/interactive.html: marker ${m} missing`);
   const rows = appendixRows(data);
-  const html = template.replace(MARK_PORTS, () => (rears ? inPage(PORTS_JS) : '')).replace(MARK_BOXES, () => (rears ? BOXES_JS : '')).replace(MARK_APPENDIX, () => appendixHtml(data, rows))
+  const html = template.replace(MARK_PORTS, () => (rears ? inPage(PORTS_JS + (Object.values(data.ports).some(p => p.max) ? MAX_JS : '')) : '') + (hasPower(M) ? inPage(POWER_JS) : '')).replace(MARK_LOADS, () => (hasPower(M) ? inPage(LOADS_JS) : '')).replace(MARK_BOXES, () => (rears ? BOXES_JS : '')).replace(MARK_APPENDIX, () => appendixHtml(data, rows))
     .replace(MARK_DATA, () => `<script type="application/json" id="ix-data">${jsonInHtml(data)}</script>`)
     .replace(MARK_LEVELS, () => (levelJs ? `<script>\n${levelJs}</script>` : ''))
     .replace(MARK_VISIO, () => visioHtml)
@@ -616,9 +644,14 @@ function buildPage(file, raw, lang, { out, audience = 'intern', details, appendi
   // (the .vsdx is base64 in the page: its text parts are searched as such)
   const leaks = [...new Set([html, ...Object.values(files), ...(vx ? [vx.text] : [])].flatMap(t => detailsLeaks(secrets, t, baseline)))];
 
+  // a page for outside: no text that says where a value comes from (without base64 pictures and the .vsdx, searched as text)
+  const told = audience === 'extern' ? sourceTexts(plain0).filter(t => t.length >= 4) : [];
+  const own = told.length ? [template, levelJs, POWER_JS, LOADS_JS, JSON.stringify(plain), fixedTexts(), JSON.stringify([INTERACTIVE_DE, INTERACTIVE_TEXTS_DE])].join('\n') : '';
+  const srcLeaks = [...new Set([html.replace(visioHtml, ''), ...Object.values(files), ...(vx ? [vx.text] : [])].flatMap(t => sourceLeaks(told, t.replace(/base64,[A-Za-z0-9+/=]+/g, ''), own)))];
+
   const side = Object.fromEntries(Object.keys(files).map(k => [k, target.replace(/\.html?$/i, '') + `.devices.${k}`]));
   const vBad = vx ? vx.checks.filter(c => c.errors.length) : [];
-  const result = { ok: !leaks.length && !vBad.length && !vx?.vendor.length, file: target, bytes: Buffer.byteLength(html), audience, details: data.details, views: outViews.map(v => v.id),
+  const result = { ok: !leaks.length && !srcLeaks.length && !vBad.length && !vx?.vendor.length, file: target, bytes: Buffer.byteLength(html), audience, details: data.details, views: outViews.map(v => v.id),
     ...(arrs.length ? { arrangements: outViews.find(v => v.variants)?.variants.map(v => v.id || 'model') ?? [] } : {}),
     devices: Object.keys(leaf).length, withDetails, appendix: Object.values(side), leakCheck: { checked: secrets.length, leaks: leaks.length },
     ...(vx ? { visio: { file: vx.r.data.file, embedded: vx.embedded, pages: vx.r.data.pages, images: vx.r.pages.slice(0, outViews.length).reduce((a, p) => a + p.images, 0),
@@ -626,6 +659,7 @@ function buildPage(file, raw, lang, { out, audience = 'intern', details, appendi
       parts: vx.r.data.parts.length, vendorCheck: audience === 'extern' ? (vx.vendor.length ? vx.vendor : 'ok') : 'intern' } } : {}),
     warnings, ...(virtual ? { virtual: { ...virtual, inPage: !!data.levels } } : {}), ...(notes.length ? { notes } : {}) };
   if (leaks.length) Object.assign(result, { error: `leak check failed: ${leaks.length} value(s) of the details or the virtual layer that the level "${data.details}" must not show (nothing written)`, leaks });
+  else if (srcLeaks.length) result.error = `leak check failed: ${srcLeaks.length} source text(s) of values in a page for outside (nothing written)`;
   else if (vBad.length) result.error = `the embedded .vsdx failed its check (${vBad.map(c => `${c.id || 'model'}: ${c.errors[0]}`).join('; ')}; nothing written)`;
   else if (vx?.vendor.length) result.error = `vendor check of the extern .vsdx failed: ${vx.vendor.length} finding(s) (nothing written)`;
   return { html, files, side, result };

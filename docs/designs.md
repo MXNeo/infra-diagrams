@@ -15,7 +15,7 @@ Order of precedence (later wins): `tokens.json` → design → scene.
 | Design | File | Effect |
 |---|---|---|
 | `hypermodern` (default) | `designs/hypermodern.json` | dark background, glows, gradients, Bahnschrift condensed. This is the original style: scenes without `"design"` look exactly as before. |
-| classic (`klassisch`) | `designs/klassisch.json` | Visio style like data-centre plans: a light page (`#F7F8FA`), white cards with thin dark outlines, requested glows only and softer (45 %), pastel groups and zones, dark text; in 3D grey device bodies with a top-to-bottom shading, a clear floor shadow and grey site floors. Applies to 2D, iso and rack. |
+| classic (`klassisch`) | `designs/klassisch.json` | Visio style like data-centre plans: a light grey page (`#EAEDF1`), white cards with thin dark outlines, requested glows only and softer (45 %), pastel groups and zones, dark text; in 3D grey device bodies with a top-to-bottom shading, a clear floor shadow and grey site floors. Applies to 2D, iso and rack. |
 
 In an environment model, `"design"` sits at model level and reaches every generated scene (see
 [Design and colours in an environment model](#design-and-colours-in-an-environment-model)).
@@ -40,13 +40,13 @@ changing one role is enough. The old names (`$cyan`, `$navy`, `$proxmoxOrange` �
 
 | Role | hypermodern | classic A | classic B |
 |---|---|---|---|
-| `bg` | `#0B1016` | `#FFFFFF` | `#F7F8FA` |
+| `bg` | `#0B1016` | `#FFFFFF` | `#EAEDF1` |
 | `surface` | `#121A23` | `#FFFFFF` | `#FFFFFF` |
 | `surfaceAlt` | `#0F151C` | `#F7F9FB` | `#F3F5F8` |
 | `edge` | `#ffffff` | `#5B6670` | `#44505C` |
 | `text` | `#ffffff` | `#1F2A36` | `#1B2430` |
 | `textSoft` | `#E6EDF5` | `#2E3A46` | `#2C3540` |
-| `textMuted` | `#9FB3CC` | `#5F6B77` | `#66717D` |
+| `textMuted` | `#9FB3CC` | `#5F6B77` | `#5F6A76` |
 | `accent` | `#49C3F0` | `#2F75B5` | `#1F4E79` |
 | `accentStrong` | `#1D6A93` | `#1F4E79` | `#0F2B46` |
 | `accentSoft` | `#7FD6F7` | `#DDEBF7` | `#E8EEF5` |
@@ -236,7 +236,7 @@ Useful switches:
 
 ```json
 { "kind": "zone", "at": [1, 3], "size": [51, 24], "title": "RZ1" }
-{ "kind": "group", "id": "pve", "at": [3, 15.5], "size": [46], "layout": "row", "title": "Cluster", "devices": [ ... ] }
+{ "kind": "group", "id": "pve", "at": [3, 15.5], "size": [46], "layout": "row", "title": "Proxmox cluster", "devices": [ ... ] }
 ```
 
 - `zone`: dashed area (room, site, fire compartment), lies below everything. In classic A green with a salmon label

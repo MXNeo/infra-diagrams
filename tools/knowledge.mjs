@@ -19,13 +19,14 @@ again, unless it fails.
 3. \`knowledge/workflow.md\`: the proven flow fetch → process → upload, and the specifics of the file store
 4. \`knowledge/lessons.md\`: verified rules for scenes and the engine
 5. \`knowledge/scenes.md\`: catalogue of finished scenes; look for a template before writing a new scene
-6. \`knowledge/journal/\`: only when needed, newest first
+6. \`knowledge/fronts.md\`: which device front was chosen for which device; take the same one
+7. \`knowledge/journal/\`: only when needed, newest first
 
 ## Write rules
 
 - **Journal:** exactly one NEW file per session, \`knowledge/journal/YYYY-MM-DD-<initials>-<topic>.md\` (template:
   \`knowledge/journal/TEMPLATE.md\`). Never edit an existing journal file, not even your own from an earlier session.
-- **Curated files** (\`sandbox.md\`, \`workflow.md\`, \`lessons.md\`, \`scenes.md\`, this README): change them only by
+- **Curated files** (\`sandbox.md\`, \`workflow.md\`, \`lessons.md\`, \`scenes.md\`, \`fronts.md\`, this README): change them only by
   download → modify → write back in place. Download right before changing; if the file changed in the meantime
   (conflict), download it again and merge your change into the newer version.
 - **Never delete, rename or blindly overwrite** anything here. If the file store cannot replace a file on upload,
@@ -158,11 +159,27 @@ What is left, and candidates for \`lessons.md\` once verified.
 `;
 
 // relative path in the workspace -> content
+const FRONTS = `# Device fronts in use
+
+Which front stands for which device, so that the next session takes the same one without searching again. One line per
+device the first time it is drawn with a front of the library (or when the user decides otherwise); look here first,
+before \`stencil lib\` and \`stencil search\`. Names only, no images.
+
+- The closed **bezel** is the default. Drive bays only when the user asks for them (then a line of its own).
+- "Standard" devices: what is drawn when the user only says "a standard rack server" (vendor, height).
+- A front that does not exist or may not be converted is written down too ("no bezel in the stencils", "generic front").
+
+| Device (as the user calls it) | Height | Front (\`lib:…\` or "generic") | Kind | Why / decided by | Date |
+|---|---|---|---|---|---|
+| example: standard rack server | 2 U | lib:<vendor>/<slug> | bezel | default of the team | YYYY-MM-DD |
+`;
+
 export const KNOWLEDGE_FILES = {
   'knowledge/README.md': README,
   'knowledge/sandbox.md': SANDBOX,
   'knowledge/workflow.md': WORKFLOW,
   'knowledge/lessons.md': LESSONS,
   'knowledge/scenes.md': SCENES,
+  'knowledge/fronts.md': FRONTS,
   'knowledge/journal/TEMPLATE.md': JOURNAL_TEMPLATE,
 };

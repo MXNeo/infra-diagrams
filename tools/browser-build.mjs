@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { collectModules } from './bundler.mjs';
 import { translateJs } from './page-i18n.mjs';
 import { ENGINE_DE } from './i18n-whiteboard.mjs';
+import { ENGINE_TEXTS_DE } from '../engine/i18n.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -140,8 +141,8 @@ ${dyn.map(t => `  ${JSON.stringify(t)}: { ${mods.get(t).exports.map(n => `get ${
 `;
   for (const r of order) {
     const m = mods.get(r), id = `__x_${r.replace(/\W/g, '_')}`;
-    out += `\n// ======== ${r} ========\nfunction ${id}(o) { ({ ${m.exports.join(', ')} } = o); }\n{\n${prologue(m)}\n${(r === 'engine/i18n.mjs' ? m.src : translateJs(m.src, ENGINE_DE, 'runtime')).trim()}\n${id}({ ${m.exports.join(', ')} });\n}\n`;
+    out += `\n// ======== ${r} ========\nfunction ${id}(o) { ({ ${m.exports.join(', ')} } = o); }\n{\n${prologue(m)}\n${(r === 'engine/i18n.mjs' ? m.src : translateJs(m.src, { ...ENGINE_DE, ...ENGINE_TEXTS_DE }, 'runtime')).trim()}\n${id}({ ${m.exports.join(', ')} });\n}\n`;
   }
-  out += `\nwindow.InfraEngine = { load: __load, editorRender, editorMeta, editorScenes, editorRacks, editorPorts, editorPresets, rackPorts, parsePorts, mergePorts, portGroups, portSummary, portText, editorTheme, build, normalise, to2d, MODEL_TYPES, MODEL_TIERS, MODEL_UNITS,\n  MODEL_REFS, withIncluded, fromIsoEntry, NOTE_TYPES, ICONS, ICON_NAMES, MARK_OFFSETS, markAnchor, SHAPES, isoLayoutIssues, MODEL_SITES, vsdxInBrowser, ARRANGEMENT_OFFER, DEFAULT_ARRANGEMENT, podPlatforms, podKeyOf };\n})();\n`;
+  out += `\nwindow.InfraEngine = { load: __load, editorRender, editorMeta, editorScenes, editorRacks, editorPorts, editorPresets, editorInventory, editorLoads, groupNames, groupPlural, rackPorts, parsePorts, mergePorts, portGroups, portSummary, portText, editorTheme, build, normalise, to2d, MODEL_TYPES, MODEL_TIERS, MODEL_UNITS,\n  MODEL_REFS, withIncluded, fromIsoEntry, NOTE_TYPES, ICONS, ICON_NAMES, MARK_OFFSETS, markAnchor, SHAPES, isoLayoutIssues, MODEL_SITES, vsdxInBrowser, ARRANGEMENT_OFFER, DEFAULT_ARRANGEMENT, podPlatforms, podKeyOf,\n  parseWatts, parsePower, parseSource, mergeHardware, keepManual, sourceOf, sourceText, redundancyOf, wattsText, powerText, countText, outletText, sumText, suppliesText, loadLines, inventoryTable, inventoryCsv, inventoryMd, RACK_SHOW, rackShowOf, rackShowSet, hardwareIssues, usableModel };\n})();\n`;
   return out;
 }

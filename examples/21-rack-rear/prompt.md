@@ -16,7 +16,7 @@ model (`server-room.model.json`) with `"rackSides": "rear"`.
 | `racks-rear.json` | racks from the rear (default design) | `render-racks-rear.png` |
 | `racks-both-classic.json` | front beside rear (`"side": "both"`, classic design) | `render-racks-both-classic.png` |
 
-- **Ports:** groups such as `"nic1": "2x25G SFP28"` or `"psu": 2` at the device; a cluster gives them once, HV-03 adds a
+- **Ports:** groups such as `"nic1": "2x25G SFP28"` or `"psu": 2` at the device; a device group gives them once, HV-03 adds a
   card and APP-02 takes one away (`"nic1": null`). What is not known is left out: LAB-01 has no `ports`, so its type's
   preset is drawn pale and its label says "assumed"; the same goes for the outlets of the short form `"pdus": 2`.
 - **Mounting:** switches have their ports at the front; the leaf switches are built in the other way round

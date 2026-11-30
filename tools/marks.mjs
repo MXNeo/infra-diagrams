@@ -11,7 +11,7 @@
 // (engine/icons.mjs), legend (marker / icon: a legend row "n · text").
 // views: { "2d" | "iso" | "racks": true | false | { offset?, anchor? } }; default: 2D and 3D on, racks off (a rack view
 // draws the annotations of its rack items when "racks" is on).
-// Anchors ("on"): "<device id>" (also a cluster or a cluster member), "site:<id>", "link:<a>><b>[:type]",
+// Anchors ("on"): "<device id>" (also a device group or one of its members), "site:<id>", "link:<a>><b>[:type]",
 // "rel:<a>><b>[:type]" (order of a and b does not matter).
 // Older files: anchored entries in "annotations.iso" (the 3D-only format of an earlier prototype) are read as shared
 // entries with "views": { "2d": false } (the free notes there, text / arrow / rect, stay free notes).
@@ -94,9 +94,10 @@ function anchorOf(x, view, scene, M, refs) {
     if (!d) return { miss: `anchor ${r.id} is not in the model` };
     if (view === 'racks') {
       // the rack item of the device (a cluster: its first member in the racks; a docked VM: its host)
-      const items = new Set(scene.racks.flatMap(k => (k.items ?? []).map(it => it.id)));
+      const off = scene.rackShow?.pdus === false, items = new Set(scene.racks.flatMap(k => (k.items ?? []).filter(it => !(off && it.use === 'pdu')).map(it => it.id)));
       const host = d.docked ? M.byId[d.docked] : d, ids = host.id === r.id || d.docked ? host.members.map(m => m.id) : [r.id];
       const id = ids.find(i => items.has(i));
+      if (!id && off && host.type === 'pdu') return { miss: `anchor ${r.id}: the PDUs are switched off in the rack pictures` };
       if (!id) return { miss: host.views.includes('rack') ? `anchor ${r.id} is in another site's rack view` : `anchor ${r.id} is not in the rack view` };
       return { for: id };
     }
@@ -230,6 +231,9 @@ export function renderScope(input, M, marks = {}) {
     if (miss.length) out[v].push({ ref: `${kind === 'link' ? 'link' : 'rel'}:${l.from}>${l.to}`, what: `${kind} ${l.from} → ${l.to}`, code: 'link', why: `${miss.join(' and ')} not in ${VIEW_NAMES[v]}`, include: false });
   }
   if (M.links.length || M.relations.length) out.racks.push({ ref: 'links', what: `${M.links.length} link${M.links.length === 1 ? '' : 's'}${M.relations.length ? `, ${M.relations.length} relation${M.relations.length === 1 ? '' : 's'}` : ''}`, code: 'view', why: 'connections are not drawn in rack views', include: false });
+  // PDUs switched off ("rackShow": { "pdus": false })
+  const pdus = M.rackShow?.pdus === false ? M.devices.filter(d => d.type === 'pdu' && d.site && d.views.includes('rack')).reduce((n, d) => n + d.members.length, 0) : 0;
+  if (pdus) out.racks.push({ ref: 'rackShow:pdus', what: `${pdus} PDU${pdus === 1 ? '' : 's'}`, code: 'off', why: 'PDUs are switched off in the rack pictures', include: true });
   // annotations: skipped while placing (anchor, unknown type), switched off per view
   const what = x => `${x.type} ${x.n ?? x.text ?? x.id}`;
   for (const v of ['2d', 'iso', 'racks']) for (const s of marks[v]?.skipped ?? []) out[v].push({ ref: `note:${s.id}`, what: `annotation ${s.id}`, code: s.code, why: s.why, include: false });
@@ -246,10 +250,11 @@ export function scopeLines(scope) {
 }
 
 // "include anyway": a copy of the model input with the given refs switched on (device ids: every view; "note:<id>": the
-// annotation in the given views, default all three). Unknown refs are returned in "unknown".
+// annotation in the given views, default all three; "rackShow:pdus": the PDUs of the racks). Unknown refs are returned in "unknown".
 export function withIncluded(input, refs = [], views = ['2d', 'iso', 'racks']) {
   const copy = JSON.parse(JSON.stringify(input)), m = copy.model ?? copy, unknown = [];
   for (const ref of refs) {
+    if (ref === 'rackShow:pdus') { if (m.rackShow) delete m.rackShow.pdus; continue; }
     if (ref.startsWith('note:')) {
       const id = ref.slice(5), an = (m.annotations ??= {});
       let x = (an.shared ?? []).find(q => q.id === id);

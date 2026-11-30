@@ -13,8 +13,8 @@
 //   devices:   [{ id, type, site?, label?, sub?, count?, members?, group?, u?, rack?: false | n, views?: ["2d","iso","rack"],
 //                 tier?, brand?, asset? }]
 //              site "*" repeats the device for every site ({site} / {SITE} in id, label, sub, group)
-//              count n = n identical devices <id>1..<id>n, drawn as a cluster (2D group card, iso stack)
-//              members: ["hv-a1", { id: "hv-a3", label: "…" }] = the cluster's devices by id (instead of count)
+//              count n = n identical devices <id>1..<id>n, drawn as a device group (2D group card, iso stack)
+//              members: ["hv-a1", { id: "hv-a3", label: "…" }] = the group's devices by id (instead of count)
 //              rack: n (1-based) | "name" = the site rack the device is pinned to (else the default rack); false = not
 //              in the rack view; tier overrides the type's row (outside, edge, network, compute, storage, backend). A
 //              switch linked to storages only (and to switches like it) is in the backend row below them by itself;
@@ -22,15 +22,24 @@
 //              brand / asset: vendor front (brands.json role such as "front-2u", or "lib:<vendor>/<slug>") in all views
 //              ports: { "nic1": "2x25G SFP28", "eth1/1-48": "25G SFP28", "{a,b}.fc": "4x32G FC", "psu": 2 }   the I/O ports,
 //              by group (engine/ports.mjs): drawn at the rear of the racks and returned by devicePorts; without them a preset
-//              of the type, drawn pale (assumed, never checked). A member of a cluster inherits them and adds, replaces or
+//              of the type, drawn pale (assumed, never checked). A member of a group inherits them and adds, replaces or
 //              takes away (null) single groups: "members": [{ "id": "hv-a3", "ports": { "nic3": "2x100G QSFP28" } }]
 //              mount: "rear" = built in the other way round (the ports of a switch at the rear of the rack)
 //              type "pdu": feed: "A" | "B", u: 0 (default: vertical at the rear posts) | 1 | 2, ports = its outlets; short
 //              form in a rack of a site (or in "rack", for all its racks): "pdus": 2 = one A and one B, vertical
+//              power: { max: 7400 } of a pdu or ups = its maximum load in W, beside the rack and in the exports; its inlet is
+//              the port group "in" ("in": "CEE 32A 3P"); the plugs of power supplies: "psu": "2xC14"
+//              power: { psu: 1100, redundancy: "1+1" } of a device = the rated W of one supply, n needed + m spare ones
+//              watts: 980 (= max) | { typ: 620, max: 980 } = the consumption of ONE device in W; source: "…" | { watts: "…",
+//              "ports.nic1": "…" } = where values come from ("manual": by hand; never in anything made for outside). Members
+//              override single values. Totals per rack and site, findings, the inventory: engine/power.mjs, docs/bom.md
+//   rackShow:  { "pdus": false, "feeds": false, "totals": true, "watts": true }   what the rack pictures show: all PDUs (the
+//              ones in rack units keep their units, drawn like empty ones) and the marks A / B on the power supplies (both
+//              true without it); a box with the totals of each rack, the consumption beside each device (both false)
 //   rackSides: "front" (default) | "rear" (also rack-<site>-rear, racks-rear) | "both" (also rack-<site>-both, racks-both:
 //              every rack from the front and the rear side by side)
 //   links:     [{ from, to, type, label?, count? }]  physical connections (lines in all views; not in the rack). An end is a
-//              device, a cluster or a cluster member ("sw-a1"). Two members of one cluster: a link inside the cluster
+//              device, a device group or one of its members ("sw-a1"). Two members of one group: a link inside the group
 //              (ISL, vPC / VSX peer link, HA link), drawn between them in 2D and 3D; "count" (with a member as an end):
 //              that many parallel lines
 //   relations: [{ from, to, type, label?, both?, dash? }]   logical states (replication, copy jobs): relation arcs (arc) in 2D and iso
@@ -65,7 +74,8 @@ import { check2d, throughLines } from '../engine/check2d.mjs';
 import { iconPath, ICON_NAMES } from '../engine/icons.mjs';
 import { tr, pluralOf, linkTexts, languageOf } from '../engine/i18n.mjs';
 import { DEVICES, GENERIC_DEVICE, PDU_DEVICE } from '../engine/fronts.mjs';
-import { mergePorts, parsePorts, itemPorts, portPreset } from '../engine/ports.mjs';
+import { mergePorts, parsePorts, itemPorts, portPreset, rackShowOf, rackShowSet, rackShowOption } from '../engine/ports.mjs';
+import { itemPower, mergePower, mergeSource, mergeWatts, parsePower, parseSource, parseWatts, rackFindings, rackLoad, redundancyIssue, sumLoads, loadLines, inventoryCsv, inventoryMd } from '../engine/power.mjs';
 import { applyMarks, renderScope, scopeLines, withIncluded } from './marks.mjs';
 import { arrangedLayer, arrangementOf, arrangementUsed, arrangeSite, straightRouting, straightRouter } from './iso-arrange.mjs';
 import { isObj, isoLayer, isoLayoutIssues, linkEnds, glowSpec, isoGlowStyle, beamColors, isoBoxSize, sideEdge, outsideOffset, decorationNodes, arcHeight, legendCorners, ISO_SIDES, ISO_SIZES } from './iso-layer.mjs';
@@ -89,7 +99,7 @@ const TYPES = {
   router: { tier: 'edge', rack: 'switch-24', look: 'switch-24', iso: 'switch-1u', zone: 'top', order: 1, color: '#F29A3A', role: 'Router' },
   switch: { tier: 'network', rack: 'switch-1u', look: 'switch-1u', iso: 'switch-1u', zone: 'top', order: 2, card: false, role: 'Switch' },
   server: { tier: 'compute', rack: 'server-2u', look: 'server-2u', iso: 'server-2u', zone: 'top', order: 3, color: '#3CC98A', role: 'Server' },
-  hypervisor: { tier: 'compute', rack: 'server-2u', look: 'server-2u', iso: 'server-2u', zone: 'top', order: 3, color: '#3CC98A', role: 'Hypervisor host', plural: 'Hypervisor hosts' },
+  hypervisor: { tier: 'compute', rack: 'server-2u', look: 'server-2u', iso: 'server-2u', zone: 'top', order: 3, color: '#3CC98A', role: 'Hypervisor host' },
   storage: { tier: 'storage', rack: 'storage-2u', look: 'storage-2u', iso: 'storage-2u', zone: 'bottom', order: 4, side: 0, color: '#3CC98A', role: 'Storage' },
   backup: { tier: 'storage', rack: 'backup-server', look: 'backup-server', iso: 'backup-server', zone: 'bottom', order: 5, side: 1, color: '#8E6CF0', role: 'Backup server' },
   tape: { tier: 'storage', rack: 'tape-library', look: 'tape-library', iso: 'tape-library', zone: 'bottom', order: 6, side: 2, color: '#F06BA8', role: 'Tape library' },
@@ -98,7 +108,7 @@ const TYPES = {
   // generic components (engine/generic.mjs): a neutral block of a small shape vocabulary in any tier row; in the rack
   // only with a height "u". "vm" is the shape "chip" with the VM icon; with "on" it is docked to a host (no block)
   generic: { tier: 'compute', views: ['2d', 'iso'], rack: 'generic', look: 'generic', iso: 'generic', zone: 'top', order: 3.5, color: GENERIC_COLOR, role: 'Component', generic: true },
-  vm: { tier: 'compute', views: ['2d', 'iso'], look: 'generic', iso: 'generic', order: 3.6, color: '$accent', role: 'Virtual machine', plural: 'Virtual machines', generic: true, shape: 'chip', icon: 'vm' },
+  vm: { tier: 'compute', views: ['2d', 'iso'], look: 'generic', iso: 'generic', order: 3.6, color: '$accent', role: 'Virtual machine', generic: true, shape: 'chip', icon: 'vm' },
 };
 // rack units of the drawn fronts (engine/fronts.mjs DEVICES), so the generator needs no engine import
 const UNITS = { 'patch-24': 1, 'firewall-1u': 1, 'switch-24': 1, 'switch-1u': 1, 'server-1u': 1, 'server-2u': 2, 'storage-2u': 2, 'backup-server': 4, 'tape-library': 4, 'ups-2u': 2, 'ups-3u': 3, pdu: 1 };
@@ -115,7 +125,7 @@ export const MODEL_REFS = new WeakMap();
 // the site a generated iso zone node outlines (an editor shapes it), keyed by the scene node like MODEL_REFS
 export const MODEL_SITES = new WeakMap();
 const ref = (node, l, kind) => (MODEL_REFS.set(node, { kind, from: l.from, to: l.to, type: l.type, ...(l.label ? { label: l.label } : {}), ...memberEnds(l) }), node);
-// the cluster members a link names as its ends (only when it does): { fromMember?, toMember? }
+// the group members a link names as its ends (only when it does): { fromMember?, toMember? }
 export const memberEnds = l => ({ ...(l.fromMember ? { fromMember: l.fromMember } : {}), ...(l.toMember ? { toMember: l.toMember } : {}) });
 // a link between two members of one cluster
 export const insideCluster = l => l.from === l.to && !!l.fromMember && !!l.toMember;
@@ -185,14 +195,14 @@ export function normalise(input) {
     if (out.from === out.to && !(out.fromMember && out.toMember && l.from !== l.to)) {
       const c = byId[out.from], n = c.members.length;
       throw new Error(n < 2 ? `${what}: both ends are the same device`
-        : kind === 'relation' ? `${what}: a relation inside one cluster is not drawn; use a link between the two members`
-          : `${what}: both ends are ${l.from === l.to && memberOf[l.from] ? 'the same member' : 'in the same cluster'}; name two of its members (${c.members.slice(0, 4).map(x => x.id).join(', ')}${n > 4 ? ', …' : ''})`);
+        : kind === 'relation' ? `${what}: a relation inside one device group is not drawn; use a link between the two members`
+          : `${what}: both ends are ${l.from === l.to && memberOf[l.from] ? 'the same member' : 'in the same device group'}; name two of its members (${c.members.slice(0, 4).map(x => x.id).join(', ')}${n > 4 ? ', …' : ''})`);
     }
     return out;
   };
   const expand = (list = [], kind = 'link') => list.flatMap(l => (String(l.from).includes('{site}') || String(l.to).includes('{site}')
     ? sites.map(s => ({ ...l, from: sub(l.from, s), to: sub(l.to, s) })) : [l]).filter(l => {
-      for (const id of [l.from, l.to]) if (!byId[id] && !memberOf[id]) throw new Error(`model: link ${l.from} -> ${l.to}: unknown device${byId[l.from] || memberOf[l.from] || byId[l.to] || memberOf[l.to] ? ` "${id}"` : ''} (a device, a cluster or a cluster member)`);
+      for (const id of [l.from, l.to]) if (!byId[id] && !memberOf[id]) throw new Error(`model: link ${l.from} -> ${l.to}: unknown device${byId[l.from] || memberOf[l.from] || byId[l.to] || memberOf[l.to] ? ` "${id}"` : ''} (a device, a device group or a group member)`);
       return true;
     }).map(l => G.relink(ends(l, kind))));
   const look = modelLook(m);
@@ -200,6 +210,11 @@ export function normalise(input) {
   backendSwitches(out);
   if (m.rackSides != null && !RACK_SIDES.includes(m.rackSides)) throw new Error(`model: "rackSides" is ${RACK_SIDES.map(x => `"${x}"`).join(', ')}, not ${JSON.stringify(m.rackSides)}`);
   if (m.rackSides != null) out.rackSides = m.rackSides;
+  const show = rackShowSet(rackShowOf(m.rackShow));
+  if (show) out.rackShow = show;
+  // the legend rows of the annotations (engine/marks.mjs adds them to the finished 3D scene): the automatic corner counts them
+  const notes = [...(Array.isArray(m.annotations?.shared) ? m.annotations.shared.filter(x => x?.views?.iso !== false) : []), ...(Array.isArray(m.annotations?.iso) ? m.annotations.iso : [])].filter(x => x?.legend && (x.type === 'marker' || x.type === 'icon'));
+  if (notes.length) out.legendNotes = notes.map(x => String(x.legend));
   if (m.decorations != null) out.decorations = m.decorations;   // decorations.iso: free 3D nodes of the layout layer (tools/iso-layer.mjs)
   if (G.docks.size) out.docks = G.docks;
   return out;
@@ -207,8 +222,8 @@ export function normalise(input) {
 
 // ---------- hardware: ports, mount, PDUs ----------
 export const RACK_SIDES = ['front', 'rear', 'both'];
-// what one member of a cluster may have of its own (power, watts: for the cords and the load, not drawn yet)
-const MEMBER_KEYS = ['ports', 'mount', 'feed', 'power', 'watts'];
+// what one member of a cluster may have of its own
+const MEMBER_KEYS = ['ports', 'mount', 'feed', 'power', 'watts', 'source'];
 // "pdus": n of a rack (or of "rack", for all racks of the site): n vertical PDUs, feed A and B in turn, as devices
 const rackPdus = sites => sites.flatMap(site => {
   const given = Array.isArray(site.racks) && site.racks.length ? site.racks : null, n = given ? given.length : Math.max(1, Math.min(8, Math.round(+site.racks || 1)));
@@ -221,29 +236,127 @@ const rackPdus = sites => sites.flatMap(site => {
 const baseOf = d => { const use = d.u && d.t.rack === 'ups-2u' ? `ups-${d.u}u` : d.t.rack, b = use === 'pdu' ? PDU_DEVICE : use === 'generic' ? GENERIC_DEVICE : DEVICES[use] ?? {}; return { ...b, use, h: d.type === 'pdu' ? d.u ?? 0 : d.u || b.h }; };
 // the ports drawn for a device that has none of its own, as a "ports" text (an editor takes them over)
 export const presetOf = d => portPreset(baseOf(d).draw, baseOf(d));
-// errors of "ports", "mount", "feed" (and the height of a PDU), by device or member
+// errors of "ports", "mount", "feed", "watts", "power", "source" (and the height of a PDU), by device or member
 function checkHardware(d) {
   const draw = baseOf(d).draw;
   for (const x of [d, ...d.members]) {
     const where = `model: device "${x.id}"`, own = x !== d;
     if (x.ports !== undefined && (!own || x.ports !== d.ports)) parsePorts(own ? mergePorts(d.ports, x.ports, where) ?? {} : x.ports, where, draw);
     if (x.mount != null && !['front', 'rear'].includes(x.mount)) throw new Error(`${where}: "mount" is "front" or "rear", not ${JSON.stringify(x.mount)}`);
+    parseWatts(x.watts, where); parsePower(x.power, where, d.type); parseSource(x.source, where);
     if (x.feed != null && !['A', 'B'].includes(x.feed)) throw new Error(`${where}: "feed" is "A" or "B", not ${JSON.stringify(x.feed)}`);
+  }
+  // the values of a member together with those of its cluster
+  for (const m of d.members) {
+    if (d.watts != null || m.watts != null) wattsOf(d, m);
+    const power = powerOf(d, m), bad = power?.redundancy && redundancyIssue(itemPower({ ...baseOf(d), io: ioOf(d, m), power }));
+    if (bad) throw new Error(`model: device "${m.id}": "power": ${bad}`);
   }
   if (d.type === 'pdu' && d.u != null && ![0, 1, 2].includes(d.u)) throw new Error(`model: device "${d.id}": "u" of a PDU is 0 (vertical at the rear posts), 1 or 2, not ${JSON.stringify(d.u)}`);
 }
+// what is wrong with "watts", "power" and "source" of a device of a model: [{ id, member?, key, why }]. For an editor that
+// keeps what it cannot use instead of refusing the model
+export function hardwareIssues(raw) {
+  const t = TYPES[raw.type], out = [], members = Array.isArray(raw.members) && raw.members.length ? raw.members.map(x => (typeof x === 'string' ? { id: x } : x)) : [{ id: raw.id }];
+  if (!t) return out;
+  const d = { ...raw, t }, at = (x, member, key, f) => { try { const why = f(); if (why) out.push({ id: x.id, ...(member ? { member } : {}), key, why }); } catch (e) { out.push({ id: x.id, ...(member ? { member } : {}), key, why: e.message.replace(/^: /, '') }); } };
+  for (const x of [raw, ...members.filter(m => m !== raw)]) {
+    const member = x !== raw;
+    if (member && !MEMBER_KEYS.some(k => x[k] !== undefined)) continue;
+    at(x, member, 'watts', () => void parseWatts(x.watts, '')); at(x, member, 'power', () => void parsePower(x.power, '', raw.type)); at(x, member, 'source', () => void parseSource(x.source, ''));
+  }
+  if (out.length) return out;
+  for (const m of members) {   // together with the cluster's values; the member's own value gives way first
+    const single = m.id === raw.id, has = k => !single && m[k] != null, put = (key, why) => out.push({ id: has(key) ? m.id : raw.id, ...(has(key) ? { member: true } : {}), key, why });
+    try { parseWatts(mergeWatts(d.watts, m.watts), ''); } catch (e) { put('watts', e.message.replace(/^: /, '')); }
+    try { const p = parsePower(mergePower(d.power, m.power), '', d.type), bad = p?.redundancy && redundancyIssue(itemPower({ ...baseOf(d), io: ioOf(d, m), power: p })); if (bad) put('power', bad); } catch (e) { put('power', e.message.replace(/^: /, '')); }
+    if (out.length) return out;
+  }
+  return out;
+}
+// a model without the values that cannot be used: { model, dropped: [{ id, key, why }] } (the model itself when there are none)
+export function usableModel(m) {
+  const dropped = [], devices = (Array.isArray(m?.devices) ? m.devices : []).map(d => {
+    if (!d || typeof d !== 'object') return d;
+    for (let i = 0, x; i < 500 && (x = hardwareIssues(d)[0]); i++) {
+      dropped.push({ id: x.id, key: x.key, why: x.why });
+      const cut = ({ [x.key]: _, ...o }) => o;
+      d = x.member ? { ...d, members: d.members.map(y => (y?.id === x.id ? cut(y) : y)) } : cut(d);
+    }
+    return d;
+  });
+  return { model: dropped.length ? { ...m, devices } : m, dropped };
+}
 // the port text of one member ("io" of its rack item): undefined without "ports"
 const ioOf = (d, m) => (m.ports === undefined || m.ports === null && d.ports != null ? d.ports : mergePorts(d.ports, m.ports, `model: device "${m.id}"`)) ?? undefined;
+// watts, power and source of one member: its own values on top of its cluster's
+const wattsOf = (d, m) => parseWatts(mergeWatts(d.watts, m.watts), `model: device "${m.id}"`);
+const powerOf = (d, m) => parsePower(mergePower(d.power, m.power), `model: device "${m.id}"`, d.type);
+const sourceOfMember = (d, m) => parseSource(mergeSource(d.source, m.source), `model: device "${m.id}"`);
+// the maximum load of a PDU or a UPS (a member's own one, else its cluster's)
+const maxOf = (d, m) => powerOf(d, m)?.max;
 // the resolved ports of every device and member that is in a rack (or has ports): { "<id>": { type, given, assumed,
-// mount?, feed?, groups: [{ group, names, n, kind, speed?, type?, face }] } }; given: from "ports", assumed: the preset
+// mount?, feed?, max? (load limit of a PDU or UPS in W), watts?, power?, groups: [{ group, names, n, kind, speed?, type?, face,
+// card?, slot? }] } }; given: from "ports", assumed: the preset
 export function devicePorts(M) {
   const out = {};
   for (const d of M.devices) for (const m of d.members) {
     const io = ioOf(d, m);
     if (!d.t.rack && io === undefined) continue;
-    out[m.id] = { type: d.type, ...itemPorts({ ...baseOf(d), io }, `model: device "${m.id}"`), ...(m.mount ?? d.mount ? { mount: m.mount ?? d.mount } : {}), ...(m.feed ?? d.feed ? { feed: m.feed ?? d.feed } : {}) };
+    out[m.id] = { type: d.type, ...itemPorts({ ...baseOf(d), io }, `model: device "${m.id}"`), ...(m.mount ?? d.mount ? { mount: m.mount ?? d.mount } : {}), ...(m.feed ?? d.feed ? { feed: m.feed ?? d.feed } : {}), ...(maxOf(d, m) ? { max: maxOf(d, m) } : {}),
+      ...(wattsOf(d, m) ? { watts: wattsOf(d, m) } : {}), ...(powerOf(d, m) ? { power: powerOf(d, m) } : {}) };
   }
   return out;
+}
+
+// ---------- power and connections (engine/power.mjs) ----------
+// whether a model says anything about power
+export const hasPower = M => M.devices.some(d => [d, ...d.members].some(x => x.watts != null || x.power != null));
+// a rack item as engine/power.mjs reads it (with the drawn type of its device)
+const rackDev = it => ({ ...(DEVICES[it.use] ?? (it.use === 'pdu' ? PDU_DEVICE : GENERIC_DEVICE)), ...it, ...(it.height ? { h: it.height } : {}) });
+const rackDevs = (r, pdus = true) => [r.items.map(rackDev).filter(x => pdus || x.draw !== 'pdu'), pdus ? r.pdus ?? [] : []];
+// the totals per site and rack: [{ site, name, …rackLoad, racks: [{ rack (1-based), name, title, …rackLoad }] }]; pdus false:
+// as if there were none (PDUs that are switched off in a picture for outside)
+export function modelLoads(M, per = toSiteRacks(M), { pdus = true } = {}) {
+  return M.sites.map((s, i) => {
+    const defs = siteRacks(s), racks = per[i].map((r, k) => ({ rack: k + 1, name: defs[k].name, title: r.title, ...rackLoad(...rackDevs(r, pdus)) }));
+    return { site: s.id, name: s.name ?? s.id, ...sumLoads(racks), racks };
+  });
+}
+// what does not fit together (engine/power.mjs rackFindings): [{ kind, ids, text, site, rack }]
+export const modelFindings = (M, per = toSiteRacks(M), lang = 'en') => M.sites.flatMap((s, i) => {
+  const defs = siteRacks(s);
+  return per[i].flatMap((r, k) => rackFindings(...rackDevs(r), { name: r.title, lang }).map(f => ({ ...f, site: s.id, rack: defs[k].name })));
+});
+// every device with what is known about it, in the order of the racks (from the top), then what stands in no rack. per: the
+// placed racks, or null when they cannot be placed (no racks, no sums)
+export function modelInventory(M, per = toSiteRacks(M)) {
+  const at = new Map(), rows = [];
+  for (const [i, s] of M.sites.entries()) for (const [k, r] of (per?.[i] ?? []).entries()) for (const it of [...r.items, ...(r.pdus ?? [])]) at.set(it.id, { no: at.size, rack: k + 1, rackName: siteRacks(s)[k].name, u: it.u ?? 0, feed: it.feed, ...(it.u ? { h: rackDev(it).h } : {}) });
+  for (const d of M.devices) {
+    if (d.docked || d.type === 'vm') continue;
+    for (const m of d.members) {
+      const io = ioOf(d, m), watts = wattsOf(d, m), power = powerOf(d, m), p = at.get(m.id), b = baseOf(d);
+      if (!p && io === undefined && !watts && !power && (!d.t.rack || !d.site || d.t.generic)) continue;   // clouds, plain boxes
+      const i = itemPower({ ...b, id: m.id, label: m.label, io, watts, power });
+      rows.push({ site: d.site, siteName: M.sites.find(s => s.id === d.site)?.name ?? d.site ?? '', rack: p?.rack ?? null, rackName: p?.rackName ?? null, u: p?.u ?? null, id: m.id, label: m.label,
+        device: d.id, cluster: d.members.length > 1 ? d.group ?? d.id : null, type: d.type, role: (d.t.generic ? d.role : null) ?? d.t.role, h: p?.h ?? (d.t.rack ? b.h : null), consumer: i.consumer, given: i.given,
+        lan: i.lan, san: i.san, sas: i.sas, mgmt: i.mgmt, outlets: i.outlets, supplies: i.supplies, psu: power?.psu ?? null, redundancy: power?.redundancy ?? null, limit: power?.max ?? null,
+        ...(d.type === 'pdu' ? { feed: p?.feed ?? m.feed ?? d.feed ?? null } : {}), typ: watts?.typ ?? null, max: watts?.max ?? null, source: sourceOfMember(d, m) });
+    }
+  }
+  const no = r => at.get(r.id)?.no ?? at.size;
+  rows.sort((a, b) => no(a) - no(b));
+  const loads = per ? modelLoads(M, per) : null;
+  return { rows, sites: M.sites.map((s, i) => ({ id: s.id, name: s.name ?? s.id, ...(loads ? { load: totals(loads[i]) } : {}), racks: loads ? loads[i].racks.map(r => ({ name: r.name, load: totals(r) })) : [] })) };
+}
+const totals = ({ site, name, rack, title, racks, ...load }) => load;
+// --inventory csv|md|csv,md: <base>.csv, <base>.md; source: with where the values come from (only for inside) -> the files
+export function writeInventory(g, kinds, base, { source = false } = {}) {
+  const list = String(kinds ?? '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean), bad = list.find(x => x !== 'csv' && x !== 'md');
+  if (bad || !list.length) throw new Error('--inventory must be csv, md or csv,md');
+  const inv = modelInventory(g.M, g.per), opt = { lang: g.M.language, source };
+  return list.map(k => { const f = `${base}.${k}`; fs.writeFileSync(f, k === 'csv' ? inventoryCsv(inv, opt) : inventoryMd(inv, opt)); return f; });
 }
 
 // The network behind the storages (cluster interconnect, MetroCluster IP): switches without a "tier" whose links all go
@@ -251,7 +364,7 @@ export function devicePorts(M) {
 // switch of a small site stays in the network row). They stand in the row below the storages.
 function backendSwitches(M) {
   // a relation of a switch counts like a link (a whiteboard draws "replication" as a relation)
-  const ties = [...M.links, ...M.relations.filter(l => [l.from, l.to].some(id => M.byId[id].type === 'switch'))];
+  const ties = [...M.links, ...M.relations.filter(l => [l.from, l.to].some(id => M.byId[id].type === 'switch'))].filter(l => !toPdu(M, l));
   const set = new Set(M.devices.filter(d => d.type === 'switch' && d.site != null && d.tier == null && ties.some(l => l.from !== l.to && (l.from === d.id || l.to === d.id))).map(d => d.id));
   const store = id => M.byId[id]?.t.tier === 'storage' && M.byId[id].type !== 'backup' && M.byId[id].type !== 'tape';
   const nb = id => ties.filter(l => l.from !== l.to && (l.from === id || l.to === id)).map(l => (l.from === id ? l.to : l.from));
@@ -265,8 +378,10 @@ function backendSwitches(M) {
   }
 }
 
-// a device type in the language of the model: its role and the title of a cluster of it
-const localType = (t, lang) => (t && lang !== 'en' ? { ...t, roleEn: t.role, role: tr(lang)(t.role), plural: t.plural ? tr(lang)(t.plural) : pluralOf(lang, t.role) } : t);
+// a device type in the language of the model: its role and the title of a device group of it without a name
+const localType = (t, lang) => t && { ...t, plural: pluralOf(lang, t.role), ...(lang !== 'en' ? { roleEn: t.role, role: tr(lang)(t.role) } : {}) };
+// the title for an editor; role: the own kind of a generic component
+export const groupPlural = (type, lang, role) => pluralOf(lang, (TYPES[type]?.generic ? role : null) || (TYPES[type]?.role ?? 'Component'));
 
 // design and company colours of the model ("design", "colors"): the keys every generated scene starts with. Hypermodern
 // is the default design and is left out, so a model without them (or with "design": "hypermodern") gives the same scenes.
@@ -338,7 +453,7 @@ function genericDevices(devices, byId) {
     if (d.on == null) continue;
     if (d.type !== 'vm') throw new Error(`model: device "${d.id}": "on" (docking) is for type "vm"`);
     const host = memberOf[d.on] ?? byId[d.on];
-    if (!host || host === d) throw new Error(`model: VM "${d.id}": "on": "${d.on}" is no device, cluster or cluster member`);
+    if (!host || host === d) throw new Error(`model: VM "${d.id}": "on": "${d.on}" is no device, device group or group member`);
     if (host.type === 'vm' || host.t.tier === 'outside' || host.t.card === false || (!host.views.includes('iso') && !host.views.includes('2d'))) throw new Error(`model: VM "${d.id}": "on": "${d.on}" cannot host VMs (a ${host.type})`);
     if (d.members.length > 1) throw new Error(`model: VM "${d.id}": a docked VM has no "count" / "members"`);
     d.site = host.site; d.docked = host.id; d.views = [];   // not a block of its own
@@ -385,7 +500,9 @@ const rowOrder = (M, list, siteIdx) => {
   const s = [...list].sort((a, b) => (a.t.side ?? 0) - (b.t.side ?? 0) || M.devices.indexOf(a) - M.devices.indexOf(b));
   return siteIdx === 0 ? s.reverse() : s;
 };
-const usedTypes = (M, list) => Object.fromEntries([...new Set(list.map(l => l.type))].filter(t => M.linkTypes[t]).map(t => [t, M.linkTypes[t]]));
+// (a link to a PDU is in no picture: PDUs are in the racks only)
+const toPdu = (M, l) => [l.from, l.to].some(id => M.byId[id]?.type === 'pdu');
+const usedTypes = (M, list) => Object.fromEntries([...new Set(list.filter(l => !toPdu(M, l)).map(l => l.type))].filter(t => M.linkTypes[t]).map(t => [t, M.linkTypes[t]]));
 
 // ======================================================================================================
 // 2D block diagram: one column per site (mirrored), rows by tier, internet above between the sites
@@ -494,7 +611,7 @@ function plan2d(M, force) {
   }
   // outside world: centred between the sites above the zones
   const outside = M.devices.filter(d => d.t.tier === 'outside' && d.views.includes('2d'));
-  const midX = cols.length > 1 ? (cols[0].zone.r + cols[1].zone.x) / 2 : cols[0].x0 + colW / 2;
+  const midX = cols.length > 1 ? (cols[0].zone.r + cols[1].zone.x) / 2 : cols.length ? cols[0].x0 + colW / 2 : 0;   // no site: nothing, or only what is outside
   outside.forEach((d, i) => {
     let at = over[d.id] ?? [r2(midX + (i - (outside.length - 1) / 2) * 12), 6];
     // one site: the cloud would sit right above the device it is linked to (the line from its top would run through
@@ -1197,7 +1314,7 @@ export function toIso(M) {
   const insideLine = l => {
     const lo = L3.link(l), text = lo.label ?? l.label ?? M.linkTypes[l.type]?.legend, n = cables(l);
     if (lo.style === 'hidden') { linkRep[keyOf(l)] = { kind: 'link', style: 'hidden' }; return; }
-    if (stackedOf(M.byId[l.from])) { linkRep[keyOf(l)] = { kind: 'link', style: 'hidden' }; warn(`the link ${linkEnds(l).join(' - ')} is not drawn in 3D: its cluster is stacked ("stack": "up"); take that out or use "row"`); return; }
+    if (stackedOf(M.byId[l.from])) { linkRep[keyOf(l)] = { kind: 'link', style: 'hidden' }; warn(`the link ${linkEnds(l).join(' - ')} is not drawn in 3D: its device group is stacked ("stack": "up"); take that out or use "row"`); return; }
     const A = boxOf[l.fromMember], B = boxOf[l.toMember], ms = M.byId[l.from].members, near = Math.abs(ms.findIndex(m => m.id === l.fromMember) - ms.findIndex(m => m.id === l.toMember)) === 1;
     const alongX = Math.abs(A.x - B.x) > Math.abs(A.y - B.y), [p, q] = (alongX ? A.x < B.x : A.y < B.y) ? [A, B] : [B, A];
     // several links of the same pair lie side by side
@@ -1310,7 +1427,10 @@ export function toIso(M) {
   const lg = style.legend, longText = Math.max(10, ...Object.values(usedTypes(M, M.links)).map(t => String(t.legend ?? '').length), ...steps.map(b => String(b.legend ?? '').length), ...deco.items.map(i => String(i.text).length));
   const rows = Object.keys(usedTypes(M, M.links)).length + steps.length + deco.items.length + new Set(tags.map(t => t.status).filter(Boolean)).size + lines.filter(n => n.use === 'tunnel' || (n.use === 'beam' && n.legend)).length;
   const corners = legendCorners(Object.values(zones), Object.values(boxOf), Math.max(1, rows), { longest: Math.min(40, longText), paths: linkPaths.map(l => l.path) });
-  const pos0 = typeof lg === 'string' ? lg : isObj(lg) && lg.position ? lg.position : 'bottom-left', position = pos0 === 'auto' ? corners[0]?.corner ?? 'bottom-left' : pos0;
+  const pos0 = typeof lg === 'string' ? lg : isObj(lg) && lg.position ? lg.position : 'bottom-left', notes = M.legendNotes ?? [];
+  // "auto" with the rows of the annotations (the report lists the corners without them, as they are placed afterwards)
+  const best = () => (notes.length ? legendCorners(Object.values(zones), Object.values(boxOf), rows + notes.length, { longest: Math.min(40, Math.max(longText, ...notes.map(t => t.length))), paths: linkPaths.map(l => l.path) }) : corners)[0]?.corner ?? 'bottom-left';
+  const position = pos0 === 'auto' ? best() : pos0;
   const legend = lg === false ? null : { font: 24, position, title: tr(M.language)('LEGEND'),
     ...(isObj(lg) ? Object.fromEntries(Object.entries(lg).filter(([k]) => k !== 'position')) : {}), ...(deco.items.length ? { items: [...(isObj(lg) && Array.isArray(lg.items) ? lg.items : []), ...deco.items] } : {}) };
   const crop = Array.isArray(style.crop) && style.crop.length === 2 && style.crop.every(pt2) ? { crop: style.crop } : {};
@@ -1389,15 +1509,16 @@ export function toSiteRacks(M) {
       x.want = want;
       if (x.d.type === 'pdu') x.feed = x.m.feed ?? x.d.feed;
     }
+    const power = x => { const p = powerOf(x.d, x.m), w = wattsOf(x.d, x.m); return { ...(w ? { watts: w } : {}), ...(p ? { power: p } : {}) }; };
     // PDUs: the feed that is given, else the one the rack has fewer of; a vertical one takes no unit
     for (const x of devs) {
       const want = x.want;
-      if (x.d.type === 'pdu') { x.feed ??= feedOf(devs.filter(y => y !== x && y.feed && y.want === want).map(y => y.feed)); x.done = !x.d.u; if (x.done) { x.u = null; const io = ioOf(x.d, x.m); pdus[want].push({ id: x.m.id, label: x.m.label, feed: x.feed, ...(io !== undefined ? { io } : {}) }); } }
+      if (x.d.type === 'pdu') { x.feed ??= feedOf(devs.filter(y => y !== x && y.feed && y.want === want).map(y => y.feed)); x.done = !x.d.u; if (x.done) { x.u = null; const io = ioOf(x.d, x.m); pdus[want].push({ id: x.m.id, label: x.m.label, feed: x.feed, ...(io !== undefined ? { io } : {}), ...power(x) }); } }
     }
     // docked VMs on a rack item: "· n VMs" after its sub (the VMs of a cluster: on its first member)
     const vmsOn = x => (M.docks?.get(x.d.id) ?? []).filter(v => (v.on ?? x.d.members[0].id) === x.m.id).length;
     const subOf = x => { const s0 = x.d.sub || ((x.d.t.generic ? x.d.role : null) ?? x.d.t.role), k = vmsOn(x); return k ? `${s0} · ${k} VM${k === 1 ? '' : 's'}` : s0; };
-    const hardware = x => { const io = ioOf(x.d, x.m), mount = x.m.mount ?? x.d.mount; return { ...(io !== undefined ? { io } : {}), ...(mount ? { mount } : {}), ...(x.feed ? { feed: x.feed } : {}) }; };
+    const hardware = x => { const io = ioOf(x.d, x.m), mount = x.m.mount ?? x.d.mount; return { ...(io !== undefined ? { io } : {}), ...(mount ? { mount } : {}), ...(x.feed ? { feed: x.feed } : {}), ...power(x) }; };
     const item = (x, u) => ({ id: x.m.id, u, use: x.use, label: x.m.label, sub: subOf(x), ...(x.h !== UNITS[x.use] ? { height: x.h } : {}),
       ...(x.d.t.generic ? { color: x.d.color, ...(x.d.icon ? { icon: x.d.icon } : {}) } : {}),
       ...hardware(x),
@@ -1435,9 +1556,11 @@ export const toRacks = M => toSiteRacks(M).flat();
 // the rack scenes of a model: one per site (rack-<site>) and all of them (racks); "rackSides" adds the rears (-rear) or
 // front beside rear (-both). per: toSiteRacks(M)
 export function rackScenes(M, per) {
+  const show = M.rackShow ? { rackShow: M.rackShow } : {};
+  if (M.rackShow?.totals) per = per.map((l, i) => { const defs = siteRacks(M.sites[i]); return l.map((r, k) => ({ ...r, name: defs[k].name })); });   // the heading of the box
   const out = {}, add = (end, side) => {
-    per.forEach((r, i) => { out[`rack-${M.sites[i].id}${end}`] = { view: 'rack', ...side, racks: r }; });
-    out[`racks${end}`] = { view: 'rack', ...side, racks: per.flat() };
+    per.forEach((r, i) => { out[`rack-${M.sites[i].id}${end}`] = { view: 'rack', ...side, ...show, racks: r }; });
+    out[`racks${end}`] = { view: 'rack', ...side, ...show, racks: per.flat() };
   };
   add('', {});
   if (M.rackSides && M.rackSides !== 'front') add(`-${M.rackSides}`, { side: M.rackSides });
@@ -1499,17 +1622,22 @@ export function generate(input) {
   // anchored annotations: nothing is added to a model without "annotations.shared" (or anchored "annotations.iso" entries)
   const marks = applyMarks(scenes, M, m, MODEL_REFS);
   withLook(scenes, M.look);
-  return { M, scenes, marks, scope: renderScope(input, M, marks), layoutIssues: isoLayoutIssues(M), iso: info ?? { report: null, warnings: [] } };
+  // the totals of the racks (engine/power.mjs), only for a model that says anything about power
+  const racks = per ?? attempt(() => toSiteRacks(M)), bad = racks instanceof Error, power = hasPower(M);
+  return { M, scenes, marks, scope: renderScope(input, M, marks), layoutIssues: isoLayoutIssues(M), iso: info ?? { report: null, warnings: [] }, per: bad ? null : racks,
+    ...(power && !bad ? { loads: modelLoads(M, racks) } : {}), ...(power && bad ? { loadsError: racks.message } : {}) };
 }
+const attempt = f => { try { return f(); } catch (e) { return e; } };
 
 // the warnings of the 3D layer for the CLIs: overrides that no longer apply, then what toIso skipped (a decoration
 // whose anchor is gone is named once)
 export function layerWarnings(g) {
   const gone = new Set(g.layoutIssues.filter(i => i.kind === 'decoration').map(i => `3D decoration "${i.key}":`));
-  return [...g.layoutIssues.map(i => i.text), ...(g.iso?.warnings ?? []).filter(w => ![...gone].some(p => w.startsWith(p)))];
+  return [...g.layoutIssues.map(i => i.text), ...(g.iso?.warnings ?? []).filter(w => ![...gone].some(p => w.startsWith(p))), ...(g.loadsError ? [`no totals of power: ${g.loadsError}`] : [])];
 }
 // what a person would see in the pictures of a model, for agents that cannot look at them: { "2d": [...], iso: [...] }
-// (only views with findings; engine/check2d.mjs; 3D: overlapping blocks and lines through a block they do not end at)
+// (only views with findings; engine/check2d.mjs; 3D: overlapping blocks and lines through a block they do not end at);
+// power: what does not fit together in the racks (supplies, limits of PDUs and UPS, outlets), from given values only
 export function layoutChecks(g) {
   const out = {}, s = g.scenes['2d'], R = g.iso?.report;
   if (s) { try { const r = check2d(build(s, { geometry: true }).geometry); if (r.length) out['2d'] = r; } catch { /* a front that is not here: render says so */ } }
@@ -1529,6 +1657,7 @@ export function layoutChecks(g) {
     }
     if (r.length) out.iso = r;
   }
+  if (g.loads) { const r = modelFindings(g.M, g.per); if (r.length) out.power = r; }
   return out;
 }
 // the layout report as a file: one line per device, site and link
@@ -1555,17 +1684,21 @@ export function withLibrary(scenes, input, file) {
 //             box size, footprint and top; per site its zone; per link its path; overlapping blocks (docs/iso-layer.md)
 //   --views 2d,iso,racks: only these views (as "views" in the model)
 //   --rack-sides front|rear|both: also the racks from the rear, or front beside rear (as "rackSides" in the model)
+//   --rack-show totals,watts,no-pdus,no-feeds: what the rack pictures show (on top of "rackShow" in the model)
+//   --inventory csv|md|csv,md: the table of the devices as <out>/inventory.csv, .md; with --audience intern also where the
+//           values come from. "loads" in the JSON line: the totals per site and rack (a model with power data)
 //   --include <ref,…>: "include anyway" (device ids switched on in every view, note:<id> annotations in every view)
 if (process.argv?.[1] && path.resolve(process.argv[1]) === path.join(ROOT, 'tools', 'model.mjs')) {
   const args = process.argv.slice(2), opt = k => { const i = args.indexOf(k); return i < 0 ? undefined : args[i + 1]; };
-  const file = args.find((a, i) => !a.startsWith('--') && !['--out', '--scale', '--audience', '--include', '--views', '--rack-sides', '--language'].includes(args[i - 1]));
-  if (!file) { console.error('usage: node tools/model.mjs <model.json> [--out <dir>] [--render] [--scale N] [--audience intern|extern] [--language en|de] [--include <ref,…>] [--views 2d,iso,racks] [--rack-sides front|rear|both] [--layout] [--json]'); process.exit(1); }
+  const file = args.find((a, i) => !a.startsWith('--') && !['--out', '--scale', '--audience', '--include', '--views', '--rack-sides', '--rack-show', '--inventory', '--language'].includes(args[i - 1]));
+  if (!file) { console.error('usage: node tools/model.mjs <model.json> [--out <dir>] [--render] [--scale N] [--audience intern|extern] [--language en|de] [--include <ref,…>] [--views 2d,iso,racks] [--rack-sides front|rear|both] [--rack-show totals,watts] [--inventory csv|md] [--layout] [--json]'); process.exit(1); }
   const json = args.includes('--json'), log = json ? () => {} : console.log;
   const inc = withIncluded(JSON.parse(fs.readFileSync(file, 'utf8')), opt('--include') ? opt('--include').split(',').filter(Boolean) : []);
   const input = inc.input;
   if (opt('--views')) (input.model ?? input).views = opt('--views').split(',').filter(Boolean);
   if (opt('--language')) (input.model ?? input).language = opt('--language');
   if (opt('--rack-sides')) (input.model ?? input).rackSides = opt('--rack-sides');
+  if (opt('--rack-show')) (input.model ?? input).rackShow = rackShowOption(opt('--rack-show'), (input.model ?? input).rackShow);
   const g = generate(input), { scenes, marks, scope } = g;
   withLibrary(scenes, input, file);
   const out = path.resolve(opt('--out') ?? path.join(path.dirname(file), 'out', path.basename(file).replace(/(\.model)?\.json$/, '')));
@@ -1585,8 +1718,11 @@ if (process.argv?.[1] && path.resolve(process.argv[1]) === path.join(ROOT, 'tool
   if (report) { fs.writeFileSync(path.join(out, 'iso-layout.json'), layoutJSON(report)); log(`${layoutSummary(report)} -> ${path.join(out, 'iso-layout.json')}`); }
   for (const l of scopeLines(scope)) log(l);
   for (const w of warnings) log(`warning: ${w}`);
+  const inventory = args.includes('--inventory') ? writeInventory(g, opt('--inventory'), path.join(out, 'inventory'), { source: opt('--audience') === 'intern' }) : null;
+  if (inventory) log(`inventory -> ${inventory.join(', ')}`);
+  for (const s of g.loads ?? []) for (const [t, l] of [...s.racks.map(r => [r.title, r]), [s.name, s]]) log(`power ${t}: ${loadLines(l).filter(x => x.text).map(x => x.text).join('; ') || 'nothing given'}`);
   const checks = layoutChecks(g);
   for (const [v, list] of Object.entries(checks)) for (const c of list) log(`check ${v}: ${c.text}${c.fix ? ` (free place for "${c.fix.id}": ${JSON.stringify(c.fix.at)})` : ''}`);
-  if (json) console.log(JSON.stringify({ ok: !Object.values(result).some(v => v !== 'ok'), out, scenes: args.includes('--render') ? result : Object.keys(scenes), leftOut: scope, warnings, checks, ...(report ? { layout: report } : {}) }));
+  if (json) console.log(JSON.stringify({ ok: !Object.values(result).some(v => v !== 'ok'), out, scenes: args.includes('--render') ? result : Object.keys(scenes), leftOut: scope, warnings, checks, ...(g.loads ? { loads: g.loads } : {}), ...(inventory ? { inventory } : {}), ...(report ? { layout: report } : {}) }));
 }
 
