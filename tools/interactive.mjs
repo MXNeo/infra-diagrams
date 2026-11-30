@@ -585,7 +585,7 @@ function buildPage(file, raw, lang, { out, audience = 'intern', details, appendi
     ...(hasPower(M) ? { power: Object.fromEntries(Object.entries(powerList(audience === 'intern' ? normalise({ model: plain0 }) : M, lang, audience === 'intern')).filter(([id]) => !(id in leafAll) || id in leaf)), loads: loadList(M, lang, !(audience === 'extern' && M.rackShow?.pdus === false)) } : {}),
     linkTypes: { ...Object.fromEntries(Object.entries(views['2d']?.scene?.links ?? {}).map(([k, t]) => [k, { legend: t.legend ?? k }])),
       // a relation is named by its type: in another language by that type's name
-      ...(lang === 'en' ? {} : Object.fromEntries(meta.relations.filter(r => !views['2d']?.scene?.links?.[r.type]).map(r => [r.type, { legend: plain.linkTypes?.[r.type]?.legend ?? L(r.type) }]))) },
+      ...(lang === 'en' ? {} : Object.fromEntries(meta.relations.filter(r => r.type && !views['2d']?.scene?.links?.[r.type]).map(r => [r.type, { legend: plain.linkTypes?.[r.type]?.legend ?? L(r.type) }]))) },
   };
   const data = det ? { ...base, networks: det.networks, info: det.devices, source: det.source, masked: !!det.masked, issues: mode === 'on' ? issues : [] } : base;
   let levelJs = '';

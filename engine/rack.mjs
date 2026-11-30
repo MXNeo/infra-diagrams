@@ -167,7 +167,7 @@ export function rack(scene, { iso, ctx, candidate, th, ids, geometry: wantGeo })
   opt.iso = iso; opt.lang = th?.lang;
   if (opt.lang === 'de') opt.tr = tr('de');   // texts of the rears
   // "rackShow": { "pdus": false, "feeds": false }: the picture without PDUs, without the marks A / B on the power supplies
-  const show = opt.show = rackShowOf(scene.rackShow, 'rack');
+  const show = opt.show = rackShowOf(scene.rackShow, 'rack'), known = list => (show.assumed ? list : list.map(d => ({ ...d, assume: false })));   // assumed false: only what is given
   // annotations (engine/marks.mjs): scene "marks": [{ for: "<item id>", style, n, text, sub, icon, color }], drawn left
   // of the cabinet with a short leader to the device front; their legend rows ("legend": { items }) under the racks
   const marksOf = id => (id == null ? [] : (scene.marks ?? []).filter(m => m.for === id));
@@ -177,10 +177,10 @@ export function rack(scene, { iso, ctx, candidate, th, ids, geometry: wantGeo })
     const want = r.side ?? scene.side ?? 'front', sides = SIDES[want];
     if (!sides) throw new Error(`rack "${r.title ?? ri + 1}": "side" is "front", "rear" or "both", not ${JSON.stringify(want)}`);
     return sides.map(side => {
-      const rear = side === 'rear', pdus = rear && show.pdus ? r.pdus ?? [] : [];
+      const rear = side === 'rear', pdus = known(rear && show.pdus ? r.pdus ?? [] : []);
       for (const p of pdus) if (!FEED[p.feed]) throw new Error(`rack "${r.title ?? ri + 1}": vertical PDU "${p.id ?? p.label ?? ''}": "feed" is "A" or "B"`);
       const word = opt.tr ?? (t => t), rack = { units: 42, ...r, ...(rear || sides.length > 1 ? { title: [r.title, word(rear ? 'Rear' : 'Front')].filter(Boolean).join(' · ') } : {}) }, g = geometry(rack, U, pdus.length ? PDU_BAY * U : 0);
-      return { rack, g, ri, side, name: r.title, all: show.pdus ? r.pdus ?? [] : [], both: sides.length > 1, pdus, devs: place(rack, ctx, opt, U, k, iso, !show.pdus) };
+      return { rack, g, ri, side, name: r.title, all: show.pdus ? r.pdus ?? [] : [], both: sides.length > 1, pdus, devs: known(place(rack, ctx, opt, U, k, iso, !show.pdus)) };
     });
   });
   const loadOf = R => rackLoad(R.devs, R.all);   // the totals of a rack, without the PDUs that are switched off

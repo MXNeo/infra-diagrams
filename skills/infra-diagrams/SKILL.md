@@ -309,7 +309,8 @@ type `pdu` (`feed`, `u` 0 | 1 | 2). Plugs and loads only when given: `"psu": "2x
 (PDU, UPS), `"power": { "max": 7400 }` (PDU). Without PDUs or marks in the picture: `"rackShow": { "pdus": false, "feeds": false }`.
 
 - **Never invent port data.** Take it from what the user gave (text, BOM, inventory); write nothing for what you do not
-  know and say which devices are drawn from presets. Presets are assumptions, not facts.
+  know and say which devices are drawn from presets. Presets are assumptions, not facts: a user who
+  wants none gets `"rackShow": { "assumed": false }` in every model (nothing that nobody gave, in no picture and no page).
 - Ask once, in one question, when the user wants the rear and gave no ports: "Which cards and ports do the servers,
   switches and storage have? Without them I draw typical rears, marked as assumed."
 - Cables and power cords are not drawn. Addresses stay in the details, under the same port names (`details.md`).

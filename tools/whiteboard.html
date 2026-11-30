@@ -3692,7 +3692,8 @@ function rackPanel(){
 const RACK_VIEWS=[['front','Front','The racks from the front'],['rear','Rear','The racks from the rear: ports, power supplies, PDUs'],['both','Both','Front and rear of every rack side by side']];
 const rackSide=()=>doc && (doc.rackSides==='rear' || doc.rackSides==='both') ? doc.rackSides : 'front';
 // doc.rackShow (none: everything): { pdus: false, feeds: false } = what the rack pictures leave out; model "rackShow"
-const RACK_OWN=[['pdus',false],['feeds',false],['totals',true],['watts',true]];   // key, the value that is stored (the other one is the default)
+// key, the value that is stored (the other one is the default); as keys, not as texts: "assumed" as a text is translated
+const RACK_OWN=Object.entries({pdus:false, feeds:false, totals:true, watts:true, assumed:false});
 const rackFlags=()=>Object.fromEntries(RACK_OWN.map(([k,own])=>[k, ((doc && doc.rackShow && doc.rackShow[k]===own) ? own : !own)]));
 // the switches "Show" of the Racks view: { k: key of rackShow, l: label, tip, when?: () => shown at all (full: any case) }
 const RACK_SHOW=[
@@ -3901,7 +3902,8 @@ const PORT_KIND=()=>({lan:'LAN', san:'SAN / FC', sas:'SAS', mgmt:'Management', p
 const PORT_DRAW={patch:'patch', ups:'ups', pdu:'pdu', switch:'switch', router:'switch', firewall:'firewall'};
 const hasPorts=e=>!!MT[e.type] && !MT[e.type].cloud && e.type!=='vm';
 let PRESETS={};
-function presetFor(type, u){ const k=type+'/'+(u||''); if(!PRESETS[k]){ try{ PRESETS[k]=InfraEngine.editorPresets({model:{sites:[{id:'x'}], devices:[clean({id:'x', site:'x', type, u:u||undefined})]}}).x; }catch(_){ PRESETS[k]={}; } } return PRESETS[k]; }
+const assumes=()=>rackFlags().assumed;   // off: nothing that nobody gave
+function presetFor(type, u){ if(!assumes()) return {}; const k=type+'/'+(u||''); if(!PRESETS[k]){ try{ PRESETS[k]=InfraEngine.editorPresets({model:{sites:[{id:'x'}], devices:[clean({id:'x', site:'x', type, u:u||undefined})]}}).x; }catch(_){ PRESETS[k]={}; } } return PRESETS[k]; }
 // where the edits of a device go: base = its cluster (if it inherits from one) or itself, own = the member itself
 function portScope(e){ const d=e.kind==='device' ? derivedDev(e) : null, b=d && d.hwBase && idx[d.hwBase]; return b && b!==e ? {base:b, own:e} : {base:e, own:null}; }
 const portMembers=base=>DV.last ? DV.last.devs.filter(d=>d.hwBase===base.id).map(d=>d.el) : [];
@@ -4022,7 +4024,7 @@ function pduSection(e, c, p){
   let h=e ? scopeBar(e, 'Outlets and load') : '';
   if(!grp) h+=row('Mounting', seg('data-hw', 'uh:'+u, [['uh:0','Side','Vertical (0 U): at the rear posts of the rack'],['uh:1','1 U'],['uh:2','2 U']]))
     + row('Feed', seg('data-hw', 'feed:'+(e ? s.feed||'' : p.feed), [['feed:',`Auto${e && !s.feed && feed ? ` (${feed})` : ''}`,'In turn: A, then B'],['feed:A','A'],['feed:B','B']]));
-  h+=`<div class="note">${P.given ? 'Outlets' : 'Outlets (nothing is said: the usual ones are assumed and drawn pale)'}</div>`;
+  h+=`<div class="note">${P.given ? 'Outlets' : assumes() ? 'Outlets (nothing is said: the usual ones are assumed and drawn pale)' : 'Outlets (nothing is said)'}</div>`;
   h+=x.rows.map((r,i)=>`<div class="pfr${PT.group===r.g && e?' sel':''}">${markBtn(e, r.g, 'outlet')}<input data-pf="n${i}" type="number" min="0" max="512" value="${r.n}" class="${pale}" aria-label="Number of outlets"><span class="u">×</span>${plugPick('o'+i, r.type, PLUGS.out, 'Type of the outlets', pale)}<button class="px" data-pfc="row:${i}" title="Remove" aria-label="Remove the outlets">×</button><div class="ptn">${r.n>1 ? `${r.a} … ${r.a+r.n-1}` : r.a}</div></div>`).join('');
   h+=`<div class="btns"><button class="btn sm" data-pfc="add">+ Outlets</button></div>`;
   h+=row('Inlet', plugPick('in', x.inlet, PLUGS.inlet(), 'Inlet'));
@@ -4115,12 +4117,13 @@ function portsSection(e, bare){
   const n=portMembers(sc.base).length, none=!list.length;
   let h=bare || pdu ? '' : scopeBar(e, 'Ports');
   if(sc.own) h+=`<div class="note">${B ? 'Inherited from cluster' : 'A member of cluster'} <button class="lnk" data-ptgo="${esc(sc.base.id)}">${esc(nameOfEl(sc.base))}</button> (${n} devices).</div>`;
-  if(!given && !none && !pdu) h+=`<div class="note">Nothing is said about its ports: what a ${esc((MT[type].role||type).toLowerCase())} usually has is assumed and drawn pale.</div>`;
+  if(!given && !none && !pdu && !assumes()) h+='<div class="note">Nothing is said about its ports.</div>';
+  else if(!given && !none && !pdu) h+=`<div class="note">Nothing is said about its ports: what a ${esc((MT[type].role||type).toLowerCase())} usually has is assumed and drawn pale.</div>`;
   h+=none ? `<div class="note">${pdu ? 'Everything is in the form above. Another group (e.g. a network port) can be added here.' : 'No ports.'}</div>` : portHTML(list, draw);
   h+=`<div class="btns"><button class="btn sm" data-pt="add"${PT.add?' disabled':''}>+ Port group</button>${!given && Object.keys(presetFor(type, u)).length ? '<button class="btn sm" data-pt="take" title="The assumed ports become given ones: drawn in full, editable">Take over as given</button>' : ''}${given && !sc.own && B && !grp ? '<button class="btn sm" data-pt="typical" title="Remove these groups; what is usual for this type is assumed again">Assume again</button>' : ''}${grp && B ? '<button class="btn sm" data-pt="typical" title="Remove these groups; what is usual for this type is assumed again">Assume again</button>' : ''}</div>`;
   if(bare) return (none ? '' : portHTML(list, draw))+`<div class="btns"><button class="btn sm" data-pt="add"${PT.add?' disabled':''}>+ Port group</button></div><div class="fhint full">A group is a name and what it is, e.g. nic1 is 2x25G SFP28, eth1/1-48 is 25G SFP28, {a,b}.fc is 4x32G FC, bmc is 1.</div>`;
   if(!npsu && (psu || given || MT[type].generic)) h+=row('Power supplies', `<input data-ptf="psu" type="number" min="0" max="64" style="width:52px;flex:none" value="${psu?psu.n:0}"${!given?' class="pale"':''}>${psu && psu.n ? `<span class="u">×</span>${plugPick('psu', psu.type, PLUGS.psu(), 'Inlet of the power supplies', given?'':'pale')}` : ''}`)
-    + (!given?'<div class="fhint">assumed</div>':psuOwn!=null?`<div class="fhint">only this device <button class="lnk" data-pt="del" data-ptk="o:${psuOwn}" title="Back to the cluster value">↶</button></div>`:sc.own && B?'<div class="fhint">from the cluster</div>':'');
+    + (!given?(assumes()?'<div class="fhint">assumed</div>':''):psuOwn!=null?`<div class="fhint">only this device <button class="lnk" data-pt="del" data-ptk="o:${psuOwn}" title="Back to the cluster value">↶</button></div>`:sc.own && B?'<div class="fhint">from the cluster</div>':'');
   if(type==='ups') h+=row('Inlet', plugPick('in', inForm.inlet, PLUGS.inlet(), 'Inlet'));
   if(['switch','router','firewall'].includes(type)){ const m0=(sc.base.sem||{}).mount, m1=sc.own && (sc.own.sem||{}).mount, m=m1||m0||'front';
     h+=`<label class="chk"><input data-ptf="mount" type="checkbox" ${m==='rear'?'checked':''}>Ports at the rear of the rack${m1?' <span class="mut">(only this device)</span>':''}</label>`; }
@@ -4129,7 +4132,7 @@ function portsSection(e, bare){
   h+=`<div class="fhint full">${pdu ? 'A group is a name and what it is, e.g. net is 1; a range and its socket, e.g. 31-34 is C13.' : 'A group is a name and what it is, e.g. nic1 is 2x25G SFP28, eth1/1-48 is 25G SFP28, {a,b}.fc is 4x32G FC, bmc is 1.'}</div>`;
   if(pdu) return sec('ports', 'Other port groups', String(list.length||''), h, TAGR);
   const pg=grp ? null : (portMap()[(DV.last.idsOfEl[e.id]||[])[0]]||{}).groups;
-  let sum=''; try{ sum=given ? InfraEngine.portSummary(pg || InfraEngine.parsePorts(hwOf(sc.base).ports||{}, '', draw), {psu:'PSU', more:'+ {0}', inlet:`in: ${'{0}'}`}) : 'assumed'; }catch(_){ /* none */ }
+  let sum=''; try{ sum=given ? InfraEngine.portSummary(pg || InfraEngine.parsePorts(hwOf(sc.base).ports||{}, '', draw), {psu:'PSU', more:'+ {0}', inlet:`in: ${'{0}'}`}) : assumes() ? 'assumed' : 'not given'; }catch(_){ /* none */ }
   return sec('ports', 'Ports', esc(sum), h, TAGR);
 }
 // the resolved ports of every device, once per derive
@@ -6614,16 +6617,17 @@ SLOT.build=e=>{
   if(BD.text) h+=portsSection(e, true);
   else {
     if(!b.given && n) h+=`<div class="note">Nothing is said about its build: what a ${esc((MT[type].role||type).toLowerCase())} usually has is assumed and drawn pale.</div>`;
-    h+=b.cards.map(c=>cardHTML(e, c, src)).join('')||'<div class="note">No cards.</div>';
+    else if(!b.given && !assumes()) h+='<div class="note">Nothing is said about its build.</div>';
+    h+=b.cards.map(c=>cardHTML(e, c, src)).join('')||(b.given || assumes() ? '<div class="note">No cards.</div>' : '');
   }
   h+=`<div class="btns">${BD.text ? '' : '<button class="btn sm" data-bd="add" aria-haspopup="true">+ Card</button>'}${buildDonors(e).length ? '<button class="btn sm" data-bd="from" aria-haspopup="true">Take over from…</button>' : ''}${e.kind==='device' ? '<button class="btn sm" data-bd="transfer">Transfer build to…</button>' : ''}`
     + (!b.given && (n || b.psu.length) ? '<button class="btn sm" data-bd="take" title="The assumed values become given ones: drawn in full">Take over as given</button>' : '')
-    + (b.given && (!b.sc.own || rowsOf(b.sc.own) || bdTarget(b.sc)==='b') ? `<button class="btn sm" data-bd="reset">${b.sc.own && bdTarget(b.sc)==='o' ? 'As in the group' : 'Reset to the usual values'}</button>` : '')
+    + (b.given && (!b.sc.own || rowsOf(b.sc.own) || bdTarget(b.sc)==='b') ? `<button class="btn sm" data-bd="reset">${b.sc.own && bdTarget(b.sc)==='o' ? 'As in the group' : assumes() ? 'Reset to the usual values' : 'Nothing given'}</button>` : '')
     + `<button class="btn ghost sm" data-bd="text">${BD.text ? 'Edit as cards' : 'Edit as text'}</button></div>`;
   if(['switch','router','firewall'].includes(type) && !BD.text){ const m0=(b.sc.base.sem||{}).mount, m1=b.sc.own && (b.sc.own.sem||{}).mount, m=m1||m0||'front';
     h+=`<label class="chk"><input data-ptf="mount" type="checkbox" ${m==='rear'?'checked':''}>Ports at the rear of the rack${m1?' <span class="mut">(only this device)</span>':''}</label>`; }
   if(e.kind==='group'){ const diff=portMembers(e).filter(m=>['ports','watts','power'].some(k=>(m.sem||{})[k]!=null)); if(diff.length) h+=`<div class="note">With values of their own:</div><div class="list">${diff.map(m=>`<button class="li" data-ptgo="${esc(m.id)}"><span class="grow"><b>${esc(nameOfEl(m))}</b></span><span class="mut">${esc(((rowsOf(m)||[]).map(r=>r.v===null ? '− '+r.g : r.d ? r.d[0] : r.g)).join(', '))}</span></button>`).join('')}</div>`; }
-  const sum=b.given ? [n===1 ? '1 card' : `${n} cards`, psu.n ? (psu.n===1 ? '1 supply' : `${psu.n} supplies`) : ''].filter(Boolean).join(' · ') : 'assumed';
+  const sum=b.given ? [n===1 ? '1 card' : `${n} cards`, psu.n ? (psu.n===1 ? '1 supply' : `${psu.n} supplies`) : ''].filter(Boolean).join(' · ') : assumes() ? 'assumed' : 'not given';
   return sec('build', 'Build', esc(sum), h);
 };
 // ---------- power ----------
@@ -6857,7 +6861,7 @@ function ndDraw(first){
       + L('count', 'How many', inpx('count', d.count, 'number', 'min="1" max="40" style="width:70px;flex:none"')+`<span class="u">${d.count>1 ? 'the names count up' : ''}</span>`); }
   else if(d.step===2){
     const row=(c,i)=>`<div class="crow" data-ndc="${i}"><span class="ck">${esc(CARD_KIND()[c.k])}</span><input class="num" data-ndf="n" type="number" min="1" max="512" value="${esc(c.n)}" aria-label="Number of ports"><select data-ndf="sp" aria-label="Speed"><option value="">Speed?</option>${(SPEEDS[c.k]||[]).map(s=>`<option ${s===c.sp?'selected':''}>${s}</option>`).join('')}</select>${c.k==='san' ? '' : `<select data-ndf="ty" aria-label="Connector"><option value="">Connector?</option>${(PLUGN[c.k]||[]).map(s=>`<option ${s===c.ty?'selected':''}>${esc(s)}</option>`).join('')}</select>`}<button class="cx" data-ndx="${i}" title="Remove" aria-label="Remove">×</button></div>`;
-    h=(d.type==='ups' ? '' : `<div class="dh"><b>Cards</b></div>${d.cards.map(row).join('')||'<div class="note">Unknown: leave it empty. What is usual for the type is then assumed and drawn pale.</div>'}${err('cards')}<div class="btns">${CARD_PRESETS().map((p,i)=>`<button class="btn sm" data-ndp="${i}">+ ${esc(presetText(p))}</button>`).join('')}</div>`)
+    h=(d.type==='ups' ? '' : `<div class="dh"><b>Cards</b></div>${d.cards.map(row).join('')||(assumes() ? '<div class="note">Unknown: leave it empty. What is usual for the type is then assumed and drawn pale.</div>' : '<div class="note">Unknown: leave it empty.</div>')}${err('cards')}<div class="btns">${CARD_PRESETS().map((p,i)=>`<button class="btn sm" data-ndp="${i}">+ ${esc(presetText(p))}</button>`).join('')}</div>`)
       + `<div class="dh"><b>Power</b></div>`+(d.type==='ups' ? L('max', 'Load limit', inpx('max', d.max, 'number', 'min="1" step="any" style="width:90px;flex:none"')+'<span class="u">W</span>')
       : L('n', 'Supplies', inpx('n', d.n, 'number', 'min="0" max="64" style="width:60px;flex:none"')+`<span class="u">×</span>${inpx('w', d.w, 'number', 'min="1" step="any" placeholder="?" style="width:80px;flex:none"', 'Rated power of one supply')}<span class="u">W</span><select id="nd-plug" data-nd="plug" aria-label="Plug of the supplies" style="max-width:90px"><option value="">Plug?</option>${['C14','C20'].map(x=>`<option ${x===d.plug?'selected':''}>${x}</option>`).join('')}</select>`)+err('w')
         + (+d.n>0 ? L('red', 'Redundancy', `<select id="nd-red" data-nd="red"><option value="">Not given</option>${Array.from({length:Math.min(+d.n, 8)}, (_,m)=>[`${+d.n-m}+${m}`, redWord(+d.n-m, m)]).map(([a,l])=>`<option value="${a}" ${a===d.red?'selected':''}>${esc(l)}</option>`).join('')}</select>`) : '')
@@ -6923,7 +6927,7 @@ function invSource(r){
   return (d.length && intern ? `<span class="pill doc" title="${esc(InfraEngine.sourceText(s, doc.language))}">${esc(d[0])}${d.length>1 ? ` +${d.length-1}` : ''}</span>` : '')+(hand ? '<span class="pill hand">by hand</span>' : '')+(!l.length && r.consumer && r.typ==null && r.max==null ? '<span class="pill hand">To do</span>' : '')+(own && !hand ? '<span class="pill own">Differs</span>' : '');
 }
 const invPorts=(r, k)=>{ if(r.given) return esc(InfraEngine.countText(r[k], k==='lan' ? '?' : ''))||'<span class="mut">–</span>'; const P=portMap()[r.id]; if(!P || !P.assumed || k!=='lan') return '<span class="mut">–</span>'; const s=InfraEngine.portSummary(P.groups.filter(g=>g.kind!=='power'), {more:'+ {0}'}); return s ? `<span class="mut">assumed: ${esc(s)}</span>` : '<span class="mut">–</span>'; };
-const invSup=r=>r.given ? esc(InfraEngine.suppliesText(r, doc.language))||'<span class="mut">–</span>' : r.consumer ? '<span class="mut">assumed</span>' : '<span class="mut">–</span>';
+const invSup=r=>r.given ? esc(InfraEngine.suppliesText(r, doc.language))||'<span class="mut">–</span>' : r.consumer && assumes() ? '<span class="mut">assumed</span>' : '<span class="mut">–</span>';
 const invW=(r, k)=>r[k]!=null ? fmtN(r[k]) : r.consumer ? (r.typ==null && r.max==null ? '<span class="miss">Missing</span>' : '<span class="mut">–</span>') : '<span class="mut">–</span>';
 const invSum=(L, k)=>!L || !L[k].n ? '' : `${L[k].n<L.devices ? '≥ ' : ''}${fmtN(L[k].w)}`;
 // the totals of some rows (a device group): { devices, typ, max }
@@ -7030,7 +7034,7 @@ function invKeys(ev){
 }
 invEl.addEventListener('keydown', ev=>{ const t=ev.target.closest && ev.target.closest('tr.irow'); if(t && ev.key==='Enter' && (ev.ctrlKey || ev.metaKey)){ ev.preventDefault(); ev.stopPropagation(); invOpen(t.dataset.inv); } });
 Object.assign(VIEW.inventory, {render:el=>invRender(el), tools:invTools, show:invShow, bind:el=>{ INV.bound=true; invBind(el); }, exportPop:invExportPop, select:invMark, key:invKeys});
-RACK_SHOW.push({k:'totals', l:'Totals', tip:'A box per rack with its power, the connections it needs and what happens when a feed fails'}, {k:'watts', l:'Watts', tip:'What each device takes (typical / maximum), beside the rack'});
+RACK_SHOW.push({k:RACK_OWN[4][0], l:'Assumed', tip:'Ports and power supplies that nobody gave but that are usual for a type: pale in the rear, marked as assumed. Off: they are nowhere, in no picture and not in the panel', when:()=>rackSide()!=='front'}, {k:'totals', l:'Totals', tip:'A box per rack with its power, the connections it needs and what happens when a feed fails'}, {k:'watts', l:'Watts', tip:'What each device takes (typical / maximum), beside the rack'});
 // ---------- the rack in the panel ----------
 // occupancy, power and the loss of a feed; a device of the list has its maximum
 SLOT.rack=c=>{

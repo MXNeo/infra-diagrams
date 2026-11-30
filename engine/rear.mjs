@@ -373,7 +373,7 @@ export function verticalPdus(list, rack, g, U, k, opt) {
       const restN = rest.reduce((a, q) => a + q.n, 0), head = Math.min(2.3 * U, slot * 0.3), tail = restN ? Math.min(slot * 0.15, 0.15 * U + Math.ceil(restN / 2) * 0.46 * U) : 0, m = Math.min(0.15 * U, slot * 0.05), room0 = slot - 4 * m - head - tail;
       let cols = 1;
       while (cols < 3 && room0 / Math.ceil(outs.length / cols) < 0.45 * U) cols++;
-      const n = Math.max(1, Math.ceil(outs.length / cols)), bank = Math.max(1, Math.floor((n - 1) / 8)), pitch = Math.min(0.95 * U, room0 / (n + bank * 0.35)), h = Math.min(slot - 2 * m, head + tail + 2 * m + pitch * (n + bank * 0.35));
+      const n = Math.max(1, Math.ceil(outs.length / cols)), bank = Math.max(1, Math.floor((n - 1) / 8)), pitch = Math.min(0.95 * U, room0 / (n + bank * 0.35)), h = p.assume === false && !outs.length ? Math.min(slot - 2 * m, slot * 0.86) : Math.min(slot - 2 * m, head + tail + 2 * m + pitch * (n + bank * 0.35));   // outlets not given: a plain bar
       const y = g.top(rack.units) + i * slot + (slot - h) / 2, X = context(w, h, U, k, { ...opt, ...(opt.portTagOf ? { portTag: opt.portTagOf(p) } : {}) }, portColors(k));
       const hh = Math.min(1.1 * U, head * 0.5);
       let s = k.rect(0, 0, w, h, k.grad('#2A323C', '#1A2028'), 3, ` stroke="${col}" stroke-width="1.6"`) + k.rect(0, 0, w, hh, col, 3) + k.text(feed, w / 2, hh * 0.52, hh * 0.66, { color: '#FFFFFF', anchor: 'middle', weight: 700 });

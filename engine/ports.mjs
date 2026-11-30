@@ -142,10 +142,10 @@ export function portPreset(draw, item = {}) {
     default: return {};
   }
 }
-// the ports of a rack item (or of a vertical PDU, h 0): its "io", else the preset of its type
+// the ports of a rack item (or of a vertical PDU, h 0): its "io", else the preset of its type (assume false: nothing)
 // -> { given, assumed, groups }; assumed: a preset (only when it has any ports)
 export function itemPorts(item, where) {
-  const given = item.io != null, groups = parsePorts(given ? item.io : portPreset(item.draw, item), where ?? `rack item "${item.label ?? item.id ?? item.use}"`, item.draw);
+  const given = item.io != null, groups = parsePorts(given ? item.io : item.assume === false ? {} : portPreset(item.draw, item), where ?? `rack item "${item.label ?? item.id ?? item.use}"`, item.draw);
   return { given, assumed: !given && groups.length > 0, groups };
 }
 
@@ -182,16 +182,17 @@ export function wattText(w, lang) {
   const t = w >= 1000 ? `${+(w / 1000).toFixed(2)} kW` : `${+w.toFixed(1)} W`;
   return lang === 'de' ? t.replace('.', ',') : t;
 }
-// "rackShow" of a model or a rack scene -> { pdus, feeds, totals, watts }: whether the rack pictures have PDUs (the vertical
+// "rackShow" of a model or a rack scene -> { pdus, feeds, totals, watts, assumed }: whether the rack pictures have PDUs (the vertical
 // ones and the ones in units), the marks A / B on the power supplies, a box with the totals of each rack (power and
-// connections) and the consumption of each device beside the rack (engine/power.mjs)
-export const RACK_SHOW = { pdus: true, feeds: true, totals: false, watts: false };
+// connections) and the consumption of each device beside the rack (engine/power.mjs); assumed false: nothing that nobody
+// gave (the ports and supplies that are usual for a type), in no picture and no page
+export const RACK_SHOW = { pdus: true, feeds: true, totals: false, watts: false, assumed: true };
 export function rackShowOf(v, where = 'model') {
   const out = { ...RACK_SHOW };
   if (v == null) return out;
   if (!obj(v)) throw new Error(`${where}: "rackShow" is an object such as { "pdus": false, "totals": true }, not ${JSON.stringify(v)}`);
   for (const [k, x] of Object.entries(v)) {
-    if (!Object.hasOwn(out, k)) throw new Error(`${where}: "rackShow": unknown key "${k}" (pdus, feeds, totals, watts)`);
+    if (!Object.hasOwn(out, k)) throw new Error(`${where}: "rackShow": unknown key "${k}" (pdus, feeds, totals, watts, assumed)`);
     if (typeof x !== 'boolean') throw new Error(`${where}: "rackShow": "${k}" is true or false, not ${JSON.stringify(x)}`);
     out[k] = x;
   }
@@ -204,7 +205,7 @@ export function rackShowOption(text, given) {
   const out = { ...(obj(given) ? given : {}) };
   for (const w of String(text ?? '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean)) {
     const k = w.replace(/^no-/, '');
-    if (!Object.hasOwn(RACK_SHOW, k)) throw new Error(`--rack-show: unknown word "${w}" (totals, watts, pdus, feeds; "no-" in front switches one off)`);
+    if (!Object.hasOwn(RACK_SHOW, k)) throw new Error(`--rack-show: unknown word "${w}" (totals, watts, pdus, feeds, assumed; "no-" in front switches one off)`);
     out[k] = k === w;
   }
   return out;

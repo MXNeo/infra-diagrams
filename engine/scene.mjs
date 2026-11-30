@@ -612,7 +612,10 @@ export function build(scene0, { candidate, audience, ids, geometry } = {}) {
       if (typeof params[k] !== 'string') continue;
       const t = byId[params[k]];
       if (!t) throw new Error(`arc "${k}": no node with id "${params[k]}".${similar(params[k], Object.keys(byId))}`);
-      const [x, y, z = 0] = t.params.at ?? [0, 0, 0], [w, d, h] = t.params.size ?? [1, 1, 1];
+      const [x, y, z = 0] = t.params.at ?? [0, 0, 0];
+      // a cloud has its middle at "at" and one number as its size; the arc ends at the cloud, where it hovers
+      if (t.kind === 'cloud') { params[k] = [x, y, t.params.style === 'floor' ? 0 : t.params.lift ?? 1.6]; continue; }
+      const [w, d, h] = t.params.size ?? [1, 1, 1];
       params[k] = [x + w / 2, y + d / 2, z + h];
     }
     // "for": "<id>" attaches a tag to a box (after "on", so it follows the box onto a platform)

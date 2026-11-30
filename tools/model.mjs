@@ -33,7 +33,7 @@
 //              watts: 980 (= max) | { typ: 620, max: 980 } = the consumption of ONE device in W; source: "…" | { watts: "…",
 //              "ports.nic1": "…" } = where values come from ("manual": by hand; never in anything made for outside). Members
 //              override single values. Totals per rack and site, findings, the inventory: engine/power.mjs, docs/bom.md
-//   rackShow:  { "pdus": false, "feeds": false, "totals": true, "watts": true }   what the rack pictures show: all PDUs (the
+//   rackShow:  { "pdus": false, "feeds": false, "totals": true, "watts": true, "assumed": false }   what the rack pictures show: all PDUs (the
 //              ones in rack units keep their units, drawn like empty ones) and the marks A / B on the power supplies (both
 //              true without it); a box with the totals of each rack, the consumption beside each device (both false)
 //   rackSides: "front" (default) | "rear" (also rack-<site>-rear, racks-rear) | "both" (also rack-<site>-both, racks-both:
@@ -303,7 +303,7 @@ export function devicePorts(M) {
   for (const d of M.devices) for (const m of d.members) {
     const io = ioOf(d, m);
     if (!d.t.rack && io === undefined) continue;
-    out[m.id] = { type: d.type, ...itemPorts({ ...baseOf(d), io }, `model: device "${m.id}"`), ...(m.mount ?? d.mount ? { mount: m.mount ?? d.mount } : {}), ...(m.feed ?? d.feed ? { feed: m.feed ?? d.feed } : {}), ...(maxOf(d, m) ? { max: maxOf(d, m) } : {}),
+    out[m.id] = { type: d.type, ...itemPorts({ ...baseOf(d), io, assume: M.rackShow?.assumed }, `model: device "${m.id}"`), ...(m.mount ?? d.mount ? { mount: m.mount ?? d.mount } : {}), ...(m.feed ?? d.feed ? { feed: m.feed ?? d.feed } : {}), ...(maxOf(d, m) ? { max: maxOf(d, m) } : {}),
       ...(wattsOf(d, m) ? { watts: wattsOf(d, m) } : {}), ...(powerOf(d, m) ? { power: powerOf(d, m) } : {}) };
   }
   return out;

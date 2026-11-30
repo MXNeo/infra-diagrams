@@ -185,3 +185,8 @@ Approvals from the review (newest at the bottom). `tools/promote.mjs` appends on
 - Whiteboard, section **Power**: supplies, rated power, plug, redundancy, typical and maximum consumption, the result as a sentence; wrong and contradicting values are said at their field and stay in the drawing. Values entered by hand get the source "manual". "Without power data" in Issues leads there.
 - Whiteboard, view **Inventory**: all devices per site with the sums per site, device group and rack, search, sort, columns, selection shared with the panel, double-click to the rack, CSV and Markdown.
 - Whiteboard: **Show: Totals, Watts** in Racks (no undo steps; also in SVG, PNG and Visio), occupancy, power and loss of a feed in the panel of a rack, **Existing device…** (type, name, build, power, place in three steps), Transfer build in the context menu; a copy of a device with hardware is entered by hand.
+
+## 1.9.1
+- Nothing assumed: `"rackShow": { "assumed": false }` (or `--rack-show no-assumed`, or **Show: Assumed** in the Racks view of the whiteboard, beside Rear and Both) leaves out what nobody gave: no usual ports and power supplies of a type, in no picture, panel, inventory, interactive page or Visio file, also for devices added in the whiteboard later. The drawn front of a generic switch or firewall stays. Without the key everything stays byte-identical.
+- Fixed: a relation to a cloud (internet, WAN) stopped the 3D picture with "number 3.2 is not iterable". The arc ends at the cloud.
+- Fixed: a relation without a `type` stopped the German interactive page ("Cannot read properties of undefined").
