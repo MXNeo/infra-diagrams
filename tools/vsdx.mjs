@@ -24,8 +24,11 @@
 //   iso  (and the iso rack style): the drawn SVG (build(scene, { ids: true })) converted shape by shape: faces as
 //        polygons, lines as polylines, texts as text shapes, one Visio group per scene node (data-id), glows and
 //        shadows (blur filters) left out.
+// Pictures on the iso faces (brand fronts, logos, own images; skewed) are rendered to PNG like the 2D fronts, each over
+// its bounding box with a transparent surround, and placed in the order of the drawing.
 // Coordinates: 96 px = 1 inch, origin bottom left (y flipped), page = the SVG's viewBox; the rendered background
-// colour lies on a background page. Output is deterministic (fixed timestamps, stable order); with images it also
+// colour is the lowest shape of each page, on its own layer "Background" (selectable, deletable; --background off: none
+// on light designs). Output is deterministic (fixed timestamps, stable order); with images it also
 // depends on the local browser's rasteriser.
 //
 // Editor: tools/edit.mjs exportAll() writes one document with a page per view (diagram-<audience>.vsdx).
@@ -771,6 +774,9 @@ export function parseXml(s) {
 const unxml = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'")
   .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16))).replace(/&amp;/g, '&');
 
+// a parsed element back to XML (attribute values and text escaped again)
+const xmlOf = el => (el.tag === '#text' ? esc(el.text) : `<${el.tag}${Object.entries(el.attrs).map(([k, v]) => ` ${k}="${esc(v)}"`).join('')}` + (el.kids.length ? `>${el.kids.map(xmlOf).join('')}</${el.tag}>` : '/>'));
+
 const mul = (A, B) => [A[0] * B[0] + A[2] * B[1], A[1] * B[0] + A[3] * B[1], A[0] * B[2] + A[2] * B[3], A[1] * B[2] + A[3] * B[3], A[0] * B[4] + A[2] * B[5] + A[4], A[1] * B[4] + A[3] * B[5] + A[5]];
 const app = (m, [x, y]) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
 function transformOf(s) {
@@ -828,10 +834,15 @@ function flattenPath(d) {
 // the engine's SVG as primitives, grouped per scene node (data-id / data-n) in drawing order:
 // [{ key, name, prims: [{ pts, closed, st } | { ell, st } | { text, x, y, size, color, opacity, bold, anchor, angle } | { image, x, y, w, h }] }]
 // (shared with tools/excalidraw.mjs)
-export function svgPrims(svg, { minSize = 1.2, warn = () => {} } = {}) {
+// rasters (an array): pictures a Visio picture cannot show as they are (an <image> on a skewed face, a non-PNG <image>,
+// <use> of a defined image, a nested <svg> crop) are collected there as { item, svg, x, y, w, h } (the element in its
+// place, bounding box in px of the drawing; the form of pageFronts, so renderFronts draws them) and stand in the
+// primitives as { raster, x, y, w, h }; without it they are left out
+export function svgPrims(svg, { minSize = 1.2, warn = () => {}, rasters } = {}) {
   const root = parseXml(svg), svgEl = root.kids.find(k => k.tag === 'svg');
-  const grads = {}, skipped = {};
+  const grads = {}, skipped = {}, ids = {};
   const walkDefs = n => { for (const k of n.kids ?? []) {
+    if (k.attrs?.id) ids[k.attrs.id] = k;
     if (/Gradient$/.test(k.tag) && k.attrs.id) {
       const stops = k.kids.filter(s => s.tag === 'stop').map(s => hex(s.attrs['stop-color'] ?? '#000000'));
       if (stops.length) grads[k.attrs.id] = stops.length === 1 ? stops[0] : mixHex(stops[0], stops.at(-1), 0.5);
@@ -871,8 +882,34 @@ export function svgPrims(svg, { minSize = 1.2, warn = () => {} } = {}) {
         continue;
       }
       if (k.tag === 'g' || k.tag === 'a') { walk(k, s); continue; }
+      if (rasters && raster(k, st, s)) continue;
       prim(k, s);
     }
+  }
+  // a picture as a raster (see rasters above): true when taken
+  function raster(k, st, s) {
+    const a = k.attrs, n = v => +(v ?? 0), m = s.m;
+    let box = null;
+    if (k.tag === 'image') {
+      const png = /^data:image\/png;base64,/.test(a.href ?? a['xlink:href'] ?? '');
+      if (png && Math.abs(m[1]) < 1e-9 && Math.abs(m[2]) < 1e-9) return false;   // a plain picture (prim)
+      box = [n(a.x), n(a.y), n(a.width), n(a.height)];
+    } else if (k.tag === 'svg') box = [n(a.x), n(a.y), n(a.width), n(a.height)];
+    else if (k.tag === 'use') {
+      const ref = ids[String(a.href ?? a['xlink:href'] ?? '').replace(/^#/, '')];
+      if (!ref || ref.tag !== 'image') return false;
+      box = [n(a.x) + n(ref.attrs.x), n(a.y) + n(ref.attrs.y), n(ref.attrs.width), n(ref.attrs.height)];
+    } else return false;
+    if (s.opacity < 0.04 || !(box[2] > 0 && box[3] > 0)) return true;
+    const c = [[box[0], box[1]], [box[0] + box[2], box[1]], [box[0] + box[2], box[1] + box[3]], [box[0], box[1] + box[3]]].map(p => app(m, p));
+    const x0 = Math.min(...c.map(p => p[0])), y0 = Math.min(...c.map(p => p[1])), x1 = Math.max(...c.map(p => p[0])), y1 = Math.max(...c.map(p => p[1]));
+    if (Math.max(x1 - x0, y1 - y0) < minSize) return true;
+    // the element as it is (its own transform and opacity), inside the transform and opacity of its parents
+    const op = st.opacity < 1 ? ` opacity="${num(st.opacity)}"` : '';
+    const r = { item: rasters.length, svg: `<g transform="matrix(${st.m.map(num).join(' ')})"${op}>${xmlOf(k)}</g>`, x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+    rasters.push(r);
+    emit(s.inNode, { raster: r, x: r.x, y: r.y, w: r.w, h: r.h });
+    return true;
   }
   function prim(k, s) {
     const a = k.attrs, n = v => +(v ?? 0), m = s.m;
@@ -929,20 +966,23 @@ export function svgPrims(svg, { minSize = 1.2, warn = () => {} } = {}) {
   return groups;
 }
 
-function svgToSheets(page, svg, { minSize = 1.2 } = {}) {
-  const groups = svgPrims(svg, { minSize, warn: page.warn });
+// groups: svgPrims(…) of the drawing; images: Map(raster item -> PNG bytes) for its rasters
+function svgToSheets(page, groups0, { images } = {}) {
+  const groups = groups0.map(g => ({ ...g, prims: g.prims.filter(p => !p.raster || images?.get(p.raster.item)) }));
 
   // primitives -> sheets; one Visio group per scene node with more than one part
   const bboxOf = p => p.pts ? [Math.min(...p.pts.map(q => q[0])), Math.min(...p.pts.map(q => q[1])), Math.max(...p.pts.map(q => q[0])), Math.max(...p.pts.map(q => q[1]))]
     : p.ell ? [p.ell.cx - p.ell.rx, p.ell.cy - p.ell.ry, p.ell.cx + p.ell.rx, p.ell.cy + p.ell.ry]
-    : p.image ? [p.x, p.y, p.x + p.w, p.y + p.h]
+    : p.image || p.raster ? [p.x, p.y, p.x + p.w, p.y + p.h]
     : (() => { const w = textW(page, p.text, p.size) + 6, h = p.size * 1.5, x0 = p.anchor === 'start' ? p.x : p.anchor === 'end' ? p.x - w : p.x - w / 2; return [x0, p.y - h / 2, x0 + w, p.y + h / 2]; })();
   const sheetOf = (p, i, parent, base) => {
     if (p.text != null) return label(page, p.text, p.x, p.y, { size: p.size, color: p.color, bold: p.bold, anchor: p.anchor, opacity: p.opacity < 1 ? p.opacity : undefined, parent, angle: p.angle, name: `${base} text` });
     let sh;
-    if (p.image) {
+    if (p.image || p.raster) {
+      const png = p.image ?? images?.get(p.raster.item);
+      if (!png) return null;
       sh = box(page, new Sheet(page, { name: `${base} image`, type: 'Foreign' }), p.x, p.y, p.w, p.h, parent);
-      sh.foreign = page.image(p.image);
+      sh.foreign = page.image(png);
       sh.set('ImgOffsetX', 0, 'ImgWidth*0').set('ImgOffsetY', 0, 'ImgHeight*0').set('ImgWidth', sh.w, 'Width*1').set('ImgHeight', sh.h, 'Height*1');
       look(page, sh, {});
     } else if (p.ell) {
@@ -1039,6 +1079,10 @@ function pageSheet(p, extra = '') {
     `<Cell N="DrawingSizeType" V="0"/><Cell N="DrawingScaleType" V="0"/><Cell N="InhibitSnap" V="0"/><Cell N="UIVisibility" V="0"/>` +
     `<Cell N="PageLockReplace" V="0"/><Cell N="PageLockDuplicate" V="0"/><Cell N="RouteStyle" V="1"/>${extra}</PageSheet>`;
 }
+// the page's layers (Layer section of its PageSheet): [{ name, nameU }]; a shape joins one with LayerMember = its index
+const layerSection = p => (p.layers?.length ? '<Section N="Layer">' + p.layers.map((l, i) => `<Row IX="${i}"><Cell N="Name" V="${esc(l.name)}"/><Cell N="Color" V="255"/>` +
+  `<Cell N="Status" V="0"/><Cell N="Visible" V="1"/><Cell N="Print" V="1"/><Cell N="Active" V="0"/><Cell N="Lock" V="0"/><Cell N="Snap" V="1"/><Cell N="Glue" V="1"/>` +
+  `<Cell N="NameUniv" V="${esc(l.nameU)}"/><Cell N="ColorTrans" V="0"/></Row>`).join('') + '</Section>' : '');
 function pageXml(p) {
   const shapes = p.shapes.map(s => s.xml()).join('');
   return xmlHead + `<PageContents xmlns="${NS}" xmlns:r="${NS_R}" xml:space="preserve">` + (shapes ? `<Shapes>${shapes}</Shapes>` : '') +
@@ -1072,25 +1116,14 @@ export function packageEntries(pages, { title = 'infra-diagrams export' } = {}) 
   let n = 0, img = 0, pid = 0;
   const fonts = [...new Set(pages.map(p => p.font))];
   for (const p of pages) {
-    // foreground page, then its background page (rendered background colour)
-    const fg = ++n, bg = p.background ? ++n : null, fgId = pid++, bgId = bg ? pid++ : null;
+    const fg = ++n, fgId = pid++;
     const rels = p.images.map((png, i) => { const name = `image${++img}.png`; files.push([`visio/media/${name}`, png]); return [`rId${i + 1}`, REL.image, `../media/${name}`]; });
     files.push([`visio/pages/page${fg}.xml`, pageXml(p)]);
     if (rels.length) files.push([`visio/pages/_rels/page${fg}.xml.rels`, relsXml(rels)]);
     over.push([`/visio/pages/page${fg}.xml`, CT.page]);
     pageRels.push([`rId${fg}`, REL.page, `page${fg}.xml`]);
-    pageEntries.push(`<Page ID="${fgId}" NameU="${esc(p.name)}" Name="${esc(p.name)}"${bg ? ` BackPage="${bgId}"` : ''} ViewScale="-1" ViewCenterX="${num(p.W / PX / 2)}" ViewCenterY="${num(p.H / PX / 2)}">` +
-      `${pageSheet(p)}<Rel r:id="rId${fg}"/></Page>`);
-    if (bg) {
-      const b = new Page(`${p.lang === 'de' ? 'Hintergrund' : 'Background'} ${p.name}`, 'background', { W: p.W, H: p.H, X0: p.X0, Y0: p.Y0, fw: p.fw, font: p.font, warn: p.warn });
-      const r = box(b, new Sheet(b, { name: 'Background' }), p.X0, p.Y0, p.W, p.H);
-      r.sections.push(geoRect()); look(b, r, { fill: p.background }); r.set('LockSelect', 1);
-      b.add(r);
-      files.push([`visio/pages/page${bg}.xml`, pageXml(b)]);
-      over.push([`/visio/pages/page${bg}.xml`, CT.page]);
-      pageRels.push([`rId${bg}`, REL.page, `page${bg}.xml`]);
-      pageEntries.push(`<Page ID="${bgId}" NameU="${esc(b.name)}" Name="${esc(b.name)}" Background="1">${pageSheet(b)}<Rel r:id="rId${bg}"/></Page>`);
-    }
+    pageEntries.push(`<Page ID="${fgId}" NameU="${esc(p.name)}" Name="${esc(p.name)}" ViewScale="-1" ViewCenterX="${num(p.W / PX / 2)}" ViewCenterY="${num(p.H / PX / 2)}">` +
+      `${pageSheet(p, layerSection(p))}<Rel r:id="rId${fg}"/></Page>`);
   }
   const pagesXml = xmlHead + `<Pages xmlns="${NS}" xmlns:r="${NS_R}" xml:space="preserve">${pageEntries.join('')}</Pages>`;
   const core = xmlHead + '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" ' +
@@ -1150,34 +1183,59 @@ export function pageBuild(scene, audience) {
 }
 // the device fronts of a native page that become pictures: [{ item, svg, x, y, w, h }] in px of the drawing
 export const pageFronts = geo => geo.items.filter(i => (i.kind === 'device' || i.kind === 'pdu' || (i.kind === 'item' && !i.blank)) && i.front).map(i => ({ item: i, svg: i.front, x: i.x, y: i.y, w: i.w, h: i.hpx ?? i.h }));
+// what of a page's drawing becomes pictures, in the same form: native pages their device fronts, drawn pages (iso, iso
+// racks) the pictures on the box faces (brand fronts, logos, own images: skewed, so no plain Visio picture; svgPrims)
+export const pageRasters = out => {
+  if (out.geometry) return pageFronts(out.geometry);
+  const rasters = [];
+  svgPrims(out.svg, { rasters });
+  return rasters;
+};
+// the background of a page: an ordinary rectangle at the very bottom of the page, on its own layer "Background"
+// ("Hintergrund"), so it can be selected and deleted or recoloured (or hidden / locked in the layer dialog); only its
+// position and size are locked, so it does not shift by accident
+function backgroundSheet(page, colour) {
+  const name = page.lang === 'de' ? 'Hintergrund' : 'Background';
+  page.layers = [{ name, nameU: 'Background' }];
+  const r = box(page, new Sheet(page, { name }), page.X0, page.Y0, page.W, page.H);
+  r.sections.push(geoRect()); look(page, r, { fill: colour });
+  r.set('LockMoveX', 1).set('LockMoveY', 1).set('LockWidth', 1).set('LockHeight', 1).set('LockRotate', 1).set('LayerMember', '0');
+  return page.add(r);
+}
 // frontImages (the browser): (page name, fronts) -> Map(item -> PNG bytes), instead of the local PNG renderer
+// background false: a white page (no background shape), except where the design draws light text on a dark page
 export function scenePage(name, scene, { audience = 'extern', images = 'auto', background = true, font, warn = () => {}, frontImages } = {}) {
   const { view, out } = pageBuild(scene, audience);
   const vb = out.svg.match(/viewBox="([^"]+)"/)[1].split(/[\s,]+/).map(Number);
   const geo = out.geometry, native2 = !!geo;
   const bgCol = out.svg.match(/^<svg[^>]*><rect x="[^"]*" y="[^"]*" width="[^"]*" height="[^"]*" fill="([^"]+)"/)?.[1];
-  // the language of the scene: page name of a view, labels of the shape data (their row names stay), background page
+  // the language of the scene: page name of a view, labels of the shape data (their row names stay), background shape
   const lang = languageOf(scene.language) ?? 'en', pageName = lang === 'en' ? name : { '2d': '2D', iso: '3D', racks: 'Racks' }[name] ?? name;
   const page = new Page(pageName, view, { X0: vb[0], Y0: vb[1], W: vb[2], H: vb[3], fw: geo?.fw ?? 1, font: fontOf(geo?.font ?? { family: 'Bahnschrift', stretch: '75%' }, font), warn });
   page.lang = lang;
-  page.background = background ? hex(geo?.background ?? bgCol ?? null) : null;
+  const bg = hex(geo?.background ?? bgCol ?? null);
+  // (light text on a white page cannot be read: the dark background stays; it can still be deleted in Visio)
+  if (bg && !background && lumaOf(bg) <= 0.6) warn('background kept: this design draws light text on a dark page (a white page needs a light design, e.g. classic)');
+  page.background = bg && (background || lumaOf(bg) <= 0.6) ? bg : null;
+  if (page.background) backgroundSheet(page, page.background);
   const stats = { view, mode: native2 ? 'native' : 'svg', images: 0 };
+  // pictures: the device fronts (native pages) or the pictures on the faces (drawn pages), rendered to PNG
+  const rasters = native2 ? pageFronts(geo) : [];
+  const groups = native2 ? null : svgPrims(out.svg, { minSize: 1.2, warn, rasters });
   let imgs = null;
-  if (native2 && images !== 'off') {
-    const fronts = pageFronts(geo);
-    if (fronts.length && frontImages) { imgs = frontImages(name, fronts); stats.images = imgs.size; }
-    else if (fronts.length) {
-      const b = pngBackend();
-      if (b.name) {
-        try { imgs = renderFronts(out.svg, fronts); stats.images = imgs.size; }
-        catch (e) { if (images === 'on') throw e; warn(`images left out: ${e.message.split('\n')[0]}`); }
-      } else if (images === 'on') throw new Error(`--images on: ${b.reason}`);
-      else warn(`images left out (no PNG renderer: ${b.reason.split(';')[0]}); devices are plain rectangles`);
-    }
+  if (rasters.length && images === 'off') { if (!native2) warn(`${rasters.length} pictures on the faces left out (--images off)`); }
+  else if (rasters.length && frontImages) { imgs = frontImages(name, rasters); stats.images = imgs.size; }
+  else if (rasters.length) {
+    const b = pngBackend();
+    if (b.name) {
+      try { imgs = renderFronts(out.svg, rasters); stats.images = imgs.size; }
+      catch (e) { if (images === 'on') throw e; warn(`images left out: ${e.message.split('\n')[0]}`); }
+    } else if (images === 'on') throw new Error(`--images on: ${b.reason}`);
+    else warn(`images left out (no PNG renderer: ${b.reason.split(';')[0]}); ${native2 ? 'devices are plain rectangles' : 'the faces show no pictures'}`);
   }
   if (native2 && view === '2d') export2d(page, geo, { images: imgs });
   else if (native2) exportRack(page, geo, { images: imgs, legend: rackLegend(scene, geo) });
-  else svgToSheets(page, out.svg);
+  else svgToSheets(page, groups, { images: imgs });
   for (const w of out.warnings ?? []) warn(w);
   const count = list => list.reduce((a, s) => a + 1 + (s.children ? count(s.children) : 0), 0);
   stats.shapes = count(page.shapes); stats.connectors = page.connects.length;
@@ -1200,13 +1258,11 @@ export function toVsdx(scenes, opts = {}) {
 // ---------- browser ----------
 // the whole document built in the page (whiteboard Export › Visio): fronts rasterised by the browser (one canvas per
 // page, cropped like renderFronts), parts deflated with CompressionStream('deflate-raw'). Async; returns the bytes.
-//   scenes: [{ name, scene }], opts: { audience, images: 'auto' | 'off', title }
+//   scenes: [{ name, scene }], opts: { audience, images: 'auto' | 'off', background (default true), title }
 export async function vsdxInBrowser(scenes, opts = {}) {
   const scale = 2, pre = new Map(), warnings = [];
   if (opts.images !== 'off') for (const { name, scene } of scenes) {
-    const { out } = pageBuild(scene, opts.audience ?? 'extern'), geo = out.geometry;
-    if (!geo) continue;
-    const fronts = pageFronts(geo);
+    const { out } = pageBuild(scene, opts.audience ?? 'extern'), fronts = pageRasters(out);
     if (!fronts.length) continue;
     try {
       const { vb, sheet } = frontSheet(out.svg, fronts), url = URL.createObjectURL(new Blob([sheet], { type: 'image/svg+xml' }));
@@ -1227,7 +1283,7 @@ export async function vsdxInBrowser(scenes, opts = {}) {
   }
   const frontImages = (name, fronts) => new Map(fronts.map((f, i) => [f.item, (pre.get(name) ?? [])[i]]).filter(([, p]) => p));
   const pages = [], list = scenes.map(({ name, scene }, i) => {
-    const r = scenePage(name ?? `Page-${i + 1}`, scene, { audience: opts.audience ?? 'extern', images: opts.images ?? 'auto', frontImages, warn: m => warnings.push(`${name}: ${m}`) });
+    const r = scenePage(name ?? `Page-${i + 1}`, scene, { audience: opts.audience ?? 'extern', images: opts.images ?? 'auto', background: opts.background ?? true, frontImages, warn: m => warnings.push(`${name}: ${m}`) });
     pages.push({ name, ...r.stats });
     return r.page;
   });

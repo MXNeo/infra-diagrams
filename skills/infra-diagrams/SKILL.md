@@ -380,8 +380,10 @@ use `--embed` (whole library inside the page) unless the user explicitly asks fo
 
 When the user wants to keep editing in Microsoft Visio: `node infra-diagrams.mjs vsdx export <2d.json> [<iso.json>
 <racks.json> …] --out <name>.vsdx --json` writes one `.vsdx` with a page per scene (2D and rack as native shapes
-with glued connectors, iso as polygons; default audience `extern`; device fronts as pictures only where a PNG
-renderer exists, otherwise plain shapes). `vsdx check <name>.vsdx` checks the package structurally. Tell the user it is a first version, checked
+with glued connectors, iso as polygons; default audience `extern`; device fronts as pictures, also on the 3D faces,
+only where a PNG renderer exists, otherwise plain shapes). The background colour is the lowest shape of each page,
+on its own layer "Background": the user can delete or recolour it in Visio; `--background off` gives a white page
+for light designs (classic) only, a dark design keeps it. `vsdx check <name>.vsdx` checks the package structurally. Tell the user it is a first version, checked
 structurally but not yet confirmed in Visio itself; it is less detailed than the SVG/PNG (no glows, the iso page is
 drawn shapes, not devices). The whiteboard page builds the same document itself (**Export › Visio (.vsdx)**); a page
 built with `--audience extern` never carries library or stencil fronts into it.

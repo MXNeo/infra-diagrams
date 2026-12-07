@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Architecture Whiteboard</title>
 <style>
-:root{--bg:#FFFFFF;--panel:#FFFFFF;--ink:#1F2937;--muted:#6B7280;--faint:#98A2B3;--line:#E3E6EA;--soft:#F2F4F7;--accent:#4F6BED;--accent-soft:#E9EDFD;--danger:#D92D20;--ok:#067647;--ok-soft:#ECFDF3;--warn:#B54708;--warn-soft:#FFFAEB;--sheet:0px}
+:root{--bg:#FFFFFF;--panel:#FFFFFF;--ink:#1F2937;--muted:#6B7280;--faint:#667085;--pale:#98A2B3;--line:#E3E6EA;--soft:#F2F4F7;--accent:#4F6BED;--accent-soft:#E9EDFD;--danger:#D92D20;--ok:#067647;--ok-soft:#ECFDF3;--warn:#B54708;--warn-soft:#FFFAEB;--sheet:0px}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;font:13px/1.35 "Segoe UI",system-ui,-apple-system,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg)}
 #stage{position:fixed;inset:0;touch-action:none}
@@ -260,19 +260,21 @@ kbd:empty{display:none}kbd{font:10.5px inherit;font-family:inherit;color:var(--m
 .ptr .pk{width:11px;height:11px;border:0;border-radius:3px;padding:0;cursor:pointer}.ptr .px{border:0;background:none;color:var(--muted);cursor:pointer;padding:0;font:inherit;font-size:14px;line-height:1}.ptr .px:hover{color:var(--danger)}
 .ptn,.pte{grid-column:2 / -1;font-size:11px;color:var(--muted);overflow-wrap:anywhere;padding-left:5px}.ptn b{color:var(--accent)}.ptn i{font-style:normal;margin-left:6px;color:var(--accent);background:var(--accent-soft);border-radius:8px;padding:0 5px;white-space:nowrap}
 .pte{color:var(--danger)}.ptr.bad{border-color:var(--danger)}.ptr.bad input:not([readonly]){border-color:#FDA29B}.ptr.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
-.ptr.st-p input,.row input.pale{color:var(--faint)}.ptr.st-p .pk{opacity:.45}.ptr.st-x input{color:var(--faint);text-decoration:line-through}.ptr.st-p .ptn i,.ptr.st-x .ptn i{color:var(--muted);background:var(--soft)}
+.ptr.st-p input,.row input.pale{color:var(--pale)}.ptr.st-p .pk{opacity:.45}.ptr.st-x input{color:var(--faint);text-decoration:line-through}.ptr.st-p .ptn i,.ptr.st-x .ptn i{color:var(--muted);background:var(--soft)}
 .ptonly{border-top:1px solid var(--line);padding-top:8px;margin-top:8px}.chk .mut{color:var(--muted)}
 .pfr{display:grid;grid-template-columns:12px 56px 8px minmax(0,1fr) 18px;gap:3px 5px;align-items:center;padding:4px 5px;border:1px solid var(--line);border-radius:7px;margin:0 0 4px}.pfr.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
 .pfr input,.pfr select{min-width:0;border:1px solid var(--line);border-radius:5px;padding:3px 5px;font:inherit;font-size:12px;background:#fff;color:var(--ink)}.pfr input:focus,.pfr select:focus{outline:none;border-color:var(--accent)}.pfr input[type=text]{grid-column:2 / -2}
 .pfr .pk{width:11px;height:11px;border:0;border-radius:3px;padding:0;cursor:pointer}.pfr span.pk{cursor:default}.pfr .px,.pdr .px{border:0;background:none;color:var(--muted);cursor:pointer;padding:0;font:inherit;font-size:14px;line-height:1}.pfr .px:hover,.pdr .px:hover{color:var(--danger)}
-.pale,.pfr .pale{color:var(--faint)}.row select.plug{flex:1 1 60px}.row input.plug{flex:1 1 50px}
+.pale,.pfr .pale{color:var(--pale)}.row select.plug{flex:1 1 60px}.row input.plug{flex:1 1 50px}
 .pdr{display:flex;align-items:center;gap:2px}.pdr .li{flex:1;min-width:0}.pdr .px{flex:none;width:20px;height:24px}.pdr .li .grow{white-space:normal}.li .grow .det{display:block;color:var(--muted);font-size:11px;overflow-wrap:anywhere}.li .off{color:var(--muted);background:var(--soft);border-radius:8px;padding:0 5px;white-space:nowrap}
 @media (max-width:480px){#rvbar{flex-wrap:wrap;max-width:calc(100vw - 20px)}}
 #rvbar .rvs{display:inline-flex;align-items:center;gap:8px;margin-left:8px;padding:0 8px 0 10px;border-left:1px solid var(--line);font-size:12px;color:var(--muted)}#rvbar .rvs label{display:inline-flex;align-items:center;gap:4px;color:var(--ink);cursor:pointer;white-space:nowrap}#rvbar .rvs input{margin:0;accent-color:var(--accent)}
 .li .rku{flex:none;width:54px;color:var(--muted);font-variant-numeric:tabular-nums}
 #evmsg{position:fixed;left:50%;bottom:calc(16px + var(--sheet));transform:translateX(-50%);color:#E6EDF5;background:rgba(18,26,35,.92);border:1px solid #2A333E;border-radius:8px;padding:6px 12px;font-size:12px;z-index:3;max-width:calc(100vw - 32px);width:max-content;text-align:center}
 #evmsg:empty{display:none}#evmsg.err{color:#FFB4B4;border-color:#F04A4A}
-body.viewing #toolbar,body.viewing #bottombar,body.viewing #hint,body.viewing #pill{visibility:hidden}
+body.viewing #toolbar,body.viewing:not(.evbar) #bottombar,body.viewing #hint,body.viewing #pill{visibility:hidden}
+/* 3D and Racks: the bottom bar has only zoom and fit (and undo / redo in a tiny window) */
+body.evbar #b-layers,body.evbar #b-help,body.evbar:not(.tiny) #bottombar .sep,body.evbar #bottombar .sep.bb-ur{display:none}
 body.dark,body.dark #stage{background:#0B1016}
 /* narrow window: the panel is a bottom sheet (collapsed to its tabs at first), the bars stay above it */
 body.narrow #panel{left:10px;right:10px;top:auto;bottom:10px;width:auto;height:min(52vh,460px)}
@@ -297,7 +299,7 @@ body.b1:not(.tiny) .status .t{display:none}body.b1 .status{min-width:0}body.b2 #
 .pop .mkscope{max-height:240px;overflow:auto}.pop .mkn{margin:2px 8px 4px;max-width:320px}.sb .mkso{display:block;padding:4px 2px;font-size:12px}
 /* build, power, inventory */
 .scope{background:#FFF8EB;border:1px solid #FEDF89;border-radius:8px;padding:6px 8px;margin:2px 0 8px;font-size:12px;color:#93370D;display:flex;flex-wrap:wrap;gap:5px;align-items:center}.scope .seg{background:#fff;max-width:100%}.scope .seg button{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.scope .sown{flex-basis:100%}.scope .seg button.on{background:#FEF0C7;color:#93370D}
-.pill{display:inline-block;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom;font-size:11px;line-height:16px;border-radius:8px;padding:0 7px;background:var(--soft);color:#475467;font-weight:400}.pill.doc{background:#EEF2FF;color:#3538CD}.pill.hand{background:#FEF0C7;color:#93370D}.pill.own{background:#FFF6ED;color:#B93815}.pill.bad{background:#FEE4E2;color:#B42318}.pill.pale{color:#667085}
+.pill{display:inline-block;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom;font-size:11px;line-height:16px;border-radius:8px;padding:0 7px;background:var(--soft);color:#475467;font-weight:400}.pill.doc{background:#EEF2FF;color:#3538CD}.pill.hand{background:#FEF0C7;color:#93370D}.pill.own{background:#F2F4F7;color:#475467}.pill.bad{background:#FEE4E2;color:#B42318}.pill.pale{color:#667085}
 .sbad{color:var(--danger);font-weight:600}.ferr{color:var(--danger);font-size:12px;margin:2px 0 5px;overflow-wrap:anywhere}input.bad,select.bad{border-color:var(--danger)!important}
 .cardx{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 24px 24px;align-items:start;border:1px solid var(--line);border-radius:8px;margin:0 0 6px;padding:0 3px 0 5px;background:#fff;overflow:hidden}.cardx .cb{position:absolute;left:0;top:0;bottom:0;width:4px}.cardx.pale{border-style:dashed}.cardx.pale .cb{opacity:.45}.cardx.pale .ct{color:#667085;font-weight:400}.cardx.open{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}.cardx.sel:not(.open){border-color:var(--accent)}.cardx.bad{border-color:var(--danger)}
 .cardx .cm{display:block;border:0;background:none;text-align:left;font:inherit;padding:6px 4px 6px 8px;cursor:pointer;color:var(--ink);min-width:0}.cardx .ct{display:block;font-weight:600;overflow-wrap:anywhere}.cardx .cs{display:block;font-size:12px;color:var(--muted);margin-top:1px}.cardx .cs .own{color:#93370D}.cardx s{color:#667085}
@@ -305,6 +307,7 @@ body.b1:not(.tiny) .status .t{display:none}body.b1 .status{min-width:0}body.b2 #
 .cedit{grid-column:1 / -1;padding:2px 6px 6px 8px;min-width:0}.citem+.citem{border-top:1px solid var(--line);padding-top:6px;margin-top:6px}.crow{display:flex;gap:6px;align-items:center;margin:0 0 5px;flex-wrap:wrap}.crow .cl{width:52px;color:var(--muted);font-size:12px}.crow .ck{width:92px;font-size:12px;color:var(--muted)}
 .crow input,.crow select,.prow input,.prow select{border:1px solid #98A2B3;border-radius:6px;padding:4px 7px;font:inherit;background:#fff;color:var(--ink);min-height:28px;min-width:0;flex:1 1 70px}.crow input:focus,.crow select:focus,.prow input:focus,.prow select:focus{outline:none;border-color:var(--accent)}.crow input.num,.prow input.num{flex:0 0 60px;width:60px}.prow input.n2{flex-basis:46px;width:46px;padding-right:2px}.crow .u,.prow .u{font-size:12px;color:var(--muted)}.crow .names{flex:1 1 90px;overflow-wrap:anywhere}.prow input.pale{color:#667085}
 .prow{display:flex;gap:4px;align-items:center;margin:0 0 5px}.prow .pl{width:70px;flex:none;color:var(--muted);font-size:12px}.prow input.n3{flex-basis:54px;width:54px;padding-right:2px}.prow select.plug2{flex:1 1 62px;max-width:90px;padding:4px 0}.psub{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px;min-width:0;margin:-3px 0 6px 74px}.psub:empty{display:none}.psub .mut,.cardx .mut{color:#667085}
+.sinfo{font-size:12px;color:#475467;margin:-3px 0 8px;line-height:1.45;overflow-wrap:anywhere}.sinfo .pill{vertical-align:baseline}.cx.pb{width:20px;height:20px;font-size:14px;color:#667085;margin-left:2px}.cx.pb:hover{color:var(--ink)}.cardx.ob{grid-template-columns:minmax(0,1fr) 20px 24px 24px}.cardx>.cx.pb{margin-top:7px}.sopen{color:var(--muted)}.invnote.quiet{background:var(--soft);color:#475467}
 .pres{border-radius:7px;padding:6px 9px;font-size:12px;margin:4px 0;background:var(--soft);color:#344054}.pres.ok{background:var(--ok-soft);color:var(--ok)}.pres.warn{background:var(--warn-soft);color:var(--warn)}
 .rkd{padding:10px 12px;border-bottom:1px solid var(--line);font-size:12px}.rkd .mut{color:var(--muted)}.rkl{display:flex;justify-content:space-between;gap:8px;font-size:13px;margin-top:3px}.rkbar{height:6px;border-radius:3px;background:var(--soft);overflow:hidden;margin:4px 0 6px}.rkbar i{display:block;height:100%;background:#6C83F2}.rkd .rkw{color:var(--warn)}
 #inventory{font-size:13px}table.inv{border-collapse:separate;border-spacing:0;width:100%;min-width:880px}table.inv th{position:sticky;top:0;z-index:1;background:#fff;text-align:left;font-weight:500;border-bottom:1px solid var(--line);padding:0}table.inv th button{border:0;background:none;font:inherit;font-size:12px;color:#475467;padding:9px 10px;cursor:pointer;width:100%;text-align:inherit;white-space:nowrap}table.inv th button:hover{background:var(--soft)}table.inv td{padding:6px 10px;border-bottom:1px solid #EEF0F3;vertical-align:top}table.inv td:first-child,table.inv td:nth-child(3){white-space:nowrap}table.inv .r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -981,7 +984,9 @@ function segDist(p, a, b){ const dx=b.x-a.x, dy=b.y-a.y, L=dx*dx+dy*dy; let t = 
 function polyDist(p, pts){ let d=Infinity; for(let i=1;i<pts.length;i++) d=Math.min(d, segDist(p,pts[i-1],pts[i])); return d; }
 function dashArr(dash, w){ w = w || 2; if(dash==='dashed') return `stroke-dasharray="${r1(w*4)} ${r1(w*2.6)}"`; if(dash==='dotted') return `stroke-dasharray="0.1 ${r1(w*2.4)}"`; if(dash==='dashdot') return `stroke-dasharray="${r1(w*5)} ${r1(w*2.2)} 0.1 ${r1(w*2.2)}"`; if(dash==='long') return `stroke-dasharray="${r1(w*8)} ${r1(w*3)}"`; return ''; }
 function toast(msg, ms){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toast.t); toast.t=setTimeout(()=>t.classList.remove('show'),ms||1800); }
-function hint(msg){ $('#hint').textContent = msg || ''; }
+// the line at the bottom: goes after some seconds (not while something is dragged), the next tool or message shows it again
+let hintT=0;
+function hint(msg){ const h=$('#hint'); h.textContent=msg||''; clearTimeout(hintT); if(msg) hintT=setTimeout(function fade(){ if(drag || tileDrag) hintT=setTimeout(fade, 1500); else h.textContent=''; }, 6000); }
 
 /* ---------- doc helpers ---------- */
 function ltype(id){ return doc.linkTypes.find(t => t.id === id) || {id, name:id, color:'#667085', dash:'solid', width:2, arrows:'none', routing:'straight', legend:true}; }
@@ -1050,12 +1055,13 @@ function siteOf(e){ if(inRack(e)){ const s=idx[e.site]; return s && s.kind==='gr
 function ensureOrder(){
   for(let pass=0; pass<20; pass++){
     let changed=false; const pos = new Map(doc.elements.map((e,i)=>[e.id,i]));
-    for(let i=0;i<doc.elements.length;i++){ const e=doc.elements[i]; if(e.parent && pos.has(e.parent) && pos.get(e.parent) > i){ doc.elements.splice(i,1); const pi = doc.elements.findIndex(x=>x.id===e.parent); doc.elements.splice(pi+1,0,e); changed=true; break; } }
+    for(let i=0;i<doc.elements.length;i++){ const e=doc.elements[i]; if(e.parent && !e.behind && pos.has(e.parent) && pos.get(e.parent) > i){ doc.elements.splice(i,1); const pi = doc.elements.findIndex(x=>x.id===e.parent); doc.elements.splice(pi+1,0,e); changed=true; break; } }
     if(!changed) break;
   }
 }
 
 /* ---------- layout (containers grow / shrink) ---------- */
+let grewFr=[];   // fixed frames that grew in this layout pass: {g, o: the bounds before}
 function layout(){
   reindex();
   for(const e of doc.elements){
@@ -1063,12 +1069,33 @@ function layout(){
     if(e.kind==='legend'){ const items=legendRows(e); const w=Math.max(tw(e.title||'Legend',13,700), ...items.map(t=>tw(t.label||' ',12)))+80; e.w=Math.max(150,w); e.h=items.length? 38+items.length*22 : 44; }
   }
   const groups = doc.elements.filter(e=>e.kind==='group').sort((a,b)=>depth(b)-depth(a));
+  grewFr=[];
   for(const g of groups){ if(g.layout==='row') layoutRow(g); else layoutFit(g); }
   // a cluster that got wider for a link between its devices (not while loading or dragging): what is right of it, and
   // then right of its site, makes room
   const grown=groups.filter(g=>{ if(g.layout!=='row' || g.gap!=null) return false; const n=rowGap(g), was=g._rg; g._rg=n; return was!=null && n>was && !drag; });
   for(const g of grown){ shove(g); for(let p=g.parent && idx[g.parent]; p; p=p.parent && idx[p.parent]){ if(p.layout!=='row') layoutFit(p); shove(p); } }
   if(layoutDock()) for(const g of groups) if(g.role==='site' && g.layout!=='row') layoutFit(g);   // docked VMs: trays under their hosts
+  // a frame of fixed size that grew for its content (a wider cluster, a device at its edge): its neighbours make room,
+  // and a frame it lies in grows in turn
+  for(let guard=0; grewFr.length && guard<20; guard++){ const gs=grewFr; grewFr=[];
+    for(const {g, o} of gs){ makeRoom(g, o); for(let p=g.parent && idx[g.parent]; p; p=p.parent && idx[p.parent]) if(p.layout!=='row') layoutFit(p); } }
+  grewFr=[];
+}
+// what lies beside a frame that grew (or moved) and is now too close makes room, away from it: same level, the gap it
+// had (16 to 60) kept
+function makeRoom(g, o, depthLeft){
+  const lvl=depthLeft==null ? 30 : depthLeft; if(lvl<=0) return;
+  const R=g.x+g.w, B=g.y+g.h, oR=o.x+o.w, oB=o.y+o.h, gap=d=>Math.max(16, Math.min(d, 60));
+  for(const k of doc.elements){
+    if(k===g || k.kind==='link' || k.kind==='legend' || k._float || inRack(k) || (k.parent||null)!==(g.parent||null)) continue;
+    const b=bounds(k), was={...b}, inX=Math.min(b.x+b.w, R)-Math.max(b.x, g.x)>0, inY=Math.min(b.y+b.h, B)-Math.max(b.y, g.y)>0; let dx=0, dy=0;
+    if(b.y>=oB-1){ if(B>oB && b.y<B+16 && inX) dy=B+gap(b.y-oB)-b.y; }   // below it
+    else if(b.y+b.h<=o.y+1){ if(g.y<o.y && b.y+b.h>g.y-16 && inX) dy=g.y-gap(o.y-b.y-b.h)-b.y-b.h; }   // above it
+    else if(b.x>o.x+o.w/2){ if(R>oR && b.x<R+16 && inY) dx=R+gap(b.x-oR)-b.x; }   // right of it
+    else if(b.x+b.w<=o.x+1){ if(g.x<o.x && b.x+b.w>g.x-16 && inY) dx=g.x-gap(o.x-b.x-b.w)-b.x-b.w; }   // left of it
+    if(dx || dy){ moveTree(k, dx, dy); makeRoom(k, was, lvl-1); }
+  }
 }
 function moveTree(e, dx, dy){ if(!dx && !dy) return; e.x+=dx; e.y+=dy; for(const d of descendants(e)) { d.x+=dx; d.y+=dy; } }
 function shove(g){
@@ -1095,17 +1122,27 @@ function layoutRow(g){
   g.w = slots.length ? Math.max(180, x-GAP+P-g.x) : 180; g.h = slots.length ? H+mh+P : 120;
 }
 function layoutFit(g){
-  if(g.fit===false) return;
+  // fit false: drawn or sized by hand. It keeps that size, but grows when its content needs more room (not while
+  // something is dragged: on the drop, so that its neighbours make room then)
+  const fixed=g.fit===false; if(fixed && drag) return;
   let kids=(CH[g.id]||[]).filter(c=>!c._float && c.kind!=='link' && !c.nofit);   // nofit: drawn in the site, it moves along but does not size the frame
   if(drag && drag.mode==='move' && drag.target===g.id) for(const r of drag.roots) if(!kids.includes(r) && !(r.nofit && r.parent===g.id)) kids.push(r);
   if(!kids.length) return;
-  const P=28, LB=42, bottomLabel=g.labelAt==='bottom';
+  const P=fixed?16:28, LB=fixed?36:42, bottomLabel=g.labelAt==='bottom';
   const pt=bottomLabel?P:LB, pb=bottomLabel?LB:P;
   let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
   for(const k of kids){ const b=bounds(k);
     if(k.border==='top'){ const cy=b.y+b.h/2; x0=Math.min(x0,b.x-P); x1=Math.max(x1,b.x+b.w+P); y0=Math.min(y0,cy); y1=Math.max(y1,cy); }
     else { x0=Math.min(x0,b.x-P); y0=Math.min(y0,b.y-pt); x1=Math.max(x1,b.x+b.w+P); y1=Math.max(y1,b.y+b.h+pb); } }
+  if(fixed){ const o={x:g.x, y:g.y, w:g.w, h:g.h};
+    if(x0<o.x-0.5 || y0<o.y-0.5 || x1>o.x+o.w+0.5 || y1>o.y+o.h+0.5){ x0=Math.min(x0,o.x); y0=Math.min(y0,o.y); x1=Math.max(x1,o.x+o.w); y1=Math.max(y1,o.y+o.h);
+      g.x=x0; g.y=y0; g.w=x1-x0; g.h=y1-y0; grewFr.push({g, o}); }
+    return; }
+  const o={x:g.x, y:g.y, w:g.w, h:g.h};
   g.x=x0; g.y=y0; g.w=Math.max(160,x1-x0); g.h=Math.max(100,y1-y0);
+  // a fitting frame that grew past where it was (a wider cluster, more devices): its neighbours make room as well, but
+  // not while loading or dragging
+  if(hist.i>=0 && !drag && (g.x<o.x-0.5 || g.y<o.y-0.5 || g.x+g.w>o.x+o.w+0.5 || g.y+g.h>o.y+o.h+0.5)) grewFr.push({g, o});
 }
 function usedTypes(){ const used=new Set(); for(const e of doc.elements) if(e.kind==='link' && visible(e)) used.add(e.type); return doc.linkTypes.filter(t=>used.has(t.id) && t.legend!==false); }
 
@@ -1244,7 +1281,7 @@ function rGroup(g){
     return s;
   }
   let s=`<rect x="${r1(g.x)}" y="${r1(g.y)}" width="${r1(g.w)}" height="${r1(g.h)}" rx="10" fill="${c}" fill-opacity="0.07" stroke="${c}" stroke-width="1.5"/>`;
-  const lw=tw(g.label||'',13,700); const n=(CH[g.id]||[]).filter(k=>k.kind==='device').length; const sub=g.sub || `${n} node${n===1?'':'s'}`;
+  const lw=tw(g.label||'',13,700); const n=(CH[g.id]||[]).filter(k=>k.kind==='device').length; const sub=g.sub || `${n} device${n===1?'':'s'}`;
   if(!hideText(g,'label')) s+=textLines(g.label,g.x+12,g.y+22,13,c,'start',700);
   s+=textLines(sub,g.x+12+lw+8,g.y+22,11,'#667085');
   return s;
@@ -1295,6 +1332,19 @@ function renderEl(e, ex){
   const ghost = !ex && drag && drag.mode==='move' && drag.moved && drag.set && drag.set.has(e.id);
   return `<g data-id="${esc(e.id)}"${dim?' opacity="0.45"':ghost?' opacity="0.85"':''}>${s}</g>`+(ex?'':chip(e));
 }
+// the order the 2D drawing is painted in (and hit in, from the top): frames and what was sent behind them first, then the
+// links, then devices and everything else in the drawing's own order, so a line never runs over a device or catches the
+// clicks meant for it. A link brought to the front ("onTop", Bring to front / forward) keeps its place among the devices.
+function paintOrder(list){
+  const base=[], links=[], rest=[]; let frame=false;
+  for(const e of list){
+    if(e.kind==='group'){ frame=true; base.push(e); }
+    else if(e.kind==='link' && !e.onTop) links.push(e);
+    else if(e.behind || (!frame && e.kind!=='device' && e.kind!=='link')) base.push(e);   // sent behind a frame / to the very back
+    else rest.push(e);
+  }
+  return base.concat(links, rest);
+}
 let raf=0;
 function render(){ geomCache.clear(); if(!raf) raf=requestAnimationFrame(draw); }
 function draw(){
@@ -1303,10 +1353,10 @@ function draw(){
   const gp=$('#gridpat'), gs=GRID*view.z; const showGrid=doc.settings.showGrid!==false && gs>=6;
   gp.setAttribute('width',gs); gp.setAttribute('height',gs); gp.setAttribute('x',r1(view.x%gs)); gp.setAttribute('y',r1(view.y%gs));
   $('#gridrect').style.display = showGrid?'':'none';
-  const html=doc.elements.filter(visible).map(e=>renderEl(e,false)).join('')+(doc.settings.showFree!==false ? mk2d().svg : '');   // + the annotations
+  const html=paintOrder(doc.elements.filter(visible)).map(e=>renderEl(e,false)).join('')+(doc.settings.showFree!==false ? mk2d().svg : '');   // + the annotations
   gContent.innerHTML = darkCanvas() ? toDark(html) : html;
   drawOverlay();
-  $('#zoomlbl').textContent = Math.round(view.z*100)+'%';
+  if(viewTab==='2d') $('#zoomlbl').textContent = Math.round(view.z*100)+'%';   // 3D and Racks: their own zoom (applyEv)
   if(editing) placeEditor();
 }
 
@@ -1384,12 +1434,14 @@ function hitShape(e, p, tol){
   return true;
 }
 function hitTest(p, opt){
-  opt=opt||{}; const tol=5/view.z; const els=doc.elements;
-  for(let i=els.length-1;i>=0;i--){ const e=els[i]; if(e.kind==='group' || e._dockHidden || !selectable(e) || (opt.skip && opt.skip(e))) continue; if(opt.noLinks && e.kind==='link') continue; if(hitShape(e,p,tol)) return e; }
+  opt=opt||{}; const tol=5/view.z; const els=paintOrder(doc.elements);
+  for(let i=els.length-1;i>=0;i--){ const e=els[i]; if(e.kind==='group' || e._dockHidden || !selectable(e) || (opt.skip && opt.skip(e))) continue; if(opt.noLinks && e.kind==='link') continue; if(hitShape(e,p,tol) && !underFrame(e,i,p,els)) return e; }
   let best=null, bd=-1;
   for(const e of els){ if(e.kind!=='group' || !selectable(e) || (opt.skip && opt.skip(e))) continue; if(inside(p,e,tol)){ const d=frameRank(e); if(d>=bd){ bd=d; best=e; } } }
   return best;
 }
+// a free shape that lies behind a frame ("Send to back") is not taken through that frame: there the frame wins
+function underFrame(e, i, p, els){ return BEHIND_KINDS.has(e.kind) && els.some((g,j)=>j>i && g.kind==='group' && visible(g) && inside(p,g,0)); }
 // the innermost frame wins for clicks and drops; a cluster lies over the site it is drawn in (older drawings: without being its member)
 function frameRank(g){ return Math.max(depth(g), g.role==='cluster' ? 1 : 0); }
 function siteAt(p){ let best=null; for(const g of doc.elements) if(g.kind==='group' && g.role==='site' && visible(g) && inside(p,g)) best=g; return best; }
@@ -1558,13 +1610,22 @@ canvas.addEventListener('pointerup', ev => {
     case 'newlink': { const l=d.l, free=!!ltype(l.type).free; if(free && l.from.el && l.from.el===l.to.el && idx[l.from.el].kind==='group'){ l.from={x:d.start.x, y:d.start.y}; l.to={x:p.x, y:p.y}; geomCache.delete(l.id); }   // drawn inside one frame
       const g=linkGeom(l), no=!d.moved || dist(g.start,g.end)<6 || (l.from.el && l.from.el===l.to.el && (l.from.anchor||'auto')===(l.to.anchor||'auto'));
       if(no) removeIds([l.id]); else sel=new Set([l.id]);
+      const wan=!no && tool==='link' && wanSuggested(l); if(wan) l.type='wan';
       if(tool!=='link') setTool('select');   // the Link tool stays: the next drag is the next link
-      commit(); if(no) hint('Link cancelled: drag from one element to another'); break; }
+      commit(); if(no) hint('Link cancelled: drag from one element to another'); else hint(wan ? 'WAN: this link goes to the internet or to another site (▾ at Link changes the type)' : ''); break; }
     case 'resize': case 'rotate': case 'lend': case 'wp': case 'bend': if(d.moved) commit(); break;
   }
   render(); refreshPanel();
   if(two && tool==='select') doubleClick(p, toScreenEv(ev));
 });
+// a new link of the Link tool while nobody chose a type: WAN when one end is the internet or a WAN, or the ends are in two sites
+let linkTypeChosen=false;
+function wanSuggested(l){
+  if(linkTypeChosen || l.type!=='lan' || !doc.linkTypes.some(t=>t.id==='wan' && !t.free)) return false;
+  const a=l.from.el && idx[l.from.el], b=l.to.el && idx[l.to.el]; if(!a || !b) return false;
+  const cloud=x=>x.kind==='device' && (x.type==='internet' || x.type==='wan'), site=x=>x.kind==='group' && x.role==='site' ? x : siteOf(x);
+  const sa=site(a), sb=site(b); return cloud(a) || cloud(b) || (!!sa && !!sb && sa!==sb);
+}
 function doubleClick(p, sp){
   const h=hitHandle(sp); if(h && h.kind==='wp'){ const l=idx[[...sel][0]]; l.pts.splice(h.i,1); commit(); render(); return; }
   const e=hitTest(p);
@@ -1776,13 +1837,30 @@ function pasteElements(list, offset){
   sel=new Set((top.length ? top : added.filter(e=>idx[e.id] && !inRack(e))).map(e=>e.id)); showInspect(); commit(); if(beside){ layout(); revealSel(); } render(); refreshPanel(); return added.length;
 }
 function duplicate(){ const l=collectForCopy(); if(!l.length) return; const n=pasteElements(l, {beside:24}); cloneMark(); say(`Duplicated ${n} element${n===1?'':'s'}`); }
+// the order in which the drawing lies. front / back: in front of or behind everything; a free shape (box, text, freehand
+// drawing, picture) in a site goes behind its site too ("behind": drawn before its frame, still moved with it).
+// forward / backward: past the next element that overlaps it, so that every step shows
+const BEHIND_KINDS=new Set([...FREE_KINDS, 'image']);
+const canBehind=e=>BEHIND_KINDS.has(e.kind) && !!e.parent;
 function zorder(how){
-  const ids=doc.elements.filter(e=>sel.has(e.id)).map(e=>e.id); if(!ids.length) return; const els=doc.elements;
-  if(how==='front'){ const m=els.filter(e=>sel.has(e.id)); doc.elements=els.filter(e=>!sel.has(e.id)).concat(m); }
-  else if(how==='back'){ const m=els.filter(e=>sel.has(e.id)); doc.elements=m.concat(els.filter(e=>!sel.has(e.id))); }
-  else if(how==='forward'){ for(let i=els.length-2;i>=0;i--) if(sel.has(els[i].id) && !sel.has(els[i+1].id)){ [els[i],els[i+1]]=[els[i+1],els[i]]; } }
-  else { for(let i=1;i<els.length;i++) if(sel.has(els[i].id) && !sel.has(els[i-1].id)){ [els[i],els[i-1]]=[els[i-1],els[i]]; } }
-  reindex(); ensureOrder(); commit(); render();
+  const mine=doc.elements.filter(e=>sel.has(e.id)); if(!mine.length) return;
+  const sig=()=>doc.elements.map(e=>e.id+(e.onTop?'^':'')).join(), was=sig(), fwd=how==='forward';
+  for(const e of mine) if(e.kind==='link'){ if(how==='front'||fwd) e.onTop=true; else delete e.onTop; }   // a link: in front of the devices or (default) under them
+  const inside=(a,b)=>{ for(let p=b; p; p=p.parent ? idx[p.parent] : null) if(p===a) return true; return false; };   // b is a or lies in a
+  const over=(a,b)=>{ const p=bounds(a), q=bounds(b); return !!p && !!q && p.x<q.x+q.w && q.x<p.x+p.w && p.y<q.y+q.h && q.y<p.y+p.h; };
+  if(how==='front'){ for(const e of mine) delete e.behind; doc.elements=doc.elements.filter(e=>!sel.has(e.id)).concat(mine); }
+  else if(how==='back'){ for(const e of mine) if(canBehind(e)) e.behind=true; doc.elements=mine.concat(doc.elements.filter(e=>!sel.has(e.id))); }
+  else for(const e of fwd ? [...mine].reverse() : mine){
+    const L=doc.elements, i=L.indexOf(e); let o=null;
+    if(fwd){ for(let k=i+1;k<L.length && !o;k++){ const x=L[k]; if(!sel.has(x.id) && !inside(e,x) && over(e,x)) o=x; } }
+    else for(let k=i-1;k>=0 && !o;k--){ const x=L[k]; if(sel.has(x.id) || inside(e,x)) continue; if(inside(x,e) && !canBehind(e)) break; if(over(e,x)) o=x; }
+    if(!o) continue;
+    L.splice(i,1); L.splice(L.indexOf(o)+(fwd?1:0), 0, e);
+    const p=e.parent && idx[e.parent]; if(p && L.indexOf(e)<L.indexOf(p)) e.behind=true; else delete e.behind;
+  }
+  ensureOrder(); reindex();
+  if(sig()===was){ hint(how==='front'||fwd ? 'Already in front' : 'Already at the back'); render(); return; }
+  commit(); render();
 }
 function groupAsCluster(){
   const devs=[...sel].map(id=>idx[id]).filter(e=>e && e.kind==='device'); if(devs.length<1){ hint('Select devices to group them as a cluster'); return; }
@@ -1824,6 +1902,7 @@ function updateUndo(){ document.querySelectorAll('.b-undo').forEach(u=>{ u.style
 // unsaved: the drawing differs from the one opened or saved (undone to it: saved again), or something beside the history
 // was changed (setDirty(true): the side of the racks, the stencils kept)
 let otherDirty=false;
+let savedOnce=false; const SEEN=new Set();   // for the next steps: saved or exported once, the views looked at
 function setDirty(v){ otherDirty=!!v; if(!v) hist.saved=hist.stack[hist.i]; syncDirty(); }
 function syncDirty(){ dirty=otherDirty || hist.stack[hist.i]!==hist.saved; const s=$('#savest'); if(!s) return; if(s.classList.contains('unsaved')!==dirty) setTimeout(placeBars, 0); s.classList.toggle('unsaved', dirty); s.querySelector('.t').textContent=dirty?'Unsaved':'Saved'; s.title=dirty?'Unsaved changes (Ctrl+S saves)':'Saved: no changes since the file was opened or saved'; }
 
@@ -1846,6 +1925,8 @@ document.addEventListener('keydown', ev => {
   if(ev.key==='Escape' && tileDrag && tileDrag.ghost){ ev.preventDefault(); tileCancel(); return; }
   if(ev.key==='Escape' && drag && viewTab==='2d'){ ev.preventDefault(); cancelDrag(); return; }
   const tg=ev.target; if(tg && (tg.tagName==='INPUT' || tg.tagName==='TEXTAREA' || tg.tagName==='SELECT')) { if(ev.key==='Escape'){ escField(tg); tg.blur(); }
+    // Enter in a one-line field takes the value (a later Esc keeps it) and leaves the field, so that the next key is a shortcut again
+    else if(ev.key==='Enter' && tg.tagName==='INPUT' && textLike(tg) && tg.type!=='search' && !ev.defaultPrevented && !tg.closest('.dlg')){ tg._was=tg.value; tg.blur(); return; }
     // undo, redo, save, select all and duplicate also with the focus on a checkbox, a list or a slider: it has no text
     if(textLike(tg) || !(ev.ctrlKey||ev.metaKey) || !/^[zysad]$/i.test(ev.key)) return; }
   if(!$('#help').hidden) return;
@@ -1903,6 +1984,7 @@ function viewKey(ev){
     else if(lk==='s'){ ev.preventDefault(); saveHTML(ev.shiftKey); } else if(lk==='o'){ ev.preventDefault(); openFile(); }
     else if(lk==='a'){ ev.preventDefault(); selectAll(); } else if(lk==='d'){ ev.preventDefault(); viewDup(); }
     else if(lk==='g'){ ev.preventDefault(); if(ev.shiftKey) ungroup(); else groupAsCluster(); derive(); }
+    else if((k==='=' || k==='+' || k==='-' || k==='0') && evZoom(k==='0' ? 0 : k==='-' ? 1/1.2 : 1.2)) ev.preventDefault();   // zoom as in 2D
     return; }
   if(k==='Delete' || k==='Backspace'){ ev.preventDefault(); viewDelete(); }
   else if(viewTab==='inventory' && VIEW.inventory.key && VIEW.inventory.key(ev)) return;
@@ -1911,6 +1993,10 @@ function viewKey(ev){
   else if(k==='!' || (ev.shiftKey && ev.code==='Digit1')) viewFit();
 }
 const viewFit=()=>{ evView[viewTab]=null; renderEngine(); };
+// zoom the picture of 3D or Racks about the middle of the free area; f 0: to 100 %. False: there is no picture to zoom
+function evZoom(f){ const v=evView[viewTab]; if(viewTab==='2d' || !v) return false;
+  const a=freeArea(), cx=a.x+a.w/2, cy=a.y+a.h/2, nz=clamp(f ? v.z*f : 1, 0.05, 6);
+  v.x=cx-(cx-v.x)*nz/v.z; v.y=cy-(cy-v.y)*nz/v.z; v.z=nz; applyEv(); return true; }
 function viewEsc(){
   if(String(tool).startsWith('dev:')){ setTool('select'); viewMsg(); }
   else if(REPL){ REPL=null; refreshPanel(); }
@@ -2065,7 +2151,8 @@ function openDevicePop(anchor){
   const m=openPop(anchor, `<div class="search">${svgI('search')}<input id="devq" type="search" placeholder="${esc(STL?STL.placeholder:'Search devices, e.g. storage')}" aria-label="Search devices" autocomplete="off"></div><div class="dtiles">${deviceTiles('')}</div><div class="note" style="margin:8px 2px 2px">Click a device, then click on the canvas, or drag it onto a site. Paste an image (Ctrl+V) to use your own picture.</div>`, 'devpop');
   const q=m.querySelector('#devq'); q.oninput=()=>{ const d=m.querySelector('.dtiles'), s=STL ? STL.quickTiles(q.value, 24) : '', t=deviceTiles(q.value);
     d.innerHTML = s ? (/class="empty"/.test(t) ? s : t+s) : t; if(s) STL.thumbsIn(d); };
-  q.onkeydown=ev=>{ if(ev.key==='Enter'){ const t=m.querySelector('.tile'); if(t){ armLib(t.dataset.lib); closePop(); } } };
+  q.onkeydown=ev=>{ if(ev.key==='Enter'){ const t=m.querySelector('.tile'); if(t){ armLib(t.dataset.lib); closePop(); } }
+    else if(!q.value && /^[1-8]$/.test(ev.key) && !ev.ctrlKey && !ev.metaKey && !ev.altKey){ const d=PALETTE_DEVICES.find(x=>x[1]===ev.key); if(d){ ev.preventDefault(); closePop(); setTool('dev:'+d[0]); } } };   // the digit on a tile, while nothing is searched
   m.addEventListener('click', ev=>{ if(ev.target.closest('[data-stlall]')){ addQ=q.value; closePop(); REPL=null; panelTab='lib'; $('#panel').classList.remove('collapsed'); buildTabs(); refreshPanel(); placeBars(); return; }
     const t=ev.target.closest('.tile'); if(!t) return; if(t._dragged){ t._dragged=false; return; } armLib(t.dataset.lib); closePop(); });
   setTimeout(()=>q.focus(),0);
@@ -2086,7 +2173,10 @@ function buildBottombar(){
   $('#bottombar').innerHTML = ib('minus','Zoom out (Ctrl+-)','id="b-zo"')+`<button class="txtbtn" id="zoomlbl" title="Reset to 100% (Ctrl+0)" aria-label="Zoom level, click to reset to 100%">100%</button>`+ib('plus','Zoom in (Ctrl+=)','id="b-zi"')+ib('fit','Fit to content (Shift+1)','id="b-fit"')+'<span class="sep"></span>'
     + ib('undo','Undo (Ctrl+Z)','data-act="undo"','','b-undo bb-ur')+ib('redo','Redo (Ctrl+Y)','data-act="redo"','','b-redo bb-ur')+'<span class="sep bb-ur"></span>'
     + ib('layers','Canvas and layers: grid, guides, annotations, look','id="b-layers" aria-haspopup="true"')+ib('help','Keyboard shortcuts (?)','id="b-help"');
-  $('#b-zo').onclick=()=>zoomBy(1/1.2); $('#b-zi').onclick=()=>zoomBy(1.2); $('#b-fit').onclick=fitView; $('#zoomlbl').onclick=()=>{ const a=freeArea(); zoomAt({x:a.x+a.w/2,y:a.y+a.h/2}, 1/view.z); userView=true; };
+  // in 3D and Racks they act on the picture of that view
+  const zb=f=>{ if(viewTab==='2d') zoomBy(f); else evZoom(f); };
+  $('#b-zo').onclick=()=>zb(1/1.2); $('#b-zi').onclick=()=>zb(1.2); $('#b-fit').onclick=()=>{ if(viewTab==='2d') fitView(); else viewFit(); };
+  $('#zoomlbl').onclick=()=>{ if(viewTab!=='2d'){ evZoom(0); return; } const a=freeArea(); zoomAt({x:a.x+a.w/2,y:a.y+a.h/2}, 1/view.z); userView=true; };
   $('#bottombar').querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>b.dataset.act==='undo'?undo():redo());
   $('#b-layers').onclick=ev=>togglePop(ev.currentTarget, openLayers);
   $('#b-help').onclick=toggleHelp;
@@ -2132,7 +2222,9 @@ function placeBars(){
   const pl=$('#pill'), bb=$('#bottombar').getBoundingClientRect(), pwid=pl.offsetWidth;
   if(pwid){ let x=Math.max(cx, bb.right+12+pwid/2); pl.style.left=x+'px'; pl.style.visibility = x+pwid/2 > W-(narrow?10:pw+10) ? 'hidden' : ''; }
   { const v=$('#inventory'); if(v && !v.hidden){ v.style.top=below+'px'; v.style.right=(10+pw)+'px'; v.style.bottom=(10+sheet)+'px'; } }   // the table: below the bars, beside the panel
-  { const m=$('#evmsg'); if(m){ m.style.left=cx+'px'; m.style.maxWidth=(2*cx-32)+'px'; } }   // the line at the bottom: beside the panel
+  // the line at the bottom: beside the panel; in 3D and Racks right of the bottom bar (zoom), or above it where that is too narrow
+  { const m=$('#evmsg'); if(m){ const eb=B.classList.contains('evbar'), bl=eb ? bb.right+10 : 16, r=2*cx-16, side=!eb || r-bl>=280;
+    m.style.left=(side ? (bl+r)/2 : cx)+'px'; m.style.maxWidth=(side ? r-bl : 2*cx-32)+'px'; m.style.bottom=side ? '' : Math.round(innerHeight-bb.top+6)+'px'; } }
   if(pop) placePop();
 }
 const TOOL_HINT = {select:'Click to select, drag to move, Shift for multi-select, drag on empty canvas for a marquee', hand:'Drag to pan; Ctrl+wheel zooms',
@@ -2166,7 +2258,7 @@ const TAG3D='<span class="tag3d">3D &amp; racks</span>';
 function headHTML(icon, color, name, meta, more){ return `<div class="head"><div class="ic" style="background:${color}">${svgI(icon)}</div><div class="nm">${name}<div class="meta">${meta}</div></div>${more===false?'':`<button class="more" data-cmd="more" title="More actions" aria-label="More actions">${svgI('more')}</button>`}</div>`; }
 const nameInp = (prop, v, ph, label) => `<input data-prop="${prop}" value="${esc(v||'')}" placeholder="${esc(ph||'')}" aria-label="${esc(label||'Name')}">`;
 const footHTML = extra => `<div class="foot">${extra||''}<button class="btn" data-cmd="dup">${svgI('copy')}Duplicate</button><button class="btn danger" data-cmd="del">${svgI('trash')}Delete</button></div>`;
-const arrangeHTML = () => `<div class="btns" role="group" aria-label="Arrange"><button data-cmd="front">To front</button><button data-cmd="forward">Forward</button><button data-cmd="backward">Backward</button><button data-cmd="back">To back</button></div>`;
+const arrangeHTML = () => `<div class="btns" role="group" aria-label="Arrange"><button data-cmd="front" title="In front of everything">To front</button><button data-cmd="forward" title="In front of the next element that overlaps it">Forward</button><button data-cmd="backward" title="Behind the next element that overlaps it">Backward</button><button data-cmd="back" title="Behind everything; a free shape also behind its site">To back</button></div>`;
 const seg = (attr, cur, opts) => `<span class="seg sm" role="group">${opts.map(([v,l,title])=>`<button type="button" ${attr}="${esc(v)}" class="${String(v)===String(cur)?'on':''}"${title?` title="${esc(title)}" aria-label="${esc(title)}"`:''}>${l}</button>`).join('')}</span>`;
 const ltSample = (t, w, h) => `<svg width="${w||28}" height="${h||10}" viewBox="0 0 44 14" aria-hidden="true">${legendSample(2,7,t)}</svg>`;
 const nameOfEl = e => !e ? '' : String(e.kind==='text' ? (e.text||'').split('\n')[0] : e.kind==='image' ? e.name||'Image' : e.label||'').trim() || e.id;
@@ -2193,8 +2285,22 @@ function setScope(e, all){ SCOPE.id=e.id; SCOPE.all=!!all; refreshPanel(); }
 function scopeBar(e, what){
   if(e.kind==='group'){ const n=clusterDevs(e).length; return n>1 ? `<div class="scope"><span>${esc(what)} of all ${n} devices of the group; what a device has of its own stays.</span></div>` : ''; }
   const g=scopeGroup(e); if(!g) return ''; const all=scopeAll(e);
-  return `<div class="scope" role="group" aria-label="${esc(what)}: changes apply to"><span>${esc(what)}: changes apply to</span>${seg('data-scope', all?'all':'one', [['one', `only ${esc(nameOfEl(e))}`], ['all', `Group (${clusterDevs(g).length})`]])}${all ? '<span class="sown">What is marked “only this device” is changed only here.</span>' : ''}</div>`;
+  return `<div class="scope" role="group" aria-label="${esc(what)}: changes apply to"><span>${esc(what)}: changes apply to</span>${seg('data-scope', all?'all':'one', [['one', `only ${esc(nameOfEl(e))}`], ['all', `Cluster (${clusterDevs(g).length})`]])}${all ? '<span class="sown">What only this device has (marked ↶) is changed only here.</span>' : ''}</div>`;
 }
+/* once per section, in plain grey below its scope: what only this device has (own: names of the fields or cards; back:
+   they are marked ↶ where they stand), else, when anything is given, that it all comes from the cluster; and where the
+   values come from (srcs: sources, "manual" = by hand) */
+function ownInfo(sc, own, srcs, back, given){
+  const s=[...new Set(srcs.filter(Boolean))], d=s.filter(x=>x!=='manual'), l=[];
+  if(sc.own && own.length) l.push(esc(back ? `Only this device (↶): ${own.join(', ')}` : `Only this device: ${own.join(', ')}`));
+  else if(sc.own && given) l.push(esc('All values from the cluster'));
+  if(s.length) l.push(`Source: ${[s.includes('manual') ? esc('by hand') : '', ...d.map(x=>`<span class="pill doc" title="${esc(x)}">${esc(x)}</span>`)].filter(Boolean).join(' · ')}`);
+  return l.length ? `<div class="sinfo">${l.join('<br>')}</div>` : '';
+}
+// the undo of one value that only this device has: back to the cluster's value
+// missing power values are open while the racks show neither totals nor watts; then they are a finding (Issues: powerIssues)
+const pwOpen=()=>{ const f=rackFlags(); return !f.totals && !f.watts; };
+const ownBack=cmd=>`<button class="cx pb" data-bd="${cmd}" title="Only this device: back to the cluster value" aria-label="Only this device: back to the cluster value">↶</button>`;
 /* Sections of the panel written elsewhere: each fn(e) gives the HTML of its section (sec(…)) or ''. They follow the basic
    data of a device and of a group, in this order. */
 const SLOT={build:e=>portsSection(e), power:e=>'', rack:c=>'', rackW:mid=>''};   // rack: below the head of a rack (c = rackCur()); rackW: the text at the right of a device in its list
@@ -2291,12 +2397,12 @@ function docPanel(){
   const lg=doc.elements.find(e=>e.kind==='legend'), lmode=!lg?'off':lg.manual?'manual':'auto';
   const step=(done,n,html)=>`<div class="step${done?' done':''}"><span class="n">${done?'✓':n}</span><span>${html}</span></div>`;
   let h=headHTML('doc', 'var(--accent)', nameInp('doc.title', doc.title, 'Untitled', 'Document title'), `${ns} site${ns===1?'':'s'} · ${nd} device${nd===1?'':'s'} · ${nl} link${nl===1?'':'s'}`, false);
-  h+=`<div class="checklist"><h5>Fine-tune this diagram</h5><p>Everything you change here also changes 3D, Racks and the saved model.</p>`
+  // steps that tick themselves off; how to edit is a tip below them
+  h+=`<div class="checklist"><h5>Next steps</h5><p>Everything you change here also changes 3D, Racks and the saved model.</p>`
     + step(nd>0, 1, nd ? `Diagram drawn: ${ns} site${ns===1?'':'s'}, ${nd} device${nd===1?'':'s'}, ${nl} link${nl===1?'':'s'}` : 'Draw a site (<kbd>S</kbd>) and add devices')
-    + step(false, 2, 'Click an element and edit it here. <kbd>Enter</kbd> renames.')
-    + step(false, 3, `Add a device: <kbd>D</kbd> or the <button class="lnk" data-tab-go="lib">Add</button> tab. Paste an image with <kbd>${K('Ctrl+V')}</kbd>.`)
-    + step(nl>0, 4, 'Connect: <kbd>L</kbd>, then drag from device to device.')
-    + step(false, 5, `Check <b>3D</b> and <b>Racks</b> (top right), then <b>Export</b> or save with <kbd>${K('Ctrl+S')}</kbd>.`)+`</div>`;
+    + step(nl>0, 2, 'Connect: <kbd>L</kbd>, then drag from device to device.')
+    + step(nd>0 && (SEEN.has('iso') || SEEN.has('racks')) && savedOnce, 3, `Check <b>3D</b> and <b>Racks</b> (top right), then <b>Export</b> or save with <kbd>${K('Ctrl+S')}</kbd>.`)
+    + `<p>Click an element and edit it here. <kbd>Enter</kbd> renames. Add a device: <kbd>D</kbd> or the <button class="lnk" data-tab-go="lib">Add</button> tab. Paste an image with <kbd>${K('Ctrl+V')}</kbd>.</p></div>`;
   h+=sec('legend', 'Legend', lmode==='off'?'Off':lmode==='auto'?'Automatic':'Manual',
     row('Legend', seg('data-lg', lmode, [['off','Off'],['auto','Automatic'],['manual','Manual']]))
     + (lg && !lg.manual ? `<label class="chk"><input type="checkbox" data-lgdev="1" ${lg.devices?'checked':''}>Also list device types</label>` : '')
@@ -2383,7 +2489,7 @@ function sitePanel(e){
   h+=statusHTML(e);
   h+=sec('general', 'General', '', row('Description', inp('sub', e.sub, 'text', 'placeholder="e.g. Primary data centre"'))
     + row('Name at', seg('data-pset', 'labelAt:'+(e.labelAt||'top'), [['labelAt:top','Top'],['labelAt:bottom','Bottom']]))
-    + chk('fit', e.fit!==false, 'Frame grows and shrinks with its contents'));
+    + chk('fit', e.fit!==false, 'Frame fits its contents (off: it only grows)'));
   if(s.role!=='none') h+=sec('siteracks', 'Racks', String(L.length), racksSection(e), TAG3D);
   h+=sec('appearance', 'Appearance', e.color && e.color!=='#667085' ? 'Own frame colour' : 'Grey frame', row('Frame colour', `<input data-prop="color" type="color" value="${e.color||'#667085'}" aria-label="Frame colour">`));
   if(s.role!=='none') h+=marksSection(e);
@@ -2397,7 +2503,7 @@ function clusterPanel(e){
   const kids=clusterDevs(e), se=siteElOf(e), sites=siteEls(), s=e.sem||{};
   let h=headHTML('cluster', e.color||'#3E63DD', nameInp('label', e.label, 'Cluster name', 'Cluster name'), `Cluster · ${kids.length} device${kids.length===1?'':'s'}${se?' · '+esc(siteName(se)):''}`);
   h+=statusHTML(e);
-  h+=sec('general', 'General', '', row('Description', inp('sub', e.sub, 'text', `placeholder="${kids.length} nodes"`))
+  h+=sec('general', 'General', '', row('Description', inp('sub', e.sub, 'text', `placeholder="${kids.length} devices"`))
     + row('Site', `<select data-f="site">${[['','None (outside every site)'], ...sites.map(x=>[x.id, siteName(x)])].map(([v,l])=>`<option value="${esc(v)}" ${v===(se?se.id:'')?'selected':''}>${esc(l)}</option>`).join('')}</select>`)
     + (e.layout==='row' ? row('Gap', inp('gap', e.gap==null?rowGap(e):e.gap, 'number', 'min="0" max="200"')) : ''));
   h+=sec('members', 'Members', String(kids.length), kids.length ? `<div class="list">${kids.map(k=>`<button class="li" data-go="${esc(k.id)}"><span class="grow"><b>${esc(nameOfEl(k))}</b> <span class="mut">${esc((DT[k.type]||DT.generic).name)}</span></span></button>`).join('')}</div><div class="note">Drag a device onto the cluster to add it, out of it to remove it. Members keep their racks.</div>` : '<div class="note">Drag devices onto the cluster to add them.</div>');
@@ -2728,7 +2834,8 @@ function loadAny(o, fit){
   derive();
   if(rackMigration.length) toast(`Converted from an older drawing: ${rackMigration[0]}${rackMigration.length>1?` (+${rackMigration.length-1} more, see Issues)`:''}. Save to keep it.`, 6500);
 }
-const slug=()=>String(doc.title||'whiteboard').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'whiteboard';
+// the file name from the title: umlauts as ae, oe, ue, ss, other accents dropped ("Übersicht Süd" -> uebersicht-sued)
+const slug=()=>String(doc.title||'whiteboard').toLowerCase().replace(/[äöüß]/g, c=>({'ä':'ae','ö':'oe','ü':'ue','ß':'ss'})[c]).normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'whiteboard';
 function buildHTML(){
   const r=inferModel(); stampIds(r); delete doc.pduMoved;
   const data=JSON.stringify(serializeDoc()).replace(/</g,'\\u003c'), model=JSON.stringify({model:r.model}).replace(/</g,'\\u003c');
@@ -2739,12 +2846,12 @@ function buildHTML(){
 async function saveHTML(as){
   flushNudge(); if(editing) endEdit();
   const html=buildHTML(), name=slug()+'.whiteboard.html';
-  if(window.showSaveFilePicker){ try{ if(!fileHandle || as) fileHandle=await window.showSaveFilePicker({suggestedName:name, types:[{description:'Whiteboard (HTML)', accept:{'text/html':['.html']}}]}); const w=await fileHandle.createWritable(); await w.write(html); await w.close(); setDirty(false); toast('Saved '+fileHandle.name+' ('+Math.round(html.length/1024)+' KB)'); return true; }
+  if(window.showSaveFilePicker){ try{ if(!fileHandle || as) fileHandle=await window.showSaveFilePicker({suggestedName:name, types:[{description:'Whiteboard (HTML)', accept:{'text/html':['.html']}}]}); const w=await fileHandle.createWritable(); await w.write(html); await w.close(); setDirty(false); savedOnce=true; toast('Saved '+fileHandle.name+' ('+Math.round(html.length/1024)+' KB)'); return true; }
     catch(e){ if(e && e.name==='AbortError'){ toast('Not saved: the dialog was closed'); return false; } console.warn('File System Access failed, falling back to download', e); } }
   // a page opened over http, or a browser that cannot write files: a download
-  download(html, name, 'text/html'); setDirty(false); toast(`Saved as a download: ${name} (folder Downloads)`, 4000); return true;
+  download(html, name, 'text/html'); setDirty(false); savedOnce=true; toast(`Saved as a download: ${name} (folder Downloads)`, 4000); return true;
 }
-function download(text, name, type){ const blob=text instanceof Blob?text:new Blob([text],{type}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1000); toast('Downloaded '+name); }
+function download(text, name, type){ const blob=text instanceof Blob?text:new Blob([text],{type}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1000); savedOnce=true; toast('Downloaded '+name); }
 let openMerge=false;   // the next opened model is merged into the drawing (menu "Merge model into the drawing…")
 async function openFile(merge){
   openMerge=!!merge;
@@ -2771,7 +2878,7 @@ function buildSVG(only){
   const mk=only && only.size ? {svg:'', bb:null} : mk2d(MK.inc);
   const b=union([...els.map(e=>{ const bb=bounds(e); return e.kind==='link'&&e.label? union([bb,{x:linkGeom(e).mid.x-tw(e.label,12)/2-8,y:linkGeom(e).mid.y-12,w:tw(e.label,12)+16,h:24}]) : bb; }), mk.bb])||{x:0,y:0,w:100,h:100};
   const pad=32, x=Math.floor(b.x-pad), y=Math.floor(b.y-pad), w=Math.ceil(b.w+2*pad), h=Math.ceil(b.h+2*pad);
-  const sv=editing; editing=null; let body=els.map(e=>renderEl(e,true)).join('')+mk.svg; editing=sv; if(darkCanvas()) body=toDark(body);
+  const sv=editing; editing=null; let body=paintOrder(els).map(e=>renderEl(e,true)).join('')+mk.svg; editing=sv; if(darkCanvas()) body=toDark(body);
   const syms=SYMBOLS;
   return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="${x} ${y} ${w} ${h}" width="${w}" height="${h}" font-family='${FONT}'><title>${esc(doc.title||'')}</title><defs>${darkCanvas()?toDark(syms):syms}</defs><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${canvasBg()}"/>${body}</svg>`;
 }
@@ -2813,6 +2920,9 @@ async function exportBlob(fmt, opts){
 /* Visio: one document built here from the current model, as "vsdx export" does on the command line: a page for 2D and
    for the racks of all sites as native shapes (glued connectors), the 3D view as drawn polygons, in the page's design
    and colours. The page's audience decides the fronts: an extern page has no library or stencil fronts at all. */
+// the Visio page background: as shown (a shape on the layer "Background") or white (none; Classic design only, the
+// Modern design draws light text on a dark page)
+let vsdxBg=true;
 async function exportVisio(){
   if(!ENG || !InfraEngine.vsdxInBrowser){ toast('This file has no engine embedded (built with --no-engine): no Visio export', 4000); return; }
   derive(); if(!DV.scenes || !DV.last.model.devices.some(d=>d.site)){ toast('Nothing to export (see Issues)', 4000); return; }
@@ -2821,7 +2931,7 @@ async function exportVisio(){
   if(!pages.length){ toast('Nothing to export (see Issues)', 4000); return; }
   toast('Building the Visio file…', 8000);
   try{ engLoad(ownImages());
-    const r=await InfraEngine.vsdxInBrowser(pages, {audience:ENG.audience, title:doc.title||'Whiteboard'});
+    const r=await InfraEngine.vsdxInBrowser(pages, {audience:ENG.audience, background:vsdxBg||!LOOK().classic, title:doc.title||'Whiteboard'});
     download(new Blob([r.buffer], {type:'application/vnd.ms-visio.drawing'}), slug()+'.vsdx');
     if(r.warnings.length) console.info('Visio export:', r.warnings.join(' | '));
   }catch(err){ console.error(err); toast('Visio export failed: '+err.message, 5000); }
@@ -2837,11 +2947,13 @@ function openExport(anchor){
     + `<button class="pi" data-x="png" data-sc="2">${svgI('image','ic')}PNG image (2×)</button><button class="pi" data-x="png" data-sc="1">${svgI('image','ic')}PNG image (1×, smaller file)</button><button class="pi" data-x="svg">${svgI('export','ic')}SVG image</button>`
     + (viewTab==='2d' && sel.size ? `<label class="pi"><input type="checkbox" id="x-sel">Selection only (${sel.size})</label>` : '')
     + `<hr><div class="ph">Visio</div><button class="pi" data-x="vsdx"${ENG?'':' disabled'}>${svgI('export','ic')}Visio (.vsdx): 2D, 3D and racks</button>`
+    + `<div class="pi" style="cursor:default">Page background <span class="seg sm" role="group" aria-label="Visio page background"><button type="button" data-xb="1" class="${vsdxBg||!LOOK().classic?'on':''}" title="The background colour as the lowest shape of each page, on its own layer: select it in Visio to delete or recolour it">As shown</button><button type="button" data-xb="0" class="${vsdxBg||!LOOK().classic?'':'on'}" title="${LOOK().classic?'A white page: no background shape':'The Modern design draws light text on a dark page: a white page only with the Classic design'}"${LOOK().classic?'':' disabled'}>White</button></span></div>`
     + `<hr>${mkScopeHTML(viewTab)}`
     + `<hr><div class="ph">Data</div><button class="pi" data-x="model">${svgI('doc','ic')}Environment model (.model.json)</button><button class="pi" data-x="json">${svgI('doc','ic')}Whiteboard JSON</button><div class="note" style="margin:4px 8px;max-width:260px">To keep working on it, save the page with ${K('Ctrl+S')}.</div>`);
   let scope='site'; MK.inc.clear();
   m.addEventListener('change', ev=>{ const r=ev.target.dataset && ev.target.dataset.mkinc; if(!r) return; if(ev.target.checked) MK.inc.add(r); else MK.inc.delete(r); });
   m.addEventListener('click', ev=>{ const s=ev.target.closest('[data-xs]'); if(s){ scope=s.dataset.xs; m.querySelectorAll('[data-xs]').forEach(x=>x.classList.toggle('on', x===s)); return; }
+    const xb=ev.target.closest('[data-xb]'); if(xb){ vsdxBg=xb.dataset.xb==='1'; m.querySelectorAll('[data-xb]').forEach(x=>x.classList.toggle('on', x===xb)); return; }
     const b=ev.target.closest('[data-x]'); if(!b) return; const so=!!(m.querySelector('#x-sel')||{}).checked; closePop();
     const x=b.dataset.x; if(x==='png' || x==='svg') exportView(x, so, {scale:+(b.dataset.sc||2), scope}); else if(x==='vsdx') exportVisio(); else if(x==='model') saveModel(); else menuCmd('json'); });
 }
@@ -2859,14 +2971,14 @@ function syncLinkTypePicker(){
   b.title = `Link (L): drag from one device to another · new links: ${t.name} (▾ to change)${links.length ? ` · ▾ changes the type of the ${links.length} selected link${links.length===1?'':'s'}` : ''}`;
 }
 function applyLinkType(links, v){
-  const t=ltype(v); if(!t.free) curLinkType=v;
+  const t=ltype(v); if(!t.free){ curLinkType=v; linkTypeChosen=true; }
   if(!links.length) return 0;
   for(const l of links) l.type=v;
   commit(); render(); refreshPanel();
   toast(`${links.length} link${links.length===1?'':'s'} set to ${t.name}${t.free?'':' (also the type for new links)'}`);
   return links.length;
 }
-function onToolbarLinkType(v){ if(!v) return; const links=selectedLinks(); if(links.length) applyLinkType(links, v); else { curLinkType=v; setTool('link'); } syncLinkTypePicker(); }
+function onToolbarLinkType(v){ if(!v) return; const links=selectedLinks(); if(links.length) applyLinkType(links, v); else { curLinkType=v; linkTypeChosen=true; setTool('link'); } syncLinkTypePicker(); }
 function setDeviceType(devs, v){
   for(const e of devs){ e.type=v; delete e.color; if(e.sub===undefined||e.sub===''||Object.values(DT).some(d=>d.name===e.sub)) e.sub=DT[v].name; }
   commit(); render(); refreshPanel();
@@ -3244,7 +3356,8 @@ function elementMenuItems(p){
   it.push({label:'Cut', key:K('Ctrl+X'), disabled:!copyable, run:()=>menuClipboard('cut')}, {label:'Copy', key:K('Ctrl+C'), disabled:!copyable, run:()=>menuClipboard('copy')},
     {label:'Paste', key:K('Ctrl+V'), run:()=>pasteFromSystem(p,false)}, {label:'Duplicate', key:K('Ctrl+D'), disabled:!copyable, run:V ? viewDup : duplicate},
     {label:one && one.kind==='legend'?'Delete legend (switches it off)':'Delete', key:'Del', run:V ? viewDelete : deleteSel}, '-');
-  if(!V) it.push({label:'Bring to front', key:K('Ctrl+Shift+]'), run:()=>zorder('front')}, {label:'Send to back', key:K('Ctrl+Shift+['), run:()=>zorder('back')});
+  if(!V) it.push({label:'Bring forward', key:K('Ctrl+]'), run:()=>zorder('forward')}, {label:'Send backward', key:K('Ctrl+['), run:()=>zorder('backward')},
+    {label:'Bring to front', key:K('Ctrl+Shift+]'), run:()=>zorder('front')}, {label:'Send to back', key:K('Ctrl+Shift+['), run:()=>zorder('back')});
   if(devs.length || groups.length) it.push('-');
   if(devs.length) it.push({label:'Group as cluster', key:K('Ctrl+G'), run:groupAsCluster});
   if(groups.length) it.push({label:'Ungroup', key:K('Ctrl+Shift+G'), run:ungroup});
@@ -3327,7 +3440,7 @@ canvas.addEventListener('wheel', closeCtxMenu, {passive:true});
      tools/browser-build.mjs + project data), live and offline. Saving stores the drawing and the model.
    ===================================================================================================== */
 const ENG = (()=>{ try{ const el=document.getElementById('wb-engine-data'); return el && window.InfraEngine ? JSON.parse(el.textContent) : null; }catch(err){ console.warn('engine data', err); return null; } })();
-const sslug = s => String(s||'').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const sslug = s => String(s||'').toLowerCase().replace(/[äöüß]/g, c=>({'ä':'ae','ö':'oe','ü':'ue','ß':'ss'})[c]).normalize('NFKD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 // model device types (tools/model.mjs TYPES): engine look, card colour, rack units, tier, role
 const MT = {
   internet:{cloud:true, tier:0, role:'Internet'}, wan:{cloud:true, tier:0, role:'WAN'},
@@ -3549,7 +3662,10 @@ function rackOp(siteEl, op, i, v){
     msg=`Rack "${name}" removed from ${sname}${pins.length ? `: ${pins.map(mid).join(', ')} ${pins.length===1?'goes':'go'} back to auto (${defaultRack(L).name}${fixed?', fixed units cleared':''})` : ''}${ownNames.length ? ` · with it: ${ownNames.join(', ')}` : ''}`; }
   else return false;
   if(viewTab==='racks' && ['add','dup','del','units'].includes(op)) evView.racks=null;   // refit: the picture changed size
-  setSiteRacks(siteEl, L); commit(); render(); derive(); refreshPanel(); if(op==='dup') highlightEngine(); if(msg) toast(msg, 3600);
+  const pick=op==='add' && viewTab==='racks';   // Racks: the new rack is selected, its name ready to be typed
+  if(pick){ RK={el:siteEl.id, i:L.length-1, name:L[L.length-1].name}; sel=new Set(); MK.sel=null; D3.sel=null; PF3.sel=null; showInspect(); $('#panel').classList.remove('collapsed'); buildTabs(); placeBars(); }
+  setSiteRacks(siteEl, L); commit(); render(); derive(); refreshPanel(); if(op==='dup' || pick) highlightEngine(); if(msg) toast(msg, 3600);
+  if(pick){ const f=pbody.querySelector('[data-rk] input[data-rkop="name"]'); if(f){ f.focus({preventScroll:true}); f.select(); f.scrollIntoView({block:'nearest'}); } }
   return true;
 }
 // a change of the racks or of a device's place, tried out on a copy of the drawing: what the engine would make of it
@@ -3703,8 +3819,7 @@ const rackShowOf=v=>{ const own=isPlain(v) ? RACK_OWN.filter(([k,x])=>v[k]===x) 
 function setRackFlag(k, on){
   const o=rackFlags(); if(o[k]===on) return; o[k]=on;
   const n=rackShowOf({...doc.rackShow, ...o}); if(n) doc.rackShow=n; else delete doc.rackShow;
-  if(k!=='feeds') evView.racks=null;   // the picture changes its size
-  setDirty(true); derive(); sideBar(); refreshPanel();
+  setDirty(true); derive(); sideBar(); refreshPanel();   // the zoom stays; renderEngine fits again only when the picture has grown out of the window
 }
 const sideEnd=()=>rackSide()==='front' ? '' : '-'+rackSide();
 function setRackSides(v){
@@ -4277,7 +4392,7 @@ const armInfo=()=>{ const type=tool.slice(4), g=GEN_ARM!=null ? GEN_TILES[GEN_AR
 // the new element, not yet in the drawing
 function newDevice(type, p, arm){
   const t=DT[type]||DT.generic, {w, h}=devSize(type), n=doc.elements.filter(e=>e.kind==='device' && e.type===type).length+1;
-  const e={id:uid(type), kind:'device', type, label:`${type==='internet'?'Internet':type}-${n}`, sub:t.name, x:p.x-w/2, y:p.y-h/2, w, h, parent:null};
+  const e={id:uid(type), kind:'device', type, label:`${t.name.split(' ')[0]}-${n}`, sub:t.name, x:p.x-w/2, y:p.y-h/2, w, h, parent:null};
   if(arm){ if(arm.look) e.look=arm.look; if(arm.name) e.sub=arm.name; if(arm.asset) e.asset=arm.asset; if(arm.uh && arm.uh!==(MT[type]||{}).u) e.sem={uh:arm.uh}; }
   return e;
 }
@@ -5028,6 +5143,7 @@ function inferModel(){
     const e=d.el, mt=MT[d.type];
     d.id=devId(e, d.type);
     let s=implicit ? sites[0] : siteOfDev(isGen(e) && e.dock && idx[e.dock] ? {el:idx[e.dock]} : d);   // a docked VM: the site of its host
+    const placed=!!s;   // in a site frame by structure or by where it is drawn
     if(!s && !mt.cloud){
       const tagged=e.sem && e.sem.site && sites.find(x=>x.id===e.sem.site);
       if(tagged){ s=tagged; note('info', `${label(e)} is drawn outside every site but counted in ${s.name}`, e.id, [...(s.f?[[`Move into ${s.name}`,`tosite:${e.id}:${s.id}`]]:[]), ['Leave it out',`unsite:${e.id}`]], 'An older drawing counted it there with a hidden tag.'); }
@@ -5036,6 +5152,10 @@ function inferModel(){
         else note('warn', `${label(e)} is outside every site`, e.id, sites.filter(x=>x.f).map(x=>[`Move into ${x.name}`, `tosite:${e.id}:${x.id}`]), `So it is left out of 3D and Racks${nl?`, together with its ${nl} link${nl===1?'':'s'}`:''}.`); }
     }
     d.site=s;
+    // drawn partly or wholly outside the frame of its site (in another site, say): named, as 3D and Racks follow the frame it belongs to
+    if(placed && s && s.f && !inRack(e) && !e.dock && e.border!=='top'){ const b=bounds(e), f=bounds(s.f.el), c=cen(e);
+      const o=sites.find(x=>x!==s && x.f && inside(c, bounds(x.f.el)) && !inside(cen(s.f.el), bounds(x.f.el)));
+      if(o || b.x<f.x-1 || b.y<f.y-1 || b.x+b.w>f.x+f.w+1 || b.y+b.h>f.y+f.h+1) note('warn', o ? `${label(e)} belongs to ${s.name} but stands in ${o.name}` : `${label(e)} sticks out of ${s.name}`, e.id, [], o ? `Move the frames of ${s.name} and ${o.name} apart, or move the device into ${s.name}.` : `Make the frame of ${s.name} larger, or move the device into it.`); }
     const tag=e.sem && e.sem.rack; d.rack=undefined;
     if(tag!=null && s){ const k=rackIdx(s.racks, tag);
       if(k<0) note('warn', `${label(e)} is pinned to rack "${tag}", which ${s.name} does not have`, e.id, [['Place automatically',`unrack:${e.id}`], ...(s.f?[[`Add rack "${tag}" to ${s.name}`,`addrack:${e.id}:${s.id}`]]:[])], `It goes into ${defaultRack(s.racks).name} (auto) instead.`);
@@ -5395,8 +5515,8 @@ function setView(t){
   if(t!==viewTab && tool!=='select') setTool('select');   // an armed tool belongs to the view it was picked in
   if(t!=='racks') RK=null;
   if(t!=='racks' && ENG && [...sel].some(id=>inRack(idx[id]))){ const s=siteElOf(idx[[...sel].find(id=>inRack(idx[id]))]); sel=new Set([...sel].filter(id=>!inRack(idx[id]))); if(!sel.size && s) sel.add(s.id); }   // a PDU is in the racks only: its site
-  viewTab=t; const two=t==='2d'; if(t!=='iso'){ D3.pick=null; D3.first=null; D3.sel=null; PF3.sel=null; }   // 3D decorations: only in the 3D view
-  evEl.hidden=two || t==='inventory'; invEl.hidden=t!=='inventory'; document.body.classList.toggle('viewing', !two);
+  viewTab=t; SEEN.add(t); const two=t==='2d'; if(t!=='iso'){ D3.pick=null; D3.first=null; D3.sel=null; PF3.sel=null; }   // 3D decorations: only in the 3D view
+  evEl.hidden=two || t==='inventory'; invEl.hidden=t!=='inventory'; document.body.classList.toggle('viewing', !two); document.body.classList.toggle('evbar', t==='iso' || t==='racks');
   if(!two && editing) endEdit();
   closePop(); buildViewbar();
   if(!two){ if(!DV.last || DV.timer) derive(); else renderEngine(); } else { evmsg.textContent=''; render(); }
@@ -5449,7 +5569,7 @@ function fitEngine(w, h){
   const a=freeArea(), z=Math.min(a.w/w, a.h/h, 1.2);
   evView[viewTab]={z, x:a.x+(a.w-w*z)/2, y:a.y+(a.h-h*z)/2, w, h}; applyEv();
 }
-function applyEv(){ const v=evView[viewTab]; if(v) evwrap.style.transform=`translate(${v.x}px,${v.y}px) scale(${v.z})`; }
+function applyEv(){ const v=evView[viewTab]; if(v){ evwrap.style.transform=`translate(${v.x}px,${v.y}px) scale(${v.z})`; $('#zoomlbl').textContent=Math.round(v.z*100)+'%'; } }
 function highlightEngine(){
   const svg=evwrap.querySelector('svg'); if(!svg || !DV.last) return;
   svg.querySelectorAll('.wb-hl').forEach(x=>x.remove());
@@ -6548,6 +6668,10 @@ function itemText(x){
   const each=x.gs.length>1 ? ` (${x.gs.length} ×)` : ''; return (what ? `${what}, ${portsWord(n)}` : portsWord(n))+each;
 }
 const rangeOf=g=>/^(.*?)(\d+)-(\d+)$/.exec(g||'');
+// a port group as the panel shows it, display only (keys and saved data stay): "NIC 1", "Onboard (lom)", "Management (bmc)"
+const groupLabel=x=>{ const g=x.g||'?', m=/^nic(\d+)$/i.exec(g), k=x.gs[0] ? cardKind(x) : ''; return m ? `NIC ${m[1]}` : ['onb','mgmt','con'].includes(k) && g===bareG(g) && !rangeOf(g) ? `${CARD_KIND()[k]} (${g})` : g; };
+// the name of a card: its slot, else its port group
+const cardName=c=>c.slot!=null ? `Slot ${c.slot}` : groupLabel(c.items[0]);
 // a group name that is free in a scope: nic1, nic2 …; a pair of braces or a path in front stays
 function freeGroup(sc, w, rows, kind, want, v){
   const base=KIND_NAME[kind]||'nic'; for(let i=0;i<200;i++){ const g=i===0 && want ? want : kind==='onb' || kind==='mgmt' || kind==='con' ? base+(i<2 && !want ? (i ? '2' : '') : String(i+1)) : base+(i+(want ? 0 : 1)); if(!g || rows.some(r=>r.g===g)) continue; if(!portFault(sc, w, [...rows, {g, v}])) return g; }
@@ -6597,12 +6721,12 @@ function cardEditor(e, c){
 }
 function cardHTML(e, c, src){
   const x=c.items[0], open=BD.open===c.key, st=x.st, col=PORT_COL[x.gs[0] ? kindOf(x) : '']||'#D0D5DD', on=PT.group!=null && c.items.some(i=>i.gs.some(g=>g.group===PT.group)), kind=x.gs[0] ? CARD_KIND()[cardKind(x)] : '';
-  const title=`${esc(c.slot!=null ? `Slot ${c.slot}` : x.g||'?')} · ${esc(c.items.map(itemText).join(' + '))}`, card=isPlain(x.v) && x.v.card, s=st==='p' || st==='x' ? null : [...new Set(c.items.map(i=>srcGet(src, 'ports.'+groupsOf(i.g||'')[0])).filter(Boolean))].join(', ');
-  const tag=st==='p' ? '<span class="pill pale">assumed</span>' : st==='h' ? '<span class="mut">from the group</span>' : st==='o' ? `<b class="own">${x.was!==undefined ? 'differs from the group' : 'only this device'}</b>` : '';
-  if(st==='x') return `<div class="cardx" data-bc="${esc(c.key)}"><span class="cb" style="background:#D0D5DD"></span><div class="cm"><s>${esc(x.g)}${x.v!=null ? ' · '+esc(itemText({...x, gs:x.gs})) : ''}</s><div class="mut">${x.own ? 'not on this device' : 'Removed'}</div></div><button class="cx" data-bd="back" title="Back" aria-label="Back">↶</button></div>`;
-  const bad=c.items.some(i=>i.d || i.bad);
-  return `<div class="cardx${open?' open':''}${on?' sel':''}${st==='p'?' pale':''}${bad?' bad':''}" data-bc="${esc(c.key)}"><span class="cb" style="background:${col}"></span><button class="cm" data-bd="open" aria-expanded="${open}"><span class="ct">${title}</span><span class="cs">${esc([kind, card].filter(Boolean).join(' · '))}${tag ? ' '+tag : ''}${s ? ' '+srcPill(s) : ''}${bad ? ' <span class="pill bad">not understood</span>' : ''}</span></button>`
-    + `<button class="cx" data-bd="dupcard" title="Duplicate the card" aria-label="Duplicate the card">${svgI('copy')}</button><button class="cx" data-bd="delcard" title="Remove the card" aria-label="Remove the card">×</button>${open ? cardEditor(e, c) : ''}</div>`;
+  const title=`${esc(cardName(c))} · ${esc(c.items.map(itemText).join(' + '))}`, card=isPlain(x.v) && x.v.card;
+  const tag=st==='p' ? '<span class="pill pale">assumed</span>' : '';   // only this device, by hand: said once above the cards (ownInfo)
+  if(st==='x') return `<div class="cardx" data-bc="${esc(c.key)}"><span class="cb" style="background:#D0D5DD"></span><div class="cm"><s>${esc(groupLabel(x))}${x.v!=null ? ' · '+esc(itemText({...x, gs:x.gs})) : ''}</s><div class="mut">${x.own ? 'not on this device' : 'Removed'}</div></div><button class="cx" data-bd="back" title="Back" aria-label="Back">↶</button></div>`;
+  const bad=c.items.some(i=>i.d || i.bad), ob=st==='o' && x.was!==undefined;
+  return `<div class="cardx${ob?' ob':''}${open?' open':''}${on?' sel':''}${st==='p'?' pale':''}${bad?' bad':''}" data-bc="${esc(c.key)}"><span class="cb" style="background:${col}"></span><button class="cm" data-bd="open" aria-expanded="${open}"><span class="ct">${title}</span><span class="cs">${esc([cardName(c).startsWith(kind+' (') ? '' : kind, card].filter(Boolean).join(' · '))}${tag ? ' '+tag : ''}${bad ? ' <span class="pill bad">not understood</span>' : ''}</span></button>`
+    + (ob ? ownBack('cardback') : '')+`<button class="cx" data-bd="dupcard" title="Duplicate the card" aria-label="Duplicate the card">${svgI('copy')}</button><button class="cx" data-bd="delcard" title="Remove the card" aria-label="Remove the card">×</button>${open ? cardEditor(e, c) : ''}</div>`;
 }
 const CARD_PRESETS=()=>[['lan','2x25G SFP28'],['lan','2x10G SFP+'],['lan','4x10G SFP+'],['lan','4x1G RJ45'],['lan','2x100G QSFP28'],['san','2x32G FC'],['san','2x64G FC'],['sas','2x12G SAS'],['onb','2x1G RJ45'],['mgmt',1]];
 const presetText=([k,v])=>`${CARD_KIND()[k]} · ${typeof v==='number' ? v : v.replace('x', ' × ')}`;
@@ -6613,7 +6737,10 @@ SLOT.build=e=>{
   const type=portType(e); if(!type || !hasPorts({type}) || ['pdu','ups','patch'].includes(type)) return portsSection(e);   // outlets, jacks: their own form
   ptFor(e); bdFor(e);
   const b=buildCards(e), src=srcOfEl(e), n=b.cards.filter(c=>c.items[0].st!=='x').length, psu=psuNow(b), kinds=b.type;
-  let h=scopeBar(e, 'Build');
+  const own=[], srcs=[]; let back=false;   // what only this device has, where the values come from: said once, above the cards
+  if(!BD.text) for(const c of b.cards){ const x=c.items[0]; if(x.st==='o' || x.st==='x' && x.own){ own.push(cardName(c)); if(x.was!==undefined || x.st==='x') back=true; }
+    if(x.st!=='p' && x.st!=='x') for(const i of c.items) srcs.push(srcGet(src, 'ports.'+groupsOf(i.g||'')[0])); }
+  let h=scopeBar(e, 'Build')+ownInfo(b.sc, own, srcs, back, b.given);
   if(BD.text) h+=portsSection(e, true);
   else {
     if(!b.given && n) h+=`<div class="note">Nothing is said about its build: what a ${esc((MT[type].role||type).toLowerCase())} usually has is assumed and drawn pale.</div>`;
@@ -6680,7 +6807,6 @@ function powerVals(e){
   const b=buildItems(e), p=psuNow(b), typ=pwGet(e, 'watts', 'typ'), max=pwGet(e, 'watts', 'max'), psu=pwGet(e, 'power', 'psu'), red=pwGet(e, 'power', 'redundancy');
   return {b, p, f:{typ, max, psu, red}, n:p.assumed ? 0 : p.n, psu:psu.v, red:red.v, typ:typ.v, max:max.v};
 }
-const ownTag=(e, key, f, x, sc)=>sc.own && x.own ? `<span class="pill own">only this device</span><button class="cx" data-bd="pwback:${key}:${f}" title="As in the group" aria-label="As in the group">↶</button>` : sc.own && x.v!=null ? '<span class="mut">from the group</span>' : '';
 SLOT.power=e=>{
   if(!ENG || !DV.last) return '';
   const type=portType(e); if(!type || !hasPorts({type}) || type==='pdu' || type==='patch') return '';
@@ -6688,27 +6814,36 @@ SLOT.power=e=>{
   const v=powerVals(e), {p, f}=v, sc=v.b.sc, src=srcOfEl(e), bad=pwIssues(e), ups=type==='ups', mine=sc.own && sc.own!==e ? sc.own : e;
   const line=h=>h ? `<div class="psub">${h}</div>` : '', num=(id, key, ff, x, min, label, unit, ph)=>`<input id="pw-${id}" class="num${ff==='psu' ? ' n3' : ''}${bdErr('pw-'+id)?' bad':''}" data-bf="pw:${key}:${ff}" type="number" min="${min}" step="any" value="${bdVal('pw-'+id, x.v)}" placeholder="${ph||''}" aria-label="${esc(label)}"><span class="u">${unit}</span>`;
   const raw=(sc.own ? pwMerged(sc, 'watts') : (e.sem||{}).watts), rawP=sc.own ? pwMerged(sc, 'power') : (e.sem||{}).power, oddW=raw!=null && !asObj(raw), oddP=rawP!=null && !asObj(rawP);
-  let h=scopeBar(e, 'Power');
+  let h='';
+  const own=[], srcs=[];   // the fields only this device has, where the values come from: said once, above the fields
   if(!ups){ const pale=p.assumed ? ' pale' : '', plugs=['C14','C20','C16','C22'];
-    h+=`<div class="prow"><label class="pl" for="pw-n">Supplies</label><input id="pw-n" class="num n2${pale}${bdErr('pw-n')?' bad':''}" data-bf="psun" type="number" min="0" max="64" value="${bdVal('pw-n', p.assumed ? '' : p.n-p.more)}" placeholder="${p.assumed ? p.n : ''}" aria-label="Number of supplies"><span class="u">×</span>${num('psu', 'power', 'psu', f.psu, 1, 'Rated power of one supply', 'W', '?')}${p.n-p.more>0 ? bdSel('pw-plug', 'psuplug', p.plug, plugs, 'Plug of the supplies', 'Plug?', 'plug2') : ''}</div>`
+    const own1=!!sc.own && !p.assumed && !!p.item && p.item.st==='o', own2=!!sc.own && f.psu.own;
+    if(own1 || own2) own.push('Supplies');
+    h+=`<div class="prow"><label class="pl" for="pw-n">Supplies</label><input id="pw-n" class="num n2${pale}${bdErr('pw-n')?' bad':''}" data-bf="psun" type="number" min="0" max="64" value="${bdVal('pw-n', p.assumed ? '' : p.n-p.more)}" placeholder="${p.assumed ? p.n : ''}" aria-label="Number of supplies"><span class="u">×</span>${num('psu', 'power', 'psu', f.psu, 1, 'Rated power of one supply', 'W', '?')}${p.n-p.more>0 ? bdSel('pw-plug', 'psuplug', p.plug, plugs, 'Plug of the supplies', '—', 'plug2') : ''}${own1 || own2 ? ownBack(own1 && own2 ? 'psuall' : own1 ? 'psuback' : 'pwback:power:psu') : ''}</div>`
       + errLine('pw-n')+errLine('pw-psu')+errLine('pw-plug');
-    const own1=!p.assumed && p.item && p.item.st==='o', own2=sc.own && f.psu.own;
-    h+=line((p.assumed && p.n ? '<span class="pill pale">assumed</span>' : '')+(p.more ? `<span class="mut">and ${p.more} in other groups</span>` : '')+(sc.own && own1 ? `<span class="pill own">only this device</span><button class="cx" data-bd="psuback" title="As in the group" aria-label="As in the group">↶</button>` : '')+(own2 ? ownTag(e, 'power', 'psu', f.psu, sc) : '')+(sc.own && !own1 && !own2 && (f.psu.v!=null || !p.assumed && p.item) ? '<span class="mut">from the group</span>' : '')+(f.psu.v!=null ? srcPill(srcGet(src, 'power')) : p.item && !p.assumed ? srcPill(srcGet(src, 'ports.psu')) : ''));
+    h+=line((p.assumed && p.n ? '<span class="pill pale">assumed</span>' : '')+(p.more ? `<span class="mut">and ${p.more} in other groups</span>` : ''));
+    srcs.push(f.psu.v!=null ? srcGet(src, 'power') : p.item && !p.assumed ? srcGet(src, 'ports.psu') : '');
     const n=p.assumed ? 0 : p.n, opts=[]; for(let m=0; m<Math.max(n,1) && m<8; m++) if(n-m>=1) opts.push([`${n-m}+${m}`, redWord(n-m, m)]);
-    const cur=f.red.v==null ? '' : String(f.red.v), known=cur==='' || opts.some(o=>o[0]===cur);
-    if(n>0 || cur) h+=`<div class="prow"><label class="pl" for="pw-red">Redundancy</label><select id="pw-red" data-bf="pw:power:redundancy" class="${known && !bad.power?'':'bad'}"><option value="" ${cur===''?'selected':''}>Not given</option>${opts.map(([a,l])=>`<option value="${a}" ${a===cur?'selected':''}>${esc(l)}</option>`).join('')}${known ? '' : `<option value="${esc(cur)}" selected>${esc(cur)}</option>`}</select></div>`+(f.red.own ? line(ownTag(e, 'power', 'redundancy', f.red, sc)) : '');
+    const cur=f.red.v==null ? '' : String(f.red.v), known=cur==='' || opts.some(o=>o[0]===cur), ownR=!!sc.own && f.red.own;
+    if(ownR) own.push('Redundancy');
+    if(n>0 || cur) h+=`<div class="prow"><label class="pl" for="pw-red">Redundancy</label><select id="pw-red" data-bf="pw:power:redundancy" class="${known && !bad.power?'':'bad'}"><option value="" ${cur===''?'selected':''}>Not given</option>${opts.map(([a,l])=>`<option value="${a}" ${a===cur?'selected':''}>${esc(l)}</option>`).join('')}${known ? '' : `<option value="${esc(cur)}" selected>${esc(cur)}</option>`}</select>${ownR ? ownBack('pwback:power:redundancy') : ''}</div>`;
+    if(f.red.v!=null) srcs.push(srcGet(src, 'power'));
     if(bad.power) h+=`<div class="ferr" role="alert">${esc(bad.power)}${oddP ? ' <button class="lnk" data-bd="pwclear:power">Remove it</button>' : ''}</div>`; }
-  if(!oddW) for(const [ff, label] of [['typ','Typical'],['max','Maximum']]) h+=`<div class="prow"><label class="pl" for="pw-${ff}">${label}</label>${num(ff, 'watts', ff, f[ff], 0, ff==='typ' ? 'Typical power' : 'Maximum power', 'W', ups ? 'own use' : '')}</div>${errLine('pw-'+ff)}${f[ff].own && sc.own ? line(ownTag(e, 'watts', ff, f[ff], sc)) : ''}`;
-  if(!oddW && (f.typ.v!=null || f.max.v!=null)) h+=line((sc.own && !f.typ.own && !f.max.own ? '<span class="mut">from the group</span>' : '')+srcPill(srcGet(src, 'watts')));
+  if(!oddW) for(const [ff, label] of [['typ','Typical'],['max','Maximum']]){ const o=!!sc.own && f[ff].own; if(o) own.push(label);
+    h+=`<div class="prow"><label class="pl" for="pw-${ff}">${label}</label>${num(ff, 'watts', ff, f[ff], 0, ff==='typ' ? 'Typical power' : 'Maximum power', 'W', ups ? 'own use' : '')}${o ? ownBack(`pwback:watts:${ff}`) : ''}</div>${errLine('pw-'+ff)}`; }
+  if(!oddW && (f.typ.v!=null || f.max.v!=null)) srcs.push(srcGet(src, 'watts'));
   if(bad.watts) h+=`<div class="ferr" role="alert">${esc(bad.watts)}${oddW ? ` (${esc(JSON.stringify(raw))}) <button class="lnk" data-bd="pwclear:watts">Remove it</button>` : ''}</div>`;
-  if(ups){ const lim=pwGet(e, 'power', 'max'); h+=`<div class="prow"><label class="pl" for="pw-lim">Load limit</label>${num('lim', 'power', 'max', lim, 1, 'Load limit', 'W', 'not given')}</div>${line(ownTag(e, 'power', 'max', lim, sc)+(lim.v!=null ? srcPill(srcGet(src, 'power')) : ''))}${errLine('pw-lim')}${bad.power ? `<div class="ferr" role="alert">${esc(bad.power)}</div>` : ''}`; }
+  if(ups){ const lim=pwGet(e, 'power', 'max'), o=!!sc.own && lim.own; if(o) own.push('Load limit'); if(lim.v!=null) srcs.push(srcGet(src, 'power'));
+    h+=`<div class="prow"><label class="pl" for="pw-lim">Load limit</label>${num('lim', 'power', 'max', lim, 1, 'Load limit', 'W', 'not given')}${o ? ownBack('pwback:power:max') : ''}</div>${errLine('pw-lim')}${bad.power ? `<div class="ferr" role="alert">${esc(bad.power)}</div>` : ''}`; }
   if(bad.source) h+=`<div class="ferr" role="alert">${esc(bad.source)} <button class="lnk" data-bd="pwclear:source">Remove it</button></div>`;
   const say=findOf(e, ['feed','ups','outlets']);
-  if(!ups && !bad.watts){ const r=powerResult(v); h+=`<div class="pres ${r.cls}" role="status">${esc(r.text)}</div>`; }
+  // without totals or watts in the racks a missing value is only open, not a finding
+  if(!ups && !bad.watts){ const r=powerResult(v); if(r.cls==='warn' && v.max==null && pwOpen()) r.cls='off'; h+=`<div class="pres ${r.cls}" role="status">${esc(r.text)}</div>`; }
   h+=say.map(t=>`<div class="pres warn">${esc(t)}</div>`).join('');
   h+=`<div class="fhint full">${ups ? 'The maximum load it may carry, and what it takes itself (usually nothing).' : 'The totals add up what the devices take, not the rated power of their supplies.'}</div>`;
+  h=scopeBar(e, 'Power')+ownInfo(sc, own, srcs, true, !p.assumed && !!p.item || ['typ','max','psu','red'].some(k=>f[k].v!=null))+h;
   const sum=ups ? (pwGet(e, 'power', 'max').v!=null ? `${fmtN(pwGet(e, 'power', 'max').v)} W` : '') : v.typ!=null && v.max!=null ? `${fmtN(v.typ)} / ${fmtN(v.max)} W` : v.max!=null ? `max. ${fmtN(v.max)} W` : v.typ!=null ? `typ. ${fmtN(v.typ)} W` : null;
-  return sec('power', 'Power', bad.watts || bad.power ? '<span class="sbad">See below</span>' : sum==null ? '<span class="sbad">Missing</span>' : esc(sum), h);
+  return sec('power', 'Power', bad.watts || bad.power ? '<span class="sbad">See below</span>' : sum==null ? (pwOpen() ? '<span class="sopen">To do</span>' : '<span class="sbad">Missing</span>') : esc(sum), h);
 };
 // opens the power of an element in the panel, at its first empty field
 function openPower(id){
@@ -6771,12 +6906,13 @@ function bdCmd(c, t){
   if(op==='reset'){ const sc=portScope(e), el=portEl(sc, bdTarget(sc)), s=(el.sem||{}).source; hwSet(el, 'ports', null); if(isPlain(s)){ const o=Object.fromEntries(Object.entries(s).filter(([k])=>!/^ports(\.|$)/.test(k))); hwSet(el, 'source', nz(o)||null); } BD.open=null; bdDone(sc.own && bdTarget(sc)==='o' ? 'Build as in the group' : 'Back to the usual values of this type'); return; }
   if(op==='pwback'){ pwBack(e, a1, a2); bdDone(); return; }
   if(op==='pwclear'){ const sc=portScope(e), el=sc.own && (sc.own.sem||{})[a1]!=null ? sc.own : sc.base; hwSet(el, a1, null); bdDone(); return; }
-  if(op==='psuback'){ const sc=portScope(e), r=(rowsOf(sc.own)||[]).filter(x=>x.g!=='psu'); portStore(sc, 'o', r); bdDone(); return; }
+  if(op==='psuback' || op==='psuall'){ const sc=portScope(e), r=(rowsOf(sc.own)||[]).filter(x=>x.g!=='psu'); portStore(sc, 'o', r); if(op==='psuall') pwBack(e, 'power', 'psu'); bdDone(); return; }
   const hit=bdCard(e, t); if(!hit) return; const {c:card}=hit, x=bdItem(t, card);
   if(op==='open'){ BD.open=BD.open===card.key ? null : card.key; BD.err=null; BD.other=null; const g=x.gs[0]; if(g && x.st!=='x'){ PT.mid=(DV.last.idsOfEl[e.id]||[])[0]||null; PT.group=BD.open ? g.group : null; PT.port=null; } refreshPanel(); highlightEngine(); const o=pbody.querySelector('.cardx.open'); if(o) o.scrollIntoView({block:'nearest'}); return; }
   if(op==='done'){ BD.open=null; BD.err=null; refreshPanel(); return; }
   if(op==='mark'){ PT.mid=(DV.last.idsOfEl[e.id]||[])[0]||null; PT.group=x.gs[0] ? x.gs[0].group : null; PT.port=null; if(viewTab!=='racks') showInRacks(e); if(rackSide()==='front') setRackSides('rear'); refreshPanel(); highlightEngine(); return; }
   if(op==='delcard' || op==='delitem'){ const l=op==='delitem' ? [x] : card.items; for(const i of l){ const why=rowPut(e, fresh(e, i), i.g, undefined); if(why){ toast(why, 4000); break; } } if(op==='delcard') BD.open=null; else bdReopen(e, (card.items.find(i=>i!==x)||{}).g); bdDone(); return; }
+  if(op==='cardback'){ const sc=portScope(e), rows=portEditRows(sc, 'o', e); for(const i of card.items.filter(i=>i.st==='o' && i.k && i.k[0]==='o').map(i=>+i.k.slice(2)).sort((a,b)=>b-a)) rows.splice(i, 1); portSettle(sc, 'o', rows); portStore(sc, 'o', rows); BD.open=null; bdDone(); return; }
   if(op==='back'){ const sc=portScope(e), w=x.k[0], rows=portEditRows(sc, w, e); rows.splice(+x.k.slice(2), 1); portSettle(sc, w, rows); portStore(sc, w, rows); bdDone(); return; }
   if(op==='dupcard'){ const slots=buildCards(e).cards.map(k=>+k.slot).filter(n=>n>0), slot=card.slot==null ? null : /^\d+$/.test(card.slot) ? String(Math.max(0, ...slots)+1) : card.slot+' 2';
     let last=null; for(const i of card.items){ if(!i.gs.length) continue; const b=dupRow(e, i, slot); if(b) last=b; } if(last){ bdReopen(e, last); bdDone(); } else toast('No free name for it', 2600); return; }
@@ -6924,11 +7060,12 @@ const invPlaceText=r=>r.rackName==null ? '–' : r.u ? `${r.rackName} · ${r.u}$
 function invSource(r){
   const s=r.source, e=invEls(r.id), own=e && r.cluster && ['ports','watts','power'].some(k=>(e.sem||{})[k]!=null), l=typeof s==='string' ? [s] : isPlain(s) ? [...new Set(Object.values(s))] : [], hand=l.includes('manual'), d=l.filter(x=>x!=='manual');
   const intern=!ENG || ENG.audience!=='extern';
-  return (d.length && intern ? `<span class="pill doc" title="${esc(InfraEngine.sourceText(s, doc.language))}">${esc(d[0])}${d.length>1 ? ` +${d.length-1}` : ''}</span>` : '')+(hand ? '<span class="pill hand">by hand</span>' : '')+(!l.length && r.consumer && r.typ==null && r.max==null ? '<span class="pill hand">To do</span>' : '')+(own && !hand ? '<span class="pill own">Differs</span>' : '');
+  return (d.length && intern ? `<span class="pill doc" title="${esc(InfraEngine.sourceText(s, doc.language))}">${esc(d[0])}${d.length>1 ? ` +${d.length-1}` : ''}</span>` : '')+(hand ? '<span class="pill hand">by hand</span>' : '')+(!l.length && r.consumer && r.typ==null && r.max==null ? `<span class="pill${pwOpen() ? '' : ' hand'}">To do</span>` : '')+(own && !hand ? '<span class="pill own">Differs</span>' : '');
 }
 const invPorts=(r, k)=>{ if(r.given) return esc(InfraEngine.countText(r[k], k==='lan' ? '?' : ''))||'<span class="mut">–</span>'; const P=portMap()[r.id]; if(!P || !P.assumed || k!=='lan') return '<span class="mut">–</span>'; const s=InfraEngine.portSummary(P.groups.filter(g=>g.kind!=='power'), {more:'+ {0}'}); return s ? `<span class="mut">assumed: ${esc(s)}</span>` : '<span class="mut">–</span>'; };
 const invSup=r=>r.given ? esc(InfraEngine.suppliesText(r, doc.language))||'<span class="mut">–</span>' : r.consumer && assumes() ? '<span class="mut">assumed</span>' : '<span class="mut">–</span>';
-const invW=(r, k)=>r[k]!=null ? fmtN(r[k]) : r.consumer ? (r.typ==null && r.max==null ? '<span class="miss">Missing</span>' : '<span class="mut">–</span>') : '<span class="mut">–</span>';
+// no power data: open (grey) unless the racks show totals or watts, then missing (a finding, also under Issues)
+const invW=(r, k)=>r[k]!=null ? fmtN(r[k]) : r.consumer ? (r.typ==null && r.max==null ? (pwOpen() ? '<span class="mut">To do</span>' : '<span class="miss">Missing</span>') : '<span class="mut">–</span>') : '<span class="mut">–</span>';
 const invSum=(L, k)=>!L || !L[k].n ? '' : `${L[k].n<L.devices ? '≥ ' : ''}${fmtN(L[k].w)}`;
 // the totals of some rows (a device group): { devices, typ, max }
 const invLoad=rows=>{ const c=rows.filter(r=>r.consumer), t=k=>({w:Math.round(c.reduce((a,r)=>a+(r[k]||0), 0)*100)/100, n:c.filter(r=>r[k]!=null).length}); return {devices:c.length, typ:t('typ'), max:t('max')}; };
@@ -6941,7 +7078,7 @@ function invRender(el){
   const cols=INV_COLS().filter(([k])=>INV.cols.has(k)), nc=cols.length+3, num=k=>k==='typ' || k==='max' || k==='mgmt', th=(k, l)=>`<th scope="col" class="${num(k)?'r':''}" aria-sort="${INV.sort===k ? (INV.dir>0 ? 'ascending' : 'descending') : 'none'}"><button data-invs="${k}">${esc(l)}${INV.sort===k ? (INV.dir>0 ? ' ↑' : ' ↓') : ''}</button></th>`;
   const cell=(r, k)=>k==='lan' || k==='san' || k==='sas' ? invPorts(r, k) : k==='mgmt' ? (r.given && r.mgmt ? fmtN(r.mgmt) : '<span class="mut">–</span>') : k==='sup' ? invSup(r) : k==='red' ? esc(r.redundancy||'')||'<span class="mut">–</span>' : k==='typ' || k==='max' ? invW(r, k) : invSource(r);
   const line=(r, ind)=>`<tr class="irow" data-inv="${esc(r.id)}" tabindex="-1" aria-selected="false"><td class="nm" style="padding-left:${16+ind*14}px"><b>${esc(r.label)}</b></td><td>${esc(r.role)}</td><td>${esc(invPlaceText(r))}</td>${cols.map(([k])=>`<td class="${num(k)?'r':''}">${cell(r, k)}</td>`).join('')}</tr>`;
-  const sumCell=(L, k)=>!L ? '' : k==='typ' || k==='max' ? invSum(L, k) : k==='lan' || k==='san' || k==='sas' ? (L[k] ? esc(InfraEngine.countText(L[k], '?')) : '') : k==='sup' ? (L.outlets ? esc(InfraEngine.outletText(L, doc.language)) : '') : k==='mgmt' ? (L.mgmt ? fmtN(L.mgmt) : '') : '';
+  const sumCell=(L, k)=>!L ? '' : k==='typ' || k==='max' ? invSum(L, k) : k==='lan' || k==='san' || k==='sas' ? (L[k] ? esc(InfraEngine.countText(L[k], '?')) : '') : k==='sup' ? (L.outlets ? esc(`Outlets: ${InfraEngine.outletText(L, doc.language)}`) : '') : k==='mgmt' ? (L.mgmt ? fmtN(L.mgmt) : '') : '';
   const head=(cls, key, name, what, where, L, ind, go)=>{ const c=key && INV.closed.has(key); return `<tr class="${cls}" ${key ? `data-invt="${esc(key)}"` : ''} ${go ? `data-invgo="${esc(go)}"` : ''}><td style="padding-left:${6+ind*14}px">${key ? `<button class="tw" aria-expanded="${!c}" aria-label="${c ? 'Open' : 'Close'}">${c ? '▸' : '▾'}</button>` : ''}<b>${esc(name)}</b></td><td>${what}</td><td>${esc(where||'')}</td>${cols.map(([k])=>`<td class="${num(k)?'r':''}">${sumCell(L, k)}</td>`).join('')}</tr>`; };
   const nDev=n=>n===1 ? '1 device' : `${n} devices`, filt=!!INV.q.trim() || INV.miss; let h='', shown=0, empty=true;
   const sites=I.sites.filter(s=>INV.site==='all' || s.id===INV.site), other=INV.site==='all' ? I.rows.filter(r=>!I.sites.some(s=>s.id===r.site)) : [];
@@ -6951,18 +7088,18 @@ function invRender(el){
     if(INV.closed.has('s:'+s.id)) continue;
     const parts=[]; const push=(k, name, what, where, l, L, go)=>{ if(l.length) parts.push({k, name, what, where, l, L, go}); };
     if(INV.group==='group'){ const seen=new Map(); for(const r of rows) if(r.cluster){ if(!seen.has(r.device)) seen.set(r.device, []); seen.get(r.device).push(r); }
-      for(const [dev, l] of seen){ const a=all.filter(r=>r.device===dev), rk=[...new Set(a.map(r=>r.rackName).filter(Boolean))]; push('g:'+dev, a[0].cluster, `Device group · ${a.length}`, rk.join(', '), l, invLoad(a), dev); }
+      for(const [dev, l] of seen){ const a=all.filter(r=>r.device===dev), rk=[...new Set(a.map(r=>r.rackName).filter(Boolean))]; push('g:'+dev, a[0].cluster, `Cluster · ${a.length}`, rk.join(', '), l, invLoad(a), dev); }
       const l=rows.filter(r=>!r.cluster); push('n:'+s.id, 'without a group', nDev(all.filter(r=>!r.cluster).length), '', l, null, null); }
     else if(INV.group==='rack'){ s.racks.forEach((k,i)=>{ const a=all.filter(r=>r.rack===i+1); push(`r:${s.id}:${i}`, k.name, nDev(a.length), '', rows.filter(r=>r.rack===i+1), k.load, null); }); push('x:'+s.id, 'in no rack', '', '', rows.filter(r=>r.rack==null), null, null); }
     else if(INV.group==='type'){ for(const t of [...new Set(rows.map(r=>r.role))]){ const a=all.filter(r=>r.role===t); push(`t:${s.id}:${t}`, t, nDev(a.length), '', rows.filter(r=>r.role===t), invLoad(a), null); } }
     else push('', '', '', '', rows, null, null);
     for(const p of parts){ if(p.k) h+=head('igrp', p.k, p.name, p.what, p.where, p.L, 1, p.go); if(!p.k || !INV.closed.has(p.k)) h+=p.l.map(r=>line(r, p.k ? 2 : 1)).join(''); }
     // the sums of the racks, also when the table is grouped by something else
-    if(INV.group!=='rack' && !filt) s.racks.forEach((k,i)=>{ if(k.load && k.load.devices) h+=head('irack', null, `Sum ${k.name}`, k.load.missing.length ? `<span class="miss">${k.load.missing.length} without power data</span>` : nDev(k.load.devices), '', k.load, 1, null); }); }
+    if(INV.group!=='rack' && !filt) s.racks.forEach((k,i)=>{ if(k.load && k.load.devices) h+=head('irack', null, `Sum ${k.name}`, k.load.missing.length ? `<span class="${pwOpen() ? 'mut' : 'miss'}">${k.load.missing.length} without power data</span>` : nDev(k.load.devices), '', k.load, 1, null); }); }
   const oth=other.filter(invHit); if(oth.length){ empty=false; if(INV.sort) oth.sort(invCmp); h+=head('isite', 'o:', 'outside the sites', nDev(other.length), '', null, 0, null); if(!INV.closed.has('o:')) h+=oth.map(r=>line(r, 1)).join(''); }
   const no=I.rows.filter(r=>r.consumer && r.typ==null && r.max==null);
   el.innerHTML=(INV.bound ? '' : `<div class="invbar">${invTools()}${invShow()}</div>`)+(I.error ? `<div class="ferr" style="padding:8px 14px">${esc(rackWhy(I.error, DV.last))}</div>` : '')
-    + (no.length || INV.miss ? `<div class="invnote"><b>${no.length===1 ? '1 device without power data' : `${no.length} devices without power data`}</b> <button class="lnk" data-inva="miss">${INV.miss ? 'Show all' : 'Show only these'}</button>${no.length ? `<button class="lnk" data-inva="fill">Enter the values</button>` : ''}</div>` : '')
+    + (no.length || INV.miss ? `<div class="invnote${pwOpen() ? ' quiet' : ''}"><b>${no.length===1 ? '1 device without power data' : `${no.length} devices without power data`}</b> <button class="lnk" data-inva="miss">${INV.miss ? 'Show all' : 'Show only these'}</button>${no.length ? `<button class="lnk" data-inva="fill">Enter the values</button>` : ''}</div>` : '')
     + `<table class="inv"><thead><tr>${th('name','Device')}${th('type','Type')}${th('place','Rack · U')}${cols.map(([k,l])=>th(k, l)).join('')}</tr></thead><tbody>${h}</tbody></table>${empty ? `<div class="invempty"><p>Nothing found.</p><button class="btn" data-inva="clear">Show all</button></div>` : ''}`;
   invBind(el); invMark(); el.scrollTop=top; el.scrollLeft=left;
   if(keep){ const n=[...el.querySelectorAll('[data-inv],input,select,button')].find(x=>x.dataset.inv===keep || x.id===keep); if(n){ n.focus({preventScroll:true}); if(n.type==='search') n.setSelectionRange(n.value.length, n.value.length); } }
